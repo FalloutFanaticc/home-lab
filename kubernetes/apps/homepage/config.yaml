@@ -1,0 +1,308 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-config
+  namespace: homepage
+  labels:
+    app.kubernetes.io/name: homepage
+data:
+  settings.yaml: |
+    title: FanaticcHomelab
+    theme: dark
+    color: slate
+    headerStyle: clean
+    fullWidth: true
+    maxGroupColumns: 6
+    useEqualHeights: true
+    layout:
+      Infrastructure:
+        style: row
+        columns: 2
+      Media:
+        style: row
+        columns: 3
+      Downloads:
+        style: row
+        columns: 2
+      Monitoring:
+        style: row
+        columns: 4
+      Docker:
+        style: row
+        columns: 3
+      Networking:
+        style: row
+        columns: 3
+      Search:
+        style: row
+        columns: 3
+      Dashboard:
+        style: row
+        columns: 3
+  services.yaml: |
+    - Infrastructure:
+        - Proxmox:
+            icon: proxmox.png
+            href: https://192.168.0.35:8006
+            description: Proxmox VE
+            ping: https://192.168.0.35:8006
+            widget:
+              type: proxmox
+              url: https://192.168.0.35:8006
+              username: api@pam!homepage
+              password: "{{HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET}}"
+        - Proxmox Backup Server:
+            icon: proxmox.png
+            href: https://192.168.0.25:8007
+            description: Proxmox Backup Server
+            ping: https://192.168.0.25:8007
+            widget:
+              type: proxmoxbackupserver
+              url: https://192.168.0.25:8007
+              username: homepage@pam!homepage
+              password: "{{HOMEPAGE_VAR_PBS_TOKEN_SECRET}}"
+
+    - Docker:
+        - Monitoring:
+            icon: portainer.png
+            href: https://192.168.0.23:9443
+            description: Docker Endpoint 4
+            ping: https://192.168.0.23:9443
+            widget:
+              type: portainer
+              url: https://192.168.0.23:9443
+              env: 4
+              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+        - Npmplus Stack:
+            icon: portainer.png
+            href: https://192.168.0.23:9443
+            description: Docker Endpoint 5
+            ping: https://192.168.0.23:9443
+            widget:
+              type: portainer
+              url: https://192.168.0.23:9443
+              env: 5
+              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+        - Downloaders:
+            icon: portainer.png
+            href: https://192.168.0.23:9443
+            description: Docker Endpoint 6
+            ping: https://192.168.0.23:9443
+            widget:
+              type: portainer
+              url: https://192.168.0.23:9443
+              env: 6
+              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+        - Media:
+            icon: portainer.png
+            href: https://192.168.0.23:9443
+            description: Docker Endpoint 9
+            ping: https://192.168.0.23:9443
+            widget:
+              type: portainer
+              url: https://192.168.0.23:9443
+              env: 9
+              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+
+    - Monitoring:
+        - Grafana:
+            icon: grafana.png
+            href: http://grafana.homelab
+            description: Metrics and dashboards
+            ping: http://grafana.homelab
+            widget:
+              type: grafana
+              url: http://grafana.monitoring.svc.cluster.local:3000
+              username: admin
+              password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"
+        - Prometheus:
+            icon: prometheus.png
+            href: http://192.168.0.20:9090
+            description: Metrics
+            ping: http://192.168.0.20:9090
+            widget:
+              type: prometheus
+              url: http://prometheus.monitoring.svc.cluster.local:9090
+        - Loki:
+            icon: loki.png
+            href: http://192.168.0.20:3100
+            description: Logs
+            ping: http://192.168.0.20:3100
+
+    - Networking:
+        - Nginx Proxy Manager:
+            icon: nginx-proxy-manager.png
+            href: https://192.168.0.27:81
+            description: Reverse proxy
+            ping: https://192.168.0.27:81
+            widget:
+              type: npm
+              url: https://192.168.0.27:81
+              username: "{{HOMEPAGE_VAR_NPM_USERNAME}}"
+              password: "{{HOMEPAGE_VAR_NPM_PASSWORD}}"
+        - CrowdSec:
+            icon: crowdsec.png
+            href: http://192.168.0.27:8080
+            description: Security
+            ping: http://192.168.0.27:8080
+            widget:
+              type: crowdsec
+              url: http://192.168.0.27:8080
+              username: homepage
+              password: "{{HOMEPAGE_VAR_CROWDSEC_PASSWORD}}"
+        - Pi Hole:
+            icon: pi-hole.png
+            href: http://192.168.0.42/admin
+            description: DNS
+            ping: http://192.168.0.42
+            widget:
+              type: pihole
+              url: http://192.168.0.42
+              version: 6
+
+    - Downloads:
+        - qBittorrent:
+            icon: qbittorrent.png
+            href: http://192.168.0.18:8080
+            description: Download client
+            ping: http://192.168.0.18:8080
+            widget:
+              type: qbittorrent
+              url: http://192.168.0.18:8080
+              username: "{{HOMEPAGE_VAR_QBITTORRENT_USERNAME}}"
+              password: "{{HOMEPAGE_VAR_QBITTORRENT_PASSWORD}}"
+        - slskd:
+            icon: slskd.png
+            href: http://192.168.0.18:5030
+            description: Soulseek
+            ping: http://192.168.0.18:5030
+            widget:
+              type: slskd
+              url: http://192.168.0.18:5030
+              key: "{{HOMEPAGE_VAR_SLSKD_KEY}}"
+
+    - Media:
+        - Jellyfin:
+            icon: jellyfin.png
+            href: https://jellyfin.fanaticc.duckdns.org
+            description: Media server
+            ping: https://jellyfin.fanaticc.duckdns.org
+            widget:
+              type: jellyfin
+              url: https://jellyfin.fanaticc.duckdns.org
+              key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+              enableBlocks: true
+        - Radarr:
+            icon: radarr.png
+            href: http://radarr.homelab
+            description: Movies
+            ping: http://radarr.homelab
+            widget:
+              type: radarr
+              url: http://radarr.homelab
+              key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+        - Sonarr:
+            icon: sonarr.png
+            href: http://sonarr.homelab
+            description: TV shows
+            ping: http://sonarr.homelab
+            widget:
+              type: sonarr
+              url: http://sonarr.homelab
+              key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+        - Prowlarr:
+            icon: prowlarr.png
+            href: http://prowlarr.homelab
+            description: Indexer manager
+            ping: http://prowlarr.homelab
+            widget:
+              type: prowlarr
+              url: http://prowlarr.homelab
+              key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+        - Seerr:
+            icon: seerr.png
+            href: http://seer.homelab
+            description: Media discovery
+            ping: http://seer.homelab
+            widget:
+              type: seerr
+              url: http://seer.homelab
+              key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
+        - Tdarr:
+            icon: tdarr.png
+            href: http://192.168.0.34:8267
+            description: Transcoding
+            ping: http://192.168.0.34:8267
+            widget:
+              type: tdarr
+              url: http://192.168.0.34:8267
+        - Readarr:
+            icon: readarr.png
+            href: http://192.168.0.34:8787
+            description: Books
+            ping: http://192.168.0.34:8787
+            widget:
+              type: readarr
+              url: http://192.168.0.34:8787
+              key: "{{HOMEPAGE_VAR_READARR_KEY}}"
+              version: 1
+        - Lidarr:
+            icon: lidarr.png
+            href: http://192.168.0.34:8686
+            description: Music
+            ping: http://192.168.0.34:8686
+            widget:
+              type: lidarr
+              url: http://192.168.0.34:8686
+              key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
+
+    - Search:
+        - SearXNG:
+            icon: searxng.png
+            href: http://searxng.homelab
+            description: Metasearch engine
+            ping: http://searxng.homelab
+
+    - Dashboard:
+        - Homepage:
+            icon: homepage.png
+            href: http://homepage.homelab
+            description: Homelab dashboard
+            ping: http://homepage.homelab
+  widgets.yaml: |
+    - kubernetes:
+        cluster:
+          show: true
+          cpu: true
+          memory: true
+          showLabel: true
+          label: cluster
+        nodes:
+          show: true
+          cpu: true
+          memory: true
+          showLabel: true
+    - resources:
+        cpu: true
+        memory: true
+        disk: /
+        label: true
+  bookmarks.yaml: |
+    - Developer:
+        - Github:
+            - abbr: GH
+              href: https://github.com/
+    - Social:
+        - Reddit:
+            - abbr: RE
+              href: https://reddit.com/
+    - Entertainment:
+        - YouTube:
+            - abbr: YT
+              href: https://youtube.com/
+  kubernetes.yaml: |
+    mode: cluster
+    ingress: true
+  docker.yaml: ""
+  custom.css: ""
+  custom.js: ""
