@@ -300,6 +300,7 @@ data:
         - YouTube:
             - abbr: YT
               href: https://youtube.com/
+  proxmox.yaml: "{}"
   kubernetes.yaml: |
     mode: cluster
     ingress: true
