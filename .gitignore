@@ -1,0 +1,43 @@
+# Local editor and Nix artifacts
+.direnv/
+.result
+result
+*.swp
+*.swo
+*~
+
+# Terraform / OpenTofu state and provider cache
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Local credentials and unencrypted secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.p12
+*.pfx
+*.key
+id_ed25519
+id_rsa
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+
+# Secrets directory: documentation and SOPS-encrypted files only
+secrets/*
+!secrets/README.md
+!secrets/**/*.sops.yaml
+!secrets/**/*.sops.yml
+
+# Local backup repositories, exports, and staging data
+/backup/repositories/
+/backup/staging/
+/backup/exports/
+/backups/
+*.dump
+*.sql
+*.sqlite
+*.sqlite3

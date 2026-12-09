@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - grafana-secret.yaml
+  - prometheus-config.yaml
+  - prometheus.yaml
+  - loki-config.yaml
+  - loki.yaml
+  - grafana-datasources.yaml
+  - grafana.yaml
+  - pve-exporter-secret.yaml
+  - pve-exporter.yaml
+  - alertmanager-secret.yaml
+  - alertmanager-config.yaml
+  - alertmanager.yaml
+  - alloy-config.yaml
+  - alloy.yaml

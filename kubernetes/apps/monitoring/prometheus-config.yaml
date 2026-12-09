@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/alert.rules.yml
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager:9093"]
+
+    scrape_configs:
+      - job_name: prometheus
+        static_configs:
+          - targets: ["localhost:9090"]
+
+      - job_name: alertmanager
+        static_configs:
+          - targets: ["alertmanager:9093"]
+
+      - job_name: loki
+        static_configs:
+          - targets: ["loki:3100"]
+
+      - job_name: alloy
+        static_configs:
+          - targets: ["alloy:12345"]
+
+      - job_name: pve
+        metrics_path: /pve
+        params:
+          module: [default]
+          target: ["192.168.0.35"]
+        static_configs:
+          - targets: ["pve-exporter:9221"]
+        relabel_configs:
+          - source_labels: [__param_target]
+            target_label: instance
+
+      - job_name: proxmoxgrayson
+        metrics_path: /pve
+        params:
+          module: [default]
+          target: ["192.168.0.28"]
+        static_configs:
+          - targets: ["pve-exporter:9221"]
+        relabel_configs:
+          - source_labels: [__param_target]
+            target_label: instance
+
+      - job_name: cadvisor
+        static_configs:
+          - targets: ["192.168.0.20:8080", "192.168.0.34:8080"]
+
+      - job_name: crowdsec-lapi
+        static_configs:
+          - targets: ["192.168.0.27:6060"]
+
+  alert.rules.yml: |
+    groups:
+      - name: monitoring-availability
+        rules:
+          - alert: PrometheusTargetDown
+            expr: up == 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Prometheus target is down"
+              description: "Prometheus cannot scrape {{ $labels.job }} at {{ $labels.instance }}."
+
+          - alert: PrometheusConfigReloadFailed
+            expr: prometheus_config_last_reload_successful == 0
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Prometheus configuration reload failed"
+              description: "Prometheus could not load its latest configuration."
