@@ -25,3 +25,14 @@ spec:
         volumeBindingMode: Immediate
         mountOptions:
           - nfsvers=4.1
+      - name: nfs-media
+        parameters:
+          server: "192.168.0.35"
+          share: "/"
+          subDir: "media"
+          mountPermissions: "0775"
+          onDelete: retain
+        reclaimPolicy: Retain
+        volumeBindingMode: Immediate
+        mountOptions:
+          - nfsvers=4.1
