@@ -1,3 +1,5 @@
+> Publication note: private network addresses and host-specific names in this document have been anonymized. Replace documentation-only values with the private inventory before using any example operationally.
+
 # Kubernetes
 
 This directory contains the Kubernetes resources reconciled by Flux in the `homelab` cluster.
@@ -10,7 +12,7 @@ This directory contains the Kubernetes resources reconciled by Flux in the `home
 
 ## Current cluster
 
-The cluster consists of `control` (`192.168.0.66`, K3s server) and `worker` (`192.168.0.67`, K3s agent). It is not highly available because it has a single control-plane node.
+The cluster consists of `control` (`192.0.2.66`, K3s server) and `worker` (`192.0.2.67`, K3s agent). It is not highly available because it has a single control-plane node.
 
 Flux is bootstrapped and tracks the repository's `main` branch. A merge to `main` may be applied automatically; inspect Flux reconciliation status after every deployment-related change.
 
