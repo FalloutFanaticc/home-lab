@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cadvisor
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: cadvisor
+  template:
+    metadata:
+      labels:
+        app: cadvisor
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: cadvisor
+          image: gcr.io/cadvisor/cadvisor:v0.52.1
+          ports:
+            - name: metrics
+              containerPort: 8080
+              protocol: TCP
+          args:
+            - --housekeeping_interval=10s
+            - --docker_only=false
+            - --enable_metrics=cpu,memory,network,disk,diskIO,process
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: rootfs
+              mountPath: /rootfs
+              readOnly: true
+              mountPropagation: HostToContainer
+            - name: run
+              mountPath: /var/run
+              readOnly: true
+            - name: sys
+              mountPath: /sys
+              readOnly: true
+            - name: var-lib-docker
+              mountPath: /var/lib/docker
+              readOnly: true
+            - name: var-lib-containerd
+              mountPath: /var/lib/containerd
+              readOnly: true
+            - name: k3s-containerd
+              mountPath: /var/lib/rancher/k3s/agent/containerd
+              readOnly: true
+            - name: dev-disk
+              mountPath: /dev/disk
+              readOnly: true
+            - name: dev-kmsg
+              mountPath: /dev/kmsg
+              readOnly: true
+      volumes:
+        - name: rootfs
+          hostPath:
+            path: /
+            type: Directory
+        - name: run
+          hostPath:
+            path: /run
+            type: Directory
+        - name: sys
+          hostPath:
+            path: /sys
+            type: Directory
+        - name: var-lib-docker
+          hostPath:
+            path: /var/lib/docker
+            type: DirectoryOrCreate
+        - name: var-lib-containerd
+          hostPath:
+            path: /var/lib/containerd
+            type: DirectoryOrCreate
+        - name: k3s-containerd
+          hostPath:
+            path: /var/lib/rancher/k3s/agent/containerd
+            type: DirectoryOrCreate
+        - name: dev-disk
+          hostPath:
+            path: /dev/disk
+            type: Directory
+        - name: dev-kmsg
+          hostPath:
+            path: /dev/kmsg
+            type: CharDevice

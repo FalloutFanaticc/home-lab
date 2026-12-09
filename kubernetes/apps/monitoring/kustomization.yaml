@@ -9,6 +9,8 @@ resources:
   - loki.yaml
   - grafana-datasources.yaml
   - grafana.yaml
+  - grafana-renderer.yaml
+  - cadvisor.yaml
   - pve-exporter-secret.yaml
   - pve-exporter.yaml
   - alertmanager-secret.yaml

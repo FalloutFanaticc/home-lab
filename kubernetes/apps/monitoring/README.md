@@ -1,27 +1,39 @@
 # Monitoring
 
-## Deployed baseline
+## Deployed monitoring stack
 
-The Kubernetes monitoring baseline has Prometheus, Grafana, and Loki deployed with persistent volumes.
+The GitOps monitoring stack is managed by Flux in the `monitoring` namespace.
 
-- Prometheus: metrics collection, 15-day retention; NodePort 30900.
+- Prometheus: metrics collection and 15-day retention; NodePort 30900.
 - Grafana: dashboards and provisioned Prometheus/Loki data sources; NodePort 30300.
-- Loki: log storage, 7-day retention; ClusterIP service on port 3100.
+- Grafana image renderer: internal ClusterIP service on port 8081.
+- Loki: log storage with 7-day retention; ClusterIP service on port 3100.
+- Alertmanager: alert routing to Telegram; ClusterIP service on port 9093.
+- Proxmox VE exporter: exports metrics from both Proxmox hosts; ClusterIP service on port 9221.
+- Alloy: Kubernetes Pod log collection through the Kubernetes API; ClusterIP service on port 12345.
+- cAdvisor: DaemonSet exposing K3s node/container metrics on TCP 8080 on each K3s node.
 
-Existing PVCs are retained: Prometheus 10Gi, Grafana 5Gi, and Loki 10Gi, using the `nfs-kubernetes` StorageClass.
+Persistent data remains on the existing NFS-backed PVCs: Prometheus 10Gi, Grafana 5Gi, Loki 10Gi, Alertmanager 2Gi, and Alloy 1Gi.
 
-## Additional manifests in Git
+## Scrape targets
 
-The repository now includes manifests for:
-- Proxmox VE exporter.
-- Alertmanager with Telegram receiver configuration.
-- Grafana Alloy for Kubernetes Pod log collection through the Kubernetes API.
+Prometheus scrapes:
+- Itself, Alertmanager, Loki, and Alloy.
+- Proxmox hosts `192.168.0.35` and `192.168.0.28` through pve-exporter.
+- K3s nodes `192.168.0.66:8080` and `192.168.0.67:8080` through the cAdvisor DaemonSet.
+- Legacy Docker-host cAdvisor endpoints `192.168.0.20:8080` and `192.168.0.34:8080`.
+- CrowdSec LAPI at `192.168.0.27:6060`.
 
-Do not describe these three additions as operational until their live Deployments, services, Prometheus targets, Loki ingestion, and Telegram delivery have been verified after Flux reconciliation. Keep the legacy Docker monitoring stack running until this verification is complete.
+The legacy cAdvisor endpoints remain intentionally configured until the Docker hosts are retired or their monitoring responsibility is explicitly moved. Do not remove them just because the K3s DaemonSet is running.
+
+## Grafana image rendering
+
+The renderer is internal-only and is reached at `http://grafana-renderer:8081/render`. The renderer authentication token is currently sourced from the existing SOPS-encrypted `grafana-admin/admin-password` key so no plaintext credential is added to Git. This is a bootstrap reuse of the existing secret; replace it with a dedicated SOPS-encrypted renderer token before exposing the renderer outside the cluster or broadening network access.
 
 ## Secrets
 
 The Flux Kustomization references SOPS-encrypted Secret manifests:
+- `grafana-secret.yaml`: Grafana admin credential.
 - `pve-exporter-secret.yaml`: Proxmox exporter credentials.
 - `alertmanager-secret.yaml`: Telegram bot token and chat ID.
 
@@ -30,19 +42,22 @@ The corresponding `*.example.yaml` files contain placeholders only. Do not copy 
 To verify locally from the repository root on the control node:
 
 ```sh
+nix shell nixpkgs#sops --command sops --decrypt kubernetes/apps/monitoring/grafana-secret.yaml >/dev/null
 nix shell nixpkgs#sops --command sops --decrypt kubernetes/apps/monitoring/pve-exporter-secret.yaml >/dev/null
 nix shell nixpkgs#sops --command sops --decrypt kubernetes/apps/monitoring/alertmanager-secret.yaml >/dev/null
 kubectl kustomize kubernetes/apps/monitoring >/tmp/monitoring-rendered.yaml
 ```
 
-The local age identity must be available to SOPS. Commit only encrypted Secret files.
+The local age identity must be available to SOPS. The age private identity must remain outside Git and outside the Nix store.
 
-## Scrape targets and log collection
+## Migration boundary and retirement
 
-The Prometheus configuration includes the Proxmox hosts, legacy cAdvisor endpoints, and CrowdSec LAPI in addition to in-cluster services. The cAdvisor and CrowdSec targets are retained legacy endpoints; verify reachability and target status in Prometheus.
+Homepage is not a monitoring service and remains outside this migration. Keep the legacy Docker monitoring stack running until:
+1. All Prometheus targets are healthy or explicitly understood.
+2. Grafana dashboards, data sources, and image rendering work.
+3. Loki receives and can query Kubernetes logs without recurring ingestion errors.
+4. Telegram alert delivery is verified with a test alert.
+5. Both legacy cAdvisor endpoints are confirmed redundant or their hosts are retired.
+6. Recovery from the existing PVCs and encrypted secrets is documented and tested.
 
-Alloy's manifest uses Kubernetes API Pod log streaming. It does not provide node journal or host log collection. Confirm Loki ingestion and labels before relying on it.
-
-## Migration boundary
-
-The image renderer and Homepage are not part of this monitoring migration. Migrate them separately if required. Do not remove legacy services until equivalent functionality, alerts, dashboards, and recovery have been tested.
+Do not remove legacy Docker services or their data volumes before these checks pass.
