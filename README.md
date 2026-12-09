@@ -2,7 +2,9 @@
 
 Declarative infrastructure for a personal homelab built on Proxmox VE, NixOS, K3s, and Flux GitOps.
 
-This repository is the active desired-state source for the current environment. It contains operating-system configuration and Kubernetes resources, not application data or plaintext credentials. A manifest in Git is not proof that a workload is deployed or healthy.
+This is the active desired-state repository. It contains operating-system configuration and Kubernetes resources, not application data or plaintext credentials. A manifest in Git is not proof that a workload is deployed or healthy.
+
+**Public repository notice:** operational configuration includes private RFC1918 addresses, host roles, filesystem UUIDs, and service topology. These values are not public Internet addresses or credentials, but they reveal details about the internal network. Review this exposure before adding further infrastructure details.
 
 ## Architecture
 
@@ -11,7 +13,7 @@ This repository is the active desired-state source for the current environment. 
 | Virtualization | Two Proxmox VE hosts |
 | Guest operating systems | NixOS |
 | Workload orchestration | Two-node K3s cluster |
-| GitOps | Flux CD tracking `main` |
+| GitOps | Flux CD tracking `main` over HTTPS |
 | Persistent storage | NFS CSI |
 | Secret encryption | SOPS with age |
 | Monitoring baseline | Prometheus, Grafana, Loki |
@@ -29,18 +31,19 @@ The K3s cluster has one server/control-plane node and one worker. It is **not hi
 - `secrets/`: secret-handling policy.
 - `scripts/`: validation and maintenance helpers.
 
-Historical Proxmox/Compose migration documentation was moved to the separate [Homelab-Documentation repository](https://github.com/FalloutFanaticc/Homelab-Documentation). It is sanitized historical reference, not current desired state.
+Historical Proxmox/Compose migration documentation remains in the separate [Homelab-Documentation repository](https://github.com/FalloutFanaticc/Homelab-Documentation). It is sanitized historical reference, not current desired state.
 
 ## Operational caveats
 
-- Kubernetes storage depends on the Proxmox-hosted NFS export and its network path.
+- Kubernetes storage depends on the Proxmox-hosted NFS export and its network path. The current StorageClass points at the root export; replace this with a dedicated, least-privilege export after a tested migration.
 - The current Restic repository is stored on the same physical storage device as its source. It is not an independent backup against host or disk failure.
 - Complete PVC coverage, application-consistent database backups, and an off-host/off-site copy remain recovery requirements.
 - Keep the age private key outside Git and the Nix store, with a separate secure recovery copy.
+- The K3s worker token is provisioned out-of-band at `/etc/rancher/k3s/token`; never commit it.
 - Keep the legacy Docker monitoring stack until the Kubernetes replacement's targets, dashboards, logs, and notifications have been verified.
 
 ## Change and deployment policy
 
-Validate Nix, YAML, and Kustomize changes before deployment. Flux reconciliation is a deployment mechanism: changes merged to `main` may be applied automatically. NixOS changes require a separate controlled rebuild on the intended guest.
+Pull requests and pushes are checked by GitHub Actions for Nix evaluation, formatting, and Kustomize build validity. Flux reconciliation is a deployment mechanism: changes merged to `main` may be applied automatically. NixOS changes require a separate controlled rebuild on the intended guest.
 
 Never commit plaintext credentials, private keys, Kubernetes join tokens, kubeconfigs, Restic passwords, real `.env` files, or application data. Commit Kubernetes Secret manifests only when encrypted with SOPS.
