@@ -4,7 +4,7 @@
 
 The current Docker deployment runs on the Debian 13 LXC at `192.168.0.18`.
 
-- Gluetun image: `qmcgaw/gluetun`, currently running digest
+- Gluetun image: `qmcgaw/gluetun`, running digest
   `sha256:e8be55ffa48c903610c0da6312922af8b660e0eb77bd0826886a2e7199e916ae`.
 - qBittorrent image: `lscr.io/linuxserver/qbittorrent`, running digest
   `sha256:304b19cf94bf4fda534e0b086cab9c5f1a9e139a8180c05c0ad7d2ba1526fa99`.
@@ -20,109 +20,98 @@ The current Docker deployment runs on the Debian 13 LXC at `192.168.0.18`.
 - Gluetun control server listens on port 8000 inside the shared network
   namespace.
 - Confirmed LAN CIDR for Gluetun firewall access: `192.168.0.0/24`.
-  The previous Compose value `192.168.1.0/24` was incorrect for this LAN.
-- Existing qBittorrent port synchronization uses
-  `ghcr.io/t-anc/gsp-qbittorent-gluetun-sync-port-mod:main` with
-  `GSP_GTN_PORT_INDEX=2`. The Compose configuration has no
-  `VPN_PORT_FORWARDING_UP_COMMAND`; the mod polls Gluetun's control API and
-  updates qBittorrent through its Web API.
+- Existing qBittorrent port synchronization uses the GSP mod with
+  `GSP_GTN_PORT_INDEX=2`. The mod polls Gluetun's control API and updates
+  qBittorrent through its Web API. The existing forwarded port values are not
+  migrated; Gluetun negotiates new values after the Kubernetes tunnel starts.
 - The existing Compose environment sets
-  `HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"none"}`. Replace this
-  broad unauthenticated default with a least-privilege API role for the
-  synchronizer in Kubernetes.
-- Both K3s nodes have `/dev/net/tun`.
+  `HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"none"}`. Kubernetes must
+  replace this with a least-privilege API role.
 
 ## Target topology
 
-Deploy qBittorrent and slskd as containers in one Kubernetes Pod with Gluetun.
-Containers in a Pod share one network namespace, matching the current Docker
+Deploy Gluetun, qBittorrent, slskd, and the GSP synchronizer in one Kubernetes
+Pod. Pod containers share a network namespace, matching Docker's
 `network_mode: service:gluetun` arrangement.
 
 - Gluetun owns the Pod network namespace and WireGuard tunnel.
 - qBittorrent and slskd share that namespace; they do not get independent
   network interfaces or routes.
-- The shared media PVC is mounted at `/data` in all three containers.
+- Mount the shared `media/media-data` PVC at `/data`.
 - qBittorrent downloads to `/data/downloads/qbittorrent`.
 - slskd downloads to `/data/downloads/slskd`, and sees music/books at
   `/data/music` and `/data/books`.
-- qBittorrent and slskd each receive a separate persistent configuration PVC.
-- Services expose only the required LAN-facing web UIs and Soulseek listener
-  ports. Do not publish Gluetun's control API as a Service.
+- qBittorrent and slskd receive separate persistent configuration PVCs.
+- Do not publish Gluetun's control API as a Service.
 
-## Port synchronization
+## Port synchronization and Gluetun API
 
-The existing GSP mod polls Gluetun's `GET /v1/portforward` API and updates
-qBittorrent's listening port through its Web API. It supports a standalone
-container, so Kubernetes can run it as a fourth sidecar in the same Pod rather
-than relying on Docker Mods. Preserve `GSP_GTN_PORT_INDEX=2`.
+The GSP project supports standalone operation using a LinuxServer base image
+with its Docker Mod installed. In Kubernetes, that means a dedicated sidecar
+using the same Pod network namespace, with `GSP_GTN_PORT_INDEX=2`,
+`GSP_GTN_ADDR=http://127.0.0.1:8000`, and
+`GSP_QBT_ADDR=http://127.0.0.1:8080`.
 
-The current forwarded port values are intentionally not migrated: Gluetun
-will negotiate new forwarded ports when the Kubernetes tunnel starts.
+Gluetun's control server requires authentication. Provide a dedicated role in
+its `config.toml`:
 
-For the Kubernetes deployment:
+```toml
+[[roles]]
+name = "qbittorrent-port-sync"
+routes = ["GET /v1/portforward"]
+auth = "apikey"
+apikey = "<generated-secret>"
+```
 
-- Configure Gluetun's control server with a dedicated API key and a role
-  granting only `GET /v1/portforward`.
-- Store the API key in a Kubernetes Secret, not in Git.
-- Run the synchronizer sidecar with `GSP_GTN_API_KEY`,
-  `GSP_GTN_PORT_INDEX=2`, and the localhost API addresses.
-- Configure qBittorrent Web UI authentication so the synchronizer can update
-  its port. Store the synchronizer credential in a Secret.
-- Pin the synchronizer image to an immutable digest or controlled release;
-  do not rely indefinitely on the mutable `:main` tag.
+Store the API key in a Kubernetes Secret and mount the matching Gluetun
+`config.toml` from that Secret at `/gluetun/auth/config.toml`. Supply the
+same key to the GSP sidecar through `GSP_GTN_API_KEY_FILE`. Do not publish
+port 8000.
+
+The current qBittorrent config has `WebUI\\LocalHostAuth=false`, which
+allows localhost API access for the sidecar in the shared Pod network
+namespace. Preserve that behavior only for localhost; do not expose the
+unauthenticated API outside the Pod. The standalone GSP sidecar does not have
+the qBittorrent config file mounted, so it runs in standalone mode.
 
 ## Security invariants
 
 1. Keep Gluetun's firewall enabled. Do not use host networking.
-2. Do not expose qBittorrent or slskd through a separate Pod or Service that
-   bypasses the Gluetun network namespace.
-3. Do not deploy until WireGuard credentials and synchronizer credentials are
-   stored in Kubernetes Secrets created out-of-band. Secret values must never
-   be committed to Git.
+2. qBittorrent, slskd, and GSP must remain in Gluetun's Pod network namespace.
+3. Store WireGuard credentials and Gluetun API configuration in Kubernetes
+   Secrets created out-of-band. Secret values must never be committed to Git.
 4. Validate VPN egress from both downloader containers and prove that traffic
    is blocked when the tunnel is unavailable before cutover.
 5. Grant `NET_ADMIN` only to Gluetun and map the host's `/dev/net/tun`
    device. Avoid broad privilege escalation.
 6. Preserve the existing Docker stack until the Kubernetes replacement passes
    all validation checks.
-7. Keep Gluetun's control API internal to the Pod and restrict its role to
-   the single read-only port-forwarding endpoint required by the synchronizer.
-8. Keep the downloader namespace isolated; assess Pod Security Admission
-   requirements before applying the workload because a host character-device
-   mount and `NET_ADMIN` are not permitted by the standard restricted profile.
+7. Keep the Gluetun control API internal to the Pod and restrict its role to
+   `GET /v1/portforward`.
+8. Assess Pod Security Admission requirements. A host character-device mount
+   and `NET_ADMIN` are not permitted by the standard restricted profile.
+   Keep any required exception scoped to the isolated downloader namespace.
 
-## Remaining pre-deployment checks
+## Storage and cutover sequence
 
-- Confirm Gluetun's supported API role syntax and minimum permissions for
-  `GET /v1/portforward`.
-- Select immutable Gluetun, qBittorrent, slskd, and standalone synchronizer
-  image references. The running image digests are recorded above; confirm
-  compatible tags before reusing them.
-- Inspect qBittorrent's current config and the GSP script before deciding how
-  to provision its Web API authentication in the standalone sidecar.
-- Verify the cluster's Pod Security Admission policy and the selected node's
-  device access behavior.
-- Confirm exact LAN-facing ports and service exposure for qBittorrent,
-  slskd, and the slskd listener.
+1. Provision separate qBittorrent and slskd configuration PVCs using the
+   `nfs-kubernetes` StorageClass. Keep their contents separate from the
+   shared media PVC.
+2. Copy the existing application configurations into those PVCs using a
+   controlled migration pod. Do not start replacement apps against empty
+   configuration directories.
+3. Create the WireGuard and Gluetun API Secrets locally on the cluster.
+4. Deploy the downloader Pod without stopping Docker or moving media data.
+5. Validate Gluetun health, VPN egress, kill-switch behavior, port forwarding,
+   qBittorrent port synchronization, and LAN UI access.
+6. During a controlled cutover, stop legacy downloader containers before
+   allowing Kubernetes to write to the same download directories.
+7. Verify completed and in-progress downloads, paths, permissions, and
+   application state. Keep Docker available for rollback until stable.
 
-## Cutover sequence
-
-1. Create the WireGuard and synchronizer API Secrets locally on the cluster;
-   never put them in Git.
-2. Provision separate configuration PVCs and deploy the downloader Pod with
-   no media-data migration or legacy shutdown.
-3. Validate Gluetun health, VPN egress, kill-switch behavior, port forwarding,
-   qBittorrent port synchronization, and application access.
-4. Stop the legacy downloader containers during a controlled maintenance
-   window before allowing the Kubernetes downloader to write to the same
-   download directories.
-5. Verify completed and in-progress downloads, paths, permissions, and
-   application state.
-6. Keep the legacy containers available for rollback until the Kubernetes
-   workload is stable.
-
-## Storage contract
+## Shared media storage contract
 
 The existing `media/media-data` claim is mounted at `/data`. Keep downloads
 and final libraries on this same NFS filesystem so hardlink-based imports
-remain possible. The media directories are not moved by this deployment.
+remain possible. Do not move, rename, or delete existing media during the
+configuration-storage phase.
