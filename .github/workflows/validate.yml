@@ -1,0 +1,33 @@
+name: Validate infrastructure
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Evaluate flake
+        run: nix flake check --show-trace
+
+      - name: Check Nix formatting
+        run: nix run nixpkgs#nixfmt -- --check flake.nix $(find nixos -type f -name '*.nix' -print)
+
+      - name: Build Kubernetes manifests
+        run: |
+          nix run nixpkgs#kustomize -- build kubernetes/clusters/homelab
+          nix run nixpkgs#kustomize -- build kubernetes/apps
+          nix run nixpkgs#kustomize -- build kubernetes/infrastructure
