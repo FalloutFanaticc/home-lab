@@ -1,6 +1,10 @@
 { pkgs, ... }:
 {
-  services.openssh.enable = true;
+  services.openssh = {
+    enable = true;
+    settings.PermitRootLogin = "no";
+  };
+
   services.qemuGuest.enable = true;
 
   environment.systemPackages = with pkgs; [
