@@ -21,7 +21,10 @@ jobs:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Evaluate flake
-        run: nix flake check --show-trace
+        run: |
+          nix flake check --show-trace
+          nix eval --raw .#nixosConfigurations.control.config.system.build.toplevel.drvPath
+          nix eval --raw .#nixosConfigurations.worker.config.system.build.toplevel.drvPath
 
       - name: Check Nix formatting
         run: nix run nixpkgs#nixfmt -- --check flake.nix $(find nixos -type f -name '*.nix' -print)
