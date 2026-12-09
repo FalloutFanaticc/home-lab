@@ -9,4 +9,4 @@ spec:
   storageClassName: nfs-media
   resources:
     requests:
-      storage: 1Ti
+      storage: 2Ti
