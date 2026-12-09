@@ -1,14 +1,14 @@
-> Publication note: private network addresses and host-specific names in this document have been anonymized. Replace documentation-only values with the private inventory before using any example operationally.
-
 # NixOS
 
-NixOS is the guest operating-system layer for the VMs running under Proxmox. The current Kubernetes nodes run NixOS 26.05.
+NixOS is the guest-operating-system layer for the VMs running under Proxmox. The current Kubernetes nodes run NixOS 26.05.
 
 ## Hosts
 
-- `hosts/control/`: NixOS VM at `192.0.2.66`, running the K3s server/control plane.
-- `hosts/worker/`: NixOS VM at `192.0.2.67`, joined as a K3s agent.
+- `hosts/control/`: NixOS VM at `192.168.0.66`, running the K3s server/control plane.
+- `hosts/worker/`: NixOS VM at `192.168.0.67`, joined as a K3s agent.
 - `modules/common.nix`: shared guest configuration.
+
+These RFC1918 addresses and host roles are visible in this public repository. They are not public Internet addresses.
 
 Both nodes are active cluster members. This is a single-control-plane K3s cluster, not an HA deployment.
 
@@ -23,6 +23,8 @@ Before changing a host:
 
 Do not invent filesystem UUIDs, boot settings, or interface identifiers. Hardware facts must come from the actual VM.
 
-## Secrets
+## Secrets and SSH
 
 Keep private SSH keys, K3s tokens, kubeconfigs, age private keys, and service credentials outside Git and the Nix store. Kubernetes application secrets are stored as SOPS-encrypted manifests; the age identity is provisioned separately.
+
+The shared module disables SSH root login. Password authentication is not disabled until administrator public keys are confirmed installed and tested on both hosts. Do not disable password authentication without a tested key-based recovery path.
