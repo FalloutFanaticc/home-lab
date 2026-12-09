@@ -31,6 +31,7 @@ spec:
           share: "/"
           subDir: "media"
           mountPermissions: "0775"
+          onDelete: retain
         reclaimPolicy: Retain
         volumeBindingMode: Immediate
         mountOptions:
