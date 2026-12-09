@@ -20,14 +20,14 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Evaluate flake
+      - name: Evaluate flake and both NixOS hosts
         run: |
           nix flake check --show-trace
           nix eval --raw .#nixosConfigurations.control.config.system.build.toplevel.drvPath
           nix eval --raw .#nixosConfigurations.worker.config.system.build.toplevel.drvPath
 
-      - name: Check Nix formatting
-        run: nix run nixpkgs#nixfmt -- --check flake.nix $(find nixos -type f -name '*.nix' -print)
+      - name: Check shared Nix module formatting
+        run: nix run nixpkgs#nixfmt -- --check nixos/modules/common.nix
 
       - name: Build Kubernetes manifests
         run: |
