@@ -37,12 +37,32 @@ Pod. Pod containers share a network namespace, matching Docker's
 - Gluetun owns the Pod network namespace and WireGuard tunnel.
 - qBittorrent and slskd share that namespace; they do not get independent
   network interfaces or routes.
-- Mount the shared `media/media-data` PVC at `/data`.
+- Place this workload in the dedicated `downloaders` namespace. Its
+  Pod Security Admission `privileged` enforcement exception is isolated to
+  the VPN downloader workload; do not label the general `media` namespace
+  privileged.
+- Mount the shared `downloaders/media-data` PVC at `/data`.
 - qBittorrent downloads to `/data/downloads/qbittorrent`.
 - slskd downloads to `/data/downloads/slskd`, and sees music/books at
   `/data/music` and `/data/books`.
 - qBittorrent and slskd receive separate persistent configuration PVCs.
 - Do not publish Gluetun's control API as a Service.
+
+## Shared NFS volume mapping
+
+The existing `media/media-data` PVC is dynamically provisioned by the NFS CSI
+driver with `server: 192.168.0.35`, `share: /`, and `subDir: media`.
+The backing directory observed on the NFS storage mount is
+`/mnt/media/kubernetes/media`; the PVC UID in the CSI volume handle is not an
+additional directory component.
+
+Kubernetes PVCs are namespace-scoped, so the downloader namespace uses a
+second, statically provisioned PV/PVC pair. That static PV points to the same
+NFSv4 pseudo-root-relative path, `share: /media`. It has a distinct
+`volumeHandle`, an explicit claim reference, and `Retain` reclaim policy.
+This is a second mount of the same directory, not a copy or a new directory.
+Do not delete either claim or PV as part of routine cleanup. Do not create a
+second dynamic `nfs-media` claim; that would provision a different directory.
 
 ## Port synchronization and Gluetun API
 
@@ -88,9 +108,8 @@ the qBittorrent config file mounted, so it runs in standalone mode.
    all validation checks.
 7. Keep the Gluetun control API internal to the Pod and restrict its role to
    `GET /v1/portforward`.
-8. Assess Pod Security Admission requirements. A host character-device mount
-   and `NET_ADMIN` are not permitted by the standard restricted profile.
-   Keep any required exception scoped to the isolated downloader namespace.
+8. Keep the Pod Security Admission exception scoped to the dedicated
+   `downloaders` namespace.
 
 ## Storage and cutover sequence
 
@@ -111,7 +130,7 @@ the qBittorrent config file mounted, so it runs in standalone mode.
 
 ## Shared media storage contract
 
-The existing `media/media-data` claim is mounted at `/data`. Keep downloads
-and final libraries on this same NFS filesystem so hardlink-based imports
-remain possible. Do not move, rename, or delete existing media during the
-configuration-storage phase.
+The existing `media/media-data` and `downloaders/media-data` claims mount the
+same NFS directory at `/data`. Keep downloads and final libraries on this
+same NFS filesystem so hardlink-based imports remain possible. Do not move,
+rename, or delete existing media during the configuration-storage phase.
