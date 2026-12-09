@@ -28,7 +28,7 @@ spec:
             - --docker_only=false
             - --containerd=/var/run/k3s/containerd/containerd.sock
             - --containerd-namespace=k8s.io
-            - --enable_metrics=cpu,memory,network,disk,diskIO,process
+            - --enable_metrics=cpu,memory,network,disk,diskIO
           securityContext:
             privileged: true
             runAsUser: 0
