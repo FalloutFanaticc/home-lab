@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: media-data-downloaders
+spec:
+  capacity:
+    storage: 2Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  volumeMode: Filesystem
+  storageClassName: ""
+  claimRef:
+    namespace: downloaders
+    name: media-data
+  csi:
+    driver: nfs.csi.k8s.io
+    volumeHandle: 192.168.0.35##media##downloaders-shared
+    volumeAttributes:
+      server: 192.168.0.35
+      share: /media
+    mountOptions:
+      - nfsvers=4.1
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-data
+  namespace: downloaders
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: media-data-downloaders
+  resources:
+    requests:
+      storage: 2Ti
