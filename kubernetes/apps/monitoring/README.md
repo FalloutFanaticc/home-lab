@@ -52,7 +52,7 @@ The local age identity must be available to SOPS. The age private identity must 
 
 ## Migration boundary and retirement
 
-Homepage is not a monitoring service and remains outside this migration. Keep the legacy Docker monitoring stack running until:
+Homepage is managed as a separate application in `kubernetes/apps/homepage`; it is not part of the monitoring namespace or monitoring stack. Keep the legacy Docker monitoring stack running until:
 1. All Prometheus targets are healthy or explicitly understood.
 2. Grafana dashboards, data sources, and image rendering work.
 3. Loki receives and can query Kubernetes logs without recurring ingestion errors.
