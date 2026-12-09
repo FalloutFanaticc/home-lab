@@ -1,5 +1,3 @@
-> Publication note: private network addresses and host-specific names in this document have been anonymized. Replace documentation-only values with the private inventory before using any example operationally.
-
 # Kubernetes
 
 This directory contains the Kubernetes resources reconciled by Flux in the `homelab` cluster.
@@ -12,13 +10,13 @@ This directory contains the Kubernetes resources reconciled by Flux in the `home
 
 ## Current cluster
 
-The cluster consists of `control` (`192.0.2.66`, K3s server) and `worker` (`192.0.2.67`, K3s agent). It is not highly available because it has a single control-plane node.
+The cluster consists of `control` (`192.168.0.66`, K3s server) and `worker` (`192.168.0.67`, K3s agent). It is not highly available because it has a single control-plane node. These RFC1918 addresses are operational values and are publicly visible in this repository.
 
-Flux is bootstrapped and tracks the repository's `main` branch. A merge to `main` may be applied automatically; inspect Flux reconciliation status after every deployment-related change.
+Flux tracks `FalloutFanaticc/home-lab` on `main` over anonymous HTTPS. A merge to `main` may be applied automatically; inspect Flux reconciliation status after every deployment-related change.
 
 ## Storage and secrets
 
-Persistent volumes use the NFS CSI integration and the `nfs-kubernetes` StorageClass. NFS availability depends on the Proxmox host exporting the share.
+Persistent volumes use the NFS CSI integration and the `nfs-kubernetes` StorageClass. NFS availability depends on the Proxmox host exporting the share. The current export path is `/`; migrate to a dedicated export containing only Kubernetes data before treating storage isolation as complete.
 
 Encrypted Kubernetes Secret manifests use SOPS with age. Commit only encrypted files. Keep the age private identity outside Git and outside the Nix store.
 
