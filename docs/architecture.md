@@ -1,3 +1,5 @@
+> Publication note: private network addresses and host-specific names in this document have been anonymized. Replace documentation-only values with the private inventory before using any example operationally.
+
 # Architecture
 
 ## Responsibility boundaries
@@ -15,8 +17,8 @@
 
 | Node | Address | Kubernetes role |
 |---|---:|---|
-| `control` | `192.168.0.66` | K3s server/control plane |
-| `worker` | `192.168.0.67` | K3s agent |
+| `control` | `192.0.2.66` | K3s server/control plane |
+| `worker` | `192.0.2.67` | K3s agent |
 
 The cluster runs K3s v1.35.10+k3s1 on NixOS 26.05 (last recorded verification: 2026-12-08). Flux is bootstrapped and reconciles the repository's `main` branch.
 
@@ -24,7 +26,7 @@ This is a two-node cluster, **not an HA control plane**. There is one K3s server
 
 ## Storage
 
-The NFS CSI driver is installed. Its StorageClass, `nfs-kubernetes`, uses the NFS export from the Proxmox host at `192.168.0.35`. The export is restricted to the Kubernetes node addresses and backs Kubernetes PVCs. This creates a dependency on the Proxmox NFS host, its storage device, and the LAN.
+The NFS CSI driver is installed. Its StorageClass, `nfs-kubernetes`, uses the NFS export from the Proxmox host at `192.0.2.35`. The export is restricted to the Kubernetes node addresses and backs Kubernetes PVCs. This creates a dependency on the Proxmox NFS host, its storage device, and the LAN.
 
 Do not assume that a PVC is backed up merely because it is on NFS. PVC data and databases require explicit backup coverage and restore tests.
 
