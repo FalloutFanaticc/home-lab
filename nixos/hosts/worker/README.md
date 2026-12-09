@@ -1,8 +1,10 @@
+> Publication note: private network addresses and host-specific names in this document have been anonymized. Replace documentation-only values with the private inventory before using any example operationally.
+
 # worker
 
 Active NixOS VM joined to the K3s cluster as an agent.
 
-- Address: `192.168.0.67`
+- Address: `192.0.2.67`
 - OS: NixOS 26.05
 - Kubernetes: K3s agent
 
