@@ -7,7 +7,7 @@ The GitOps monitoring stack is managed by Flux in the `monitoring` namespace.
 - Prometheus: metrics collection and 15-day retention; NodePort 30900.
 - Grafana: dashboards and provisioned Prometheus/Loki data sources; NodePort 30300.
 - Grafana image renderer: internal ClusterIP service on port 8081.
-- Loki: log storage with 7-day retention; ClusterIP service on port 3100.
+- Loki 3.5.1: log storage with 7-day retention; ClusterIP service on port 3100. This avoids the zero-byte structured-metadata accounting bug present in 3.5.0.
 - Alertmanager: alert routing to Telegram; ClusterIP service on port 9093.
 - Proxmox VE exporter: exports metrics from both Proxmox hosts; ClusterIP service on port 9221.
 - Alloy: Kubernetes Pod log collection through the Kubernetes API; ClusterIP service on port 12345.
