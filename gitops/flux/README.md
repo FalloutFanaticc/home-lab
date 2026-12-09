@@ -1,6 +1,6 @@
 # Flux CD
 
-Flux is bootstrapped in the `homelab` K3s cluster and configured to reconcile this repository's `main` branch from `kubernetes/clusters/homelab`.
+Flux is bootstrapped in the `homelab` K3s cluster and configured to reconcile the public `FalloutFanaticc/home-lab` repository's `main` branch over anonymous HTTPS from `kubernetes/clusters/homelab`. No Git deploy key or repository credential is required for this public source.
 
 ## Verify reconciliation
 
