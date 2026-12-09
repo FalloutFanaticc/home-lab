@@ -1,12 +1,12 @@
-> Publication note: private network addresses and host-specific names in this document have been anonymized. Replace documentation-only values with the private inventory before using any example operationally.
-
 # homelab cluster
 
-Flux is bootstrapped at `kubernetes/clusters/homelab` and reconciles the repository's `main` branch.
+Flux is bootstrapped at `kubernetes/clusters/homelab` and reconciles `FalloutFanaticc/home-lab` on its `main` branch over anonymous HTTPS.
 
 The cluster currently has two K3s nodes:
-- `control` at `192.0.2.66`, K3s server/control plane.
-- `worker` at `192.0.2.67`, K3s agent.
+- `control` at `192.168.0.66`, K3s server/control plane.
+- `worker` at `192.168.0.67`, K3s agent.
+
+These private addresses are included in operational configuration and are visible because this repository is public.
 
 This is not an HA control plane. There is one server node.
 
