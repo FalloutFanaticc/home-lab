@@ -194,30 +194,30 @@ data:
               enableBlocks: true
         - Radarr:
             icon: radarr.png
-            href: http://radarr.homelab
-            description: Movies
-            ping: http://radarr.homelab
+            href: http://radarr.home.lab
+            description: Movies (Kubernetes)
+            ping: http://radarr.media.svc.cluster.local:7878
             widget:
               type: radarr
-              url: http://radarr.homelab
+              url: http://radarr.media.svc.cluster.local:7878
               key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
         - Sonarr:
             icon: sonarr.png
-            href: http://sonarr.homelab
-            description: TV shows
-            ping: http://sonarr.homelab
+            href: http://sonarr.home.lab
+            description: TV shows (Kubernetes)
+            ping: http://sonarr.media.svc.cluster.local:8989
             widget:
               type: sonarr
-              url: http://sonarr.homelab
+              url: http://sonarr.media.svc.cluster.local:8989
               key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
         - Prowlarr:
             icon: prowlarr.png
-            href: http://prowlarr.homelab
-            description: Indexer manager
-            ping: http://prowlarr.homelab
+            href: http://prowlarr.home.lab
+            description: Indexer manager (Kubernetes)
+            ping: http://prowlarr.media.svc.cluster.local:9696
             widget:
               type: prowlarr
-              url: http://prowlarr.homelab
+              url: http://prowlarr.media.svc.cluster.local:9696
               key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
         - Seerr:
             icon: seerr.png
@@ -248,12 +248,12 @@ data:
               version: 1
         - Lidarr:
             icon: lidarr.png
-            href: http://192.168.0.34:8686
-            description: Music
-            ping: http://192.168.0.34:8686
+            href: http://lidarr.home.lab
+            description: Music (Kubernetes)
+            ping: http://lidarr.media.svc.cluster.local:8686
             widget:
               type: lidarr
-              url: http://192.168.0.34:8686
+              url: http://lidarr.media.svc.cluster.local:8686
               key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
 
     - Search:

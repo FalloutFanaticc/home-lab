@@ -1,29 +1,58 @@
 # Media workloads
 
+## Migration status
+
+| Group | Scope | Status |
+|---|---|---|
+| 1 | Gluetun, qBittorrent, slskd (`downloader/`) | Deployed |
+| 2 | Prowlarr, Sonarr, Radarr, Lidarr, FlareSolverr (`arr/`) | Deployed |
+| 3 | Seerr | Pending |
+| 4 | Jellyfin | Pending |
+| 5 | Tdarr | Pending |
+
+The old Docker services on CT101 remain stopped, with their appdata untouched, as a rollback copy until each replacement is verified.
+
 ## Shared media storage
 
-The `media-data` PVC is a single ReadWriteMany NFS volume intended to be shared by downloaders, media managers, and media servers.
+The `media-data` PVC is a single ReadWriteMany NFS volume shared by downloaders, media managers, and media servers.
 
 - StorageClass: `nfs-media`
 - NFS server: `192.168.0.35`
 - NFSv4.1 export root: the existing `nfs-kubernetes` export
 - CSI subdirectory: `media`
 - Proxmox backing path: `/mnt/media/kubernetes/media`
-- Container mount point: `/data`
-- Expected layout: `/data/downloads`, `/data/movies`, `/data/tv`, `/data/music`, `/data/books`, and `/data/tdarr-temp`
+- PVC root inside the export: `/media`
 
-The existing monitoring PVCs and their directories remain unchanged. The new PVC uses `Retain`; deleting the claim must not delete the media directory.
+The backing directories are the existing media libraries (`downloads`, `movies`, `tv`, `music`, `books`, `tdarr-temp`); nothing is copied or moved into the PVC. Workloads mount the subdirectories they need as `subPath` mounts, for example:
 
-The PVC is storage metadata, not a filesystem quota. Actual capacity is governed by the Proxmox filesystem.
+| Workload | Mount | NFS path |
+|---|---|---|
+| Sonarr | `/tv` | `media/tv` |
+| Sonarr/Radarr | `/downloads` | `media/downloads/qbittorrent` |
+| Radarr | `/movies` | `media/movies` |
+| Lidarr | `/music` | `media/music` |
+| Lidarr | `/downloads` | `media/downloads/slskd` |
+
+Mounting the same filesystem at the old container paths keeps hardlink imports working and avoids rewriting application configs.
+
+The `media-data` PVC uses `Retain`; deleting the claim must not delete the media directory. The PVC is storage metadata, not a filesystem quota; actual capacity is governed by the Proxmox filesystem.
+
+## Config and database storage
+
+Application config/database volumes are separate from media:
+
+- Downloader configs (`qbittorrent-config`, `slskd-config`) use `nfs-kubernetes`.
+- `arr` configs use the node-local `local-path` StorageClass. SQLite/WAL on NFS caused `database is locked` errors. The `arr` pods are pinned to the `worker` node so local-path volumes and pods schedule together.
+
+Add the local-path config PVCs to the backup plan. They are not protected by NFS replication.
 
 ## Migration safety
 
-Do not move the existing media directories until:
-1. The PVC is Bound and mounted successfully by a test pod on both nodes.
-2. Existing Docker services using `/mnt/media` have a planned maintenance window.
-3. A complete source inventory and backup/rollback plan are recorded.
-4. The downloader VPN configuration and application state have been migrated.
+The media directories are already the live NFS share; they are not being copied or moved. Before retiring an old Docker service:
 
-Downloads and libraries must remain on this single filesystem and be mounted at a common path in containers so hardlink imports can work. Jellyfin should receive a read-only mount. Do not expose the entire Proxmox `/mnt/media` tree to workloads.
+1. Confirm the replacement pod is Ready and its health endpoint responds.
+2. Confirm the replacement can read/write the same media paths and talk to its dependencies.
+3. Confirm DNS and Traefik routing under `home.lab`.
+4. Keep the old container stopped-but-present until the replacement is verified.
 
-This directory currently contains storage scaffolding only; media applications are not deployed by this change.
+Do not expose the entire Proxmox `/mnt/media` tree to workloads; mount the specific subdirectories each app needs.
