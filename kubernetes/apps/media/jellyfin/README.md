@@ -1,0 +1,42 @@
+# Jellyfin (media server)
+
+Group 4 of the media migration: the media server for movies, TV, books, and music, with hardware transcoding.
+
+## Workload
+
+| App | Image (pinned) | Service / DNS | Config PVC |
+|---|---|---|---|
+| Jellyfin | `jellyfin/jellyfin@sha256:aefb67e…` | `jellyfin:8096`, `jellyfin.home.lab` | `jellyfin-config` (10Gi) |
+
+Media mounts are read-only `subPath` mounts from the shared `media-data` PVC at the same paths as Docker: `/movies`, `/tv`, `/books`, `/music`. The old anonymous Docker `/cache` volume is replaced by an `emptyDir`; Jellyfin regenerates it.
+
+## Storage
+
+`jellyfin-config` uses the node-local `local-path` StorageClass (RWO, 10Gi) because Jellyfin's databases (`jellyfin.db`, `cms_data.db`) use SQLite. The pod is pinned to `worker`. Config was copied from the stopped Docker container (`/opt/appdata/jellyfin`, 1.6G, mostly metadata/images) through the NFS media share into the volume. SQLite `integrity_check` returned `ok` for both databases on the staged copy. The temporary `mm-exhelper` files in Jellyfin's `temp/` dir are execute-only and were skipped by the copy; they are regenerated.
+
+Add this PVC to the backup plan: it is not protected by NFS replication.
+
+## Hardware transcoding (GPU passthrough)
+
+The Kubernetes worker node runs inside Proxmox VM 123 (`nix-apps-k8s`). VAAPI requires the Intel iGPU to be passed into that VM:
+
+- Proxmox VM 123: `hostpci0: 0000:00:02.0,pcie=1` and `machine: q35` (q35 is required for PCIe passthrough). While the VM runs, the iGPU is bound to `vfio-pci` on the host and is unavailable to host-side containers (the old Docker Jellyfin/Tdarr `/dev/dri` bind and the stopped Immich CT).
+- The pod mounts the node's `/dev/dri` via `hostPath`, so `/dev/dri/renderD128` is visible in the container. No privileged security context is needed.
+- `EnableHwEncoding` was `false` in the old Docker config despite the `/dev/dri` device being attached. It is set to `true` in the staged `system.xml` for this deployment. Startup logs confirm `h264_vaapi`/`hevc_vaapi` encoders and the `vaapi` hwaccel type are available.
+
+## Dependencies
+
+- Seerr (group 3): repointed from `jellyfin.fanaticc.duckdns.org:443` to `jellyfin.media.svc.cluster.local:8096` (`useSsl: false`) in its `settings.json`, then restarted.
+- External access: the DuckDNS hostname still resolves through the existing upstream proxy, which targeted the old Docker Jellyfin. Update that proxy target to the cluster (`jellyfin.home.lab` / Traefik) to restore external access; internal `*.home.lab` access works now.
+
+## Validation (2026-12-11)
+
+- Pod `1/1` on `worker`, 0 restarts; `/health` returns `Healthy` locally and through Traefik (`jellyfin.home.lab`), `/System/Info/Public` returns `200`.
+- `/dev/dri/renderD128` visible in the container; logs list VAAPI encoders/hwaccel.
+- Seerr internal Jellyfin fetch returns `200` after repointing; Seerr restarted clean.
+
+The old Docker container remains stopped on CT101 with its appdata untouched as a rollback copy.
+
+## Secrets
+
+No application secrets are stored in Git. Users, libraries, access keys, and databases remain in the config PVC copied from the old host. Do not commit the config directory or database dumps.

@@ -7,7 +7,7 @@
 | 1 | Gluetun, qBittorrent, slskd (`downloader/`) | Deployed |
 | 2 | Prowlarr, Sonarr, Radarr, Lidarr, FlareSolverr (`arr/`) | Deployed |
 | 3 | Seerr (`seerr/`) | Deployed |
-| 4 | Jellyfin | Pending |
+| 4 | Jellyfin (`jellyfin/`) | Deployed |
 | 5 | Tdarr | Pending |
 | 6 | Remaining CT101 media services: soularr, rsoul, recyclarr, threadfin, books stack (`group6/`) | Defined, not started |
 

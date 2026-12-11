@@ -6,3 +6,4 @@ resources:
   - downloader
   - arr
   - seerr
+  - jellyfin

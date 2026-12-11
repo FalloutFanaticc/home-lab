@@ -184,12 +184,12 @@ data:
     - Media:
         - Jellyfin:
             icon: jellyfin.png
-            href: https://jellyfin.fanaticc.duckdns.org
-            description: Media server
-            ping: https://jellyfin.fanaticc.duckdns.org
+            href: http://jellyfin.home.lab
+            description: Media server (Kubernetes)
+            ping: http://jellyfin.media.svc.cluster.local:8096/health
             widget:
               type: jellyfin
-              url: https://jellyfin.fanaticc.duckdns.org
+              url: http://jellyfin.media.svc.cluster.local:8096
               key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
               enableBlocks: true
         - Radarr:
