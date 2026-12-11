@@ -5,3 +5,4 @@ resources:
   - pvc.yaml
   - downloader
   - arr
+  - seerr

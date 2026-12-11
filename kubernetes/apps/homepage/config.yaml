@@ -221,12 +221,12 @@ data:
               key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
         - Seerr:
             icon: seerr.png
-            href: http://seer.homelab
-            description: Media discovery
-            ping: http://seer.homelab
+            href: http://seerr.home.lab
+            description: Media requests (Kubernetes)
+            ping: http://seerr.media.svc.cluster.local:5055/api/v1/status
             widget:
               type: seerr
-              url: http://seer.homelab
+              url: http://seerr.media.svc.cluster.local:5055
               key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
         - Tdarr:
             icon: tdarr.png
