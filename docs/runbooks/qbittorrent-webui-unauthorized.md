@@ -47,3 +47,9 @@ curl -sS -D- -o - http://qbittorrent.home.lab/api/v2/app/version \
 - Do not "fix" this by disabling qBittorrent host-header/CSRF protections unless you understand the exposure. The correct reverse-proxy fix is to forward the original Host.
 - If the IngressRoute is re-applied from an old manifest with `passHostHeader: false`, the issue will return. Keep the manifest and live state aligned.
 - The live fix was applied on 2026-12-11; repo manifest is `kubernetes/apps/media/downloader/ingressroute.yaml`.
+
+## Reconciliation verification
+
+- 2026-12-11: live IngressRoute patched to `passHostHeader: true`; browser-style login returned `204` and `/api/v2/app/version` returned `200 v5.2.3`.
+- 2026-12-11: manifests committed as `97352b2`; Flux `apps` Kustomization reported `Applied revision: main@sha1:97352b2...` and the downloader Pod rolled successfully.
+- `kubectl diff` against the committed Deployment, Services, and IngressRoute was clean after reconciliation.
