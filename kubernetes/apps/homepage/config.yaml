@@ -163,22 +163,22 @@ data:
     - Downloads:
         - qBittorrent:
             icon: qbittorrent.png
-            href: http://192.168.0.18:8080
-            description: Download client
-            ping: http://192.168.0.18:8080
+            href: http://qbittorrent.home.lab
+            description: Download client (Kubernetes)
+            ping: http://qbittorrent.downloaders.svc.cluster.local:8080
             widget:
               type: qbittorrent
-              url: http://192.168.0.18:8080
+              url: http://qbittorrent.downloaders.svc.cluster.local:8080
               username: "{{HOMEPAGE_VAR_QBITTORRENT_USERNAME}}"
               password: "{{HOMEPAGE_VAR_QBITTORRENT_PASSWORD}}"
         - slskd:
             icon: slskd.png
-            href: http://192.168.0.18:5030
-            description: Soulseek
-            ping: http://192.168.0.18:5030
+            href: http://192.168.0.66:30030
+            description: Soulseek (Kubernetes)
+            ping: http://slskd.downloaders.svc.cluster.local:5030
             widget:
               type: slskd
-              url: http://192.168.0.18:5030
+              url: http://slskd.downloaders.svc.cluster.local:5030
               key: "{{HOMEPAGE_VAR_SLSKD_KEY}}"
 
     - Media:

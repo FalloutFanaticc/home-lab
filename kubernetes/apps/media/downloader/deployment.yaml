@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: downloader-stack
+  namespace: downloaders
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: downloader-stack
+  template:
+    metadata:
+      labels:
+        app: downloader-stack
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: gluetun
+          image: "qmcgaw/gluetun:latest"
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: protonvpn
+            - name: VPN_TYPE
+              value: wireguard
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gluetun-vpn
+                  key: WIREGUARD_PRIVATE_KEY
+            - name: SERVER_COUNTRIES
+              value: United States
+            - name: PORT_FORWARD_ONLY
+              value: "on"
+            - name: VPN_PORT_FORWARDING
+              value: "on"
+            - name: VPN_PORT_FORWARDING_PORTS_COUNT
+              value: "2"
+            - name: FIREWALL_INPUT_PORTS
+              value: "8080,5030,5031,50300"
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "192.168.0.0/24,10.42.0.0/16,10.43.0.0/16"
+            - name: HTTP_CONTROL_SERVER_ENABLE
+              value: "on"
+            - name: HTTP_CONTROL_SERVER_ADDRESS
+              value: ":8000"
+            - name: HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE
+              value: "{\"auth\":\"none\"}"
+          volumeMounts:
+            - name: tun
+              mountPath: /dev/net/tun
+        - name: qbittorrent
+          image: "lscr.io/linuxserver/qbittorrent@sha256:304b19cf94bf4fda534e0b086cab9c5f1a9e139a8180c05c0ad7d2ba1526fa99"
+          ports:
+            - containerPort: 8080
+              name: qbittorrent
+              protocol: TCP
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Los_Angeles
+            - name: WEBUI_PORT
+              value: "8080"
+          volumeMounts:
+            - name: qbittorrent-config
+              mountPath: /config
+            - name: media-data
+              mountPath: /downloads
+              subPath: downloads/qbittorrent
+        - name: slskd
+          image: slskd/slskd:latest
+          ports:
+            - containerPort: 5030
+              name: slskd-web
+              protocol: TCP
+            - containerPort: 5031
+              name: slskd-https
+              protocol: TCP
+            - containerPort: 50300
+              name: soulseek
+              protocol: TCP
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Los_Angeles
+            - name: SLSKD_REMOTE_CONFIGURATION
+              value: "true"
+          volumeMounts:
+            - name: slskd-config
+              mountPath: /app
+            - name: media-data
+              mountPath: /downloads
+              subPath: downloads/slskd
+            - name: media-data
+              mountPath: /music
+              subPath: music
+            - name: media-data
+              mountPath: /books
+              subPath: books
+      volumes:
+        - name: tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
+        - name: qbittorrent-config
+          persistentVolumeClaim:
+            claimName: qbittorrent-config
+        - name: slskd-config
+          persistentVolumeClaim:
+            claimName: slskd-config
+        - name: media-data
+          persistentVolumeClaim:
+            claimName: media-data

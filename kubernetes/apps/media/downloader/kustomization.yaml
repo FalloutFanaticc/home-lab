@@ -4,3 +4,7 @@ resources:
   - namespace.yaml
   - shared-media-pv.yaml
   - config-pvcs.yaml
+  - deployment.yaml
+  - service.yaml
+  - service-slskd.yaml
+  - ingressroute.yaml
