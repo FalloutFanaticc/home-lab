@@ -44,6 +44,7 @@ The config directories were copied from the old Docker host (`/opt/appdata/<app>
 - Sonarr and Radarr qBittorrent hosts were updated to `qbittorrent.downloaders.svc.cluster.local:8080`; the download-client test returned `200` from both.
 - Prowlarr application base URLs were updated to `http://radarr:7878` and `http://sonarr:8989`; application tests passed and `ApplicationIndexerSync` completed.
 - Indexer test: YTS returned `200`. 1337x/EZTV FlareSolverr challenges timed out after 60s; the same timeout reproduces against the old Docker FlareSolverr, so this is an upstream Cloudflare issue, not a Kubernetes routing problem.
+- FlareSolverr was OOM-killed once under Chromium load at a 1Gi limit; the limit was raised to 2Gi.
 - Traefik `*.home.lab` routes return `200` through both `192.168.0.66` and `192.168.0.67`; each IngressRoute uses `passHostHeader: true`.
 - `kubectl diff` against the committed manifests is clean.
 
