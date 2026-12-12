@@ -69,6 +69,29 @@ data:
           - source_labels: [__param_target]
             target_label: instance
 
+      - job_name: node-exporter
+        static_configs:
+          - targets: ["192.168.0.66:9100", "192.168.0.67:9100"]
+
+      - job_name: kube-state-metrics
+        static_configs:
+          - targets: ["kube-state-metrics:8080"]
+
+      - job_name: flux-controllers
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [flux-system]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_name]
+            regex: (helm-controller|kustomize-controller|source-controller|notification-controller)-.*
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_container_port_number]
+            regex: "8080"
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: instance
+
   alert.rules.yml: |
     groups:
       - name: monitoring-availability
@@ -90,3 +113,55 @@ data:
             annotations:
               summary: "Prometheus configuration reload failed"
               description: "Prometheus could not load its latest configuration."
+
+      - name: storage-capacity
+        rules:
+          - alert: NodeFilesystemSpaceWarning
+            expr: |
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.85
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Filesystem above 85% used on {{ $labels.instance }}"
+              description: "{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full."
+
+          - alert: NodeFilesystemSpaceCritical
+            expr: |
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.90
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Filesystem above 90% used on {{ $labels.instance }}"
+              description: "{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full. Immediate action required."
+
+          - alert: DiskPredictFullIn3Days
+            expr: |
+              predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[24h], 3*24*3600) < 0
+            for: 30m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Filesystem predicted to fill within 3 days on {{ $labels.instance }}"
+              description: "Linear projection of free space exhausts {{ $labels.mountpoint }} on {{ $labels.instance }} within 3 days at the current growth rate."
+
+          - alert: KubePVCNotBound
+            expr: |
+              count(kube_persistentvolumeclaim_status_phase{phase=~"Lost|Pending"}) > 0
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: "PersistentVolumeClaim not bound"
+              description: "One or more PVCs have been Lost or Pending for over 10 minutes. Check `kubectl get pvc -A`."
+
+          - alert: FluxKustomizationNotReady
+            expr: |
+              flux_kustomization_ready == 0
+            for: 15m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Flux Kustomization not ready: {{ $labels.name }}"
+              description: "Flux Kustomization {{ $labels.name }} in {{ $labels.namespace }} has been not-ready for over 15 minutes. Check `kubectl -n flux-system get kustomizations` and controller logs."

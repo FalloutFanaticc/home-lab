@@ -19,3 +19,5 @@ resources:
   - alloy-config.yaml
   - alloy.yaml
   - grafana-ingressroute.yaml
+  - node-exporter.yaml
+  - kube-state-metrics.yaml
