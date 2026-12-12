@@ -40,10 +40,9 @@ spec:
     average: 300
     burst: 600
     period: 1m
-    sourceCriteria:
-      ipStrategy:
-        depth: 1
-        exposedByDefault: true
+    ipStrategy:
+      depth: 1
+      exposedByDefault: true
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -55,7 +54,6 @@ spec:
     average: 10
     burst: 20
     period: 1m
-    sourceCriteria:
-      ipStrategy:
-        depth: 1
-        exposedByDefault: true
+    ipStrategy:
+      depth: 1
+      exposedByDefault: true
