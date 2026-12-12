@@ -154,7 +154,21 @@ spec:
     - web
   routes:
     - kind: Rule
+      match: (Host(`jellyfin.home.lab`) || Host(`jellyfin.fanaticc.duckdns.org`)) && (PathPrefix(`/emby/Users/Authenticate`) || PathPrefix(`/Users/Authenticate`))
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-auth
+      services:
+        - name: jellyfin
+          port: 8096
+          passHostHeader: true
+    - kind: Rule
       match: Host(`jellyfin.home.lab`) || Host(`jellyfin.fanaticc.duckdns.org`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-general
       services:
         - name: jellyfin
           port: 8096

@@ -6,15 +6,18 @@ metadata:
 spec:
   plugin:
     crowdsecBouncer:
-      crowdsecLapiURL: http://crowdsec-service.crowdsec.svc.cluster.local:8080
-      crowdsecLapiKey: ${CROWDSEC_BOUNCER_KEY}
+      enabled: true
       crowdsecMode: live
+      crowdsecLapiScheme: http
+      crowdsecLapiHost: crowdsec-service.crowdsec.svc.cluster.local:8080
+      crowdsecLapiKey: ${CROWDSEC_BOUNCER_KEY}
       updateIntervalSeconds: 60
       forwardedHeadersCustomName: X-Forwarded-For
-      enableRemoteIP: true
-      appsecEnabled: true
-      appsecURL: http://crowdsec-appsec-service.crowdsec.svc.cluster.local:7422
-      appsecFailureBlock: false
+      crowdsecAppsecEnabled: true
+      crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc.cluster.local:7422
+      crowdsecAppsecScheme: http
+      crowdsecAppsecFailureBlock: false
+      crowdsecAppsecUnreachableBlock: false
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
