@@ -18,7 +18,9 @@ spec:
     additionalArguments:
       - --accesslog=true
       - --accesslog.format=json
-      - --entryPoints.web.forwardedHeaders.trustedIPs=192.168.0.27/32,192.168.0.34/32,172.16.0.0/12
-      - --entryPoints.websecure.forwardedHeaders.trustedIPs=192.168.0.27/32,192.168.0.34/32,172.16.0.0/12
+      - --accesslog.fields.headers.names.X-Forwarded-For=keep
+      - --accesslog.fields.headers.names.X-Real-IP=keep
+      - --entryPoints.web.forwardedHeaders.trustedIPs=192.168.0.27/32,192.168.0.34/32,172.16.0.0/12,10.42.0.0/16
+      - --entryPoints.websecure.forwardedHeaders.trustedIPs=192.168.0.27/32,192.168.0.34/32,172.16.0.0/12,10.42.0.0/16
       - --experimental.plugins.crowdsecBouncer.moduleName=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
       - --experimental.plugins.crowdsecBouncer.version=v1.8.4

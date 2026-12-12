@@ -38,6 +38,16 @@ The Kubernetes worker node runs inside Proxmox VM 123 (`nix-apps-k8s`). VAAPI re
 
 The old Docker container remains stopped on CT101 with its appdata untouched as a rollback copy.
 
+## CrowdSec / WAF protection
+
+`jellyfin.fanaticc.duckdns.org` (and `jellyfin.home.lab`) is protected by CrowdSec, deployed from `kubernetes/infrastructure/security/`:
+
+- **LAPI + agents** (`crowdsec` namespace): per-node agents tail Traefik pod logs in `/var/log/containers` and feed the `crowdsecurity/traefik-logs` parser.
+- **Traefik access logs**: JSON to stdout; per-entrypoint `forwardedHeaders.trustedIPs` covers the NPMplus host, the CT101 socat bridge, Docker bridges, and the pod subnet (svclb NAT gateway), so the real client IP is preserved (also logged via `X-Forwarded-For`/`X-Real-IP` headers fields). The bouncer plugin reads `X-Forwarded-For` directly.
+- **Bouncer middleware** (`crowdsec-bouncer`, plugin v1.8.4): live mode against LAPI (60s), plus AppSec forwarding. Its API key comes from Flux postBuild substitution of the `crowdsec-bouncer` Secret in `flux-system` — no credential in Git.
+- **AppSec / OWASP CRS**: `crowdsecurity/crs` runs out-of-band; in-band rules are virtual-patching + base-config with `default_remediation: alert`. **Detection-only**: the WAF never blocks (plugin `FailureBlock`/`UnreachableBlock` also false), so streaming/WebSocket/API traffic is unaffected. To enforce later: set `default_remediation: ban` in the AppSec config in `security/helmrelease.yaml` (and consider moving CRS in-band), then watch `cscli alerts list`.
+- **Headers/rate limits**: `security-headers` middleware on all Jellyfin routes; general rate limit 300/min (burst 600) by client IP, auth paths 10/min (burst 20).
+
 ## Secrets
 
 No application secrets are stored in Git. Users, libraries, access keys, and databases remain in the config PVC copied from the old host. Do not commit the config directory or database dumps.
