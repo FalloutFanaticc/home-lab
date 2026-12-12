@@ -105,7 +105,13 @@ A Proxmox snapshot `pre-disk-grow-2026-12-12` of VM 123 was taken before partiti
 | South Park S10 REPACK | 15G | Yes (15G dir) | Yes | Present — checking |
 | Regular Show S01–S08 MiXED | 43G | **No** (no dir in downloads) | Yes — 174 files in `tv/Regular Show (2010)` incl. S01E01 | Library-only; torrent record redundant |
 
-All 7 South Park torrents were force-rechecked via the Qbit API (files intact on disk; states moved `missingFiles → checkingUP`, expected to settle to seeding). The Regular Show torrent record was **not** removed (needs operator confirmation); its data is safe in the library. No library files were modified.
+- All 7 South Park torrents were force-rechecked via the Qbit API (files intact on disk; states moved `missingFiles → checkingUP`, expected to settle to seeding). The Regular Show torrent record was **not** removed (needs operator confirmation); its data is safe in the library. No library files were modified.
+
+### Phase 2b: seeding-copy removal (operator-approved, library-verified only)
+
+Filesystem matcher (episode-code index of `/mnt/media/tv` + movie index) plus Sonarr/Radarr `hasFile` records verified 19 completed torrents fully present in libraries. Deletion was executed via the Qbit API (`deleteFiles=true`) **only** for torrents where every video file was verified in the library (12 torrents: South Park S03, S04, S05, S07, S08, S11, S13, S22, S25, S26, S27 and S28E05). Result: `torrents-remaining 15`, downloads/qbittorrent 330G → 309G, disk avail 80G → 100G. The modest net gain is expected: most seeding copies were **hardlinks** to the library files (deleting the downloads link does not free shared blocks; library copies verified intact afterwards, e.g. South Park S04E01/S28E05 in `/tv`).
+
+Deliberately **kept** (verification incomplete or library copy unverified by episode): South Park S12/S14/S16/S17/S18/S19/S20/S09/S10/S23/S15 (Sonarr `hasFile` lagging despite files present on disk per filesystem matcher; several still rechecking), S28E03/E04, Scream (1996) (filesystem-verified in movies, kept conservative by the script’s title matcher), and Regular Show S01–S08 (159/173 matched — 14 files unmatched, downloads copy already absent). No library files were deleted; the deleted torrent in the earlier Coraline incident had already been handled separately.
 
 ### Disk monitoring thresholds (pve vs df discrepancy explained)
 - Hypervisor `statvfs` on `/mnt/media`: total 720,782,380 blocks × 4K, free 57,596,966, avail (non-root) 20,964,557. `df` Use% = used/(used+avail) = **97%**; Proxmox storage % = used/total(incl. ~5% reserved) = **92%** (pve-exporter series), and pve “free” (size−usage ≈220GiB) includes the ~135G root reserve that `df` avail (80G) excludes. Both are correct measures of different denominators; `df` avail is authoritative for ENOSPC risk.
