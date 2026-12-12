@@ -79,7 +79,7 @@ A Proxmox snapshot `pre-disk-grow-2026-12-12` of VM 123 was taken before partiti
 ## Verification evidence (this session)
 
 - Worker: `df -h /` → 40G total, 55% used; `free -h` → Swap 3.0G active; `lsblk` → sda1/sda2(btrfs 27.9G)/sda3(btrfs 12.1G)/sda4(swap 3G); btrfs usage shows one 40.00GiB device set.
-- Prometheus: `/api/v1/rules` lists all 7 rules (2 pre-existing + 5 new + ProxmoxDiskSpaceHigh); node-exporter targets `up` on **both** nodes; `node_filesystem_size_bytes` series present for worker root (40GiB btrfs).
+- Prometheus: `/api/v1/rules` lists all 8 rules (2 pre-existing + NodeFilesystemSpaceWarning/Critical, DiskPredictFullIn3Days, KubePVCNotBound, FluxKustomizationNotReady, ProxmoxDiskSpaceHigh); node-exporter targets `up` on **both** nodes; `node_filesystem_size_bytes` series present for worker root (40GiB btrfs). Proxmox media storage (`storage/pve/media`) reports 84% via pve-exporter — just under the 85% warning threshold (host `df` shows 88% including reserved blocks). Restic at last check: still running (started Dec 11 03:39 PST, ~829 GB read / ~806 GB written, traversing `media/tv`); its `ExecStartPost` forget/prune applies the retention policy on completion.
 - PVs: all 9 `local-path` PVs report `Retain`.
 - Flux: all Kustomizations `Ready` at the pushed HEAD; monitoring workloads rolled out from Git (verified by revision + pod ages).
 - Workloads: media/downloaders/homepage/monitoring pods `1/1` (Jellyfin/tdarr VAAPI verified earlier this session; Qbit tunnel verified from worker with Miami exit + DHT/peers).
