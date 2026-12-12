@@ -13,6 +13,7 @@
 
   networking.firewall.allowedTCPPorts = [
     10250
+    9100
   ];
 
   networking.firewall.allowedUDPPorts = [

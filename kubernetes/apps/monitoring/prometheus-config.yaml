@@ -165,3 +165,14 @@ data:
             annotations:
               summary: "Flux Kustomization not ready: {{ $labels.name }}"
               description: "Flux Kustomization {{ $labels.name }} in {{ $labels.namespace }} has been not-ready for over 15 minutes. Check `kubectl -n flux-system get kustomizations` and controller logs."
+
+          - alert: ProxmoxDiskSpaceHigh
+            expr: |
+              pve_disk_size_bytes > 0
+              and (pve_disk_usage_bytes / pve_disk_size_bytes) > 0.85
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Proxmox disk/storage above 85% used"
+              description: "A Proxmox disk or storage (see Prometheus labels) is more than 85% full. Check `pvesm status` and `df -h` on the hypervisor."

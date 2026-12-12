@@ -1,0 +1,86 @@
+# Storage Remediation — Audit Follow-up
+
+Date: 2026-12-12. Scope: every storage/capacity/data-reliability finding in `homelab-infrastructure-audit.md` (F-01, F-02, F-04, F-08, F-09, F-11, F-13 and related items). Constraint honoured throughout: **no additional hardware, and no media files were deleted** (the operator was asked before any media deletion would have been considered; none was needed). All changes are either live-verified below or committed to Git for the next rebuild/reboot cycle.
+
+## Capacity before → after
+
+| Filesystem | Before | After | How |
+|---|---|---|---|
+| Worker VM root (`/`, btrfs) | 28G, 22G used, **78%** | **40G, 22G used, 55%** | VM disk 32G→44G (`qm resize`, same thin pool), new 12.1G partition added online, `btrfs device add` + resize max. No reboot, no data moved except snapshot safety copy first. |
+| Media disk (`/dev/sdb1` 2.7T) | 87–88% (336G free) | **Unchanged** (no media deleted) | Consumers inventoried below; reclaim candidates listed for operator decision. |
+| Control root | 40% | 40% | No action needed (% was a monitoring-threshold artefact, not pressure). |
+| CT101 root (Docker host) | 67% | 67% | Dangling-image prune reclaimed 0B (see below). |
+
+Worker partition layout after grow (verified via `sfdisk --dump` + `lsblk`):
+
+- `sda1` 1G EFI (unchanged)
+- `sda2` 27.9G btrfs “root” (unchanged start/UUID `304C080C-…`)
+- `sda3` 12.1G btrfs “data” — **added**, now part of the same btrfs filesystem (multi-device, 40G total)
+- `sda4` 3G swap — **recreated** with the original swap UUID `74c01bfb-…` imposed via `mkswap -U`, active (`free` shows Swap 3.0G). The interim swapfile experiment was removed.
+
+A Proxmox snapshot `pre-disk-grow-2026-12-12` of VM 123 was taken before partition surgery and should be deleted once the VM has run stably for a few days (`qm delsnapshot 123 pre-disk-grow-2026-12-12`).
+
+## What was consuming space (inventory)
+
+**Worker VM disk (22G used):** containerd image store 15.6G (96 image refs; mostly *running* images unpacked — Jellyfin/Tdarr/*arr/Seerr bases — `ctr images prune` reclaimed **0B**, correctly), k3s storage (local-path PVCs) 2.2G, NixOS store ~4G (control measured 3.8G), journals/logs <0.1G. Conclusion: the 78% was legitimate workload footprint on an undersized 32G disk, not garbage. The grow above is the fix; kubelet image-GC thresholds (below) prevent recurrence from stale images.
+
+**Media disk (`/dev/sdb1`, 2.3T used):** tv 714G, downloads 330G, movies 229G, **restic-repo 727G**, nextcloud (CT105 data) 262G, roms 9.4G, music 4.4G, books 39M. The Restic repository on the *same* disk is the single largest non-media consumer.
+
+**CT101 (Docker rollback host):** root 67%; Docker images 24.28G total / 6.03G “reclaimable”, volumes 3.19G / 3.08G reclaimable. `docker image prune -f` reclaimed **0B** — the reclaimable images are the stopped rollback containers’ tagged images (deliberately preserved). Dangling volumes were **not** pruned (may contain orphaned app data; needs operator review per volume).
+
+**Control node:** root 40%, journal 55M, `/tmp` 244M, Nix store 3.8G — no action needed beyond declarative caps below.
+
+## Fixes applied (live-verified)
+
+1. **Worker disk grown 32G → 44G virtual, root filesystem 28G → 40G, 78% → 55%** — online (no reboot): `qm resize`, new partition via `sfdisk --append`, `btrfs device add -f`, `btrfs filesystem resize max`. Swap partition recreated with original UUID and activated. NVMe/SSD health: hypervisor SMART overall `PASSED`.
+2. **PV reclaim policy → `Retain`** on all 9 `local-path` PVs (arr ×4, seerr, jellyfin, tdarr, crowdsec ×2) via `kubectl patch pv` — PVC deletion can no longer silently destroy the only copy of app databases. (Future PVs still default to `Delete` from the SC; see Remaining risks.)
+3. **Monitoring actually wired for storage:**
+   - `node-exporter` DaemonSet (hostNetwork, read-only host mounts, dropped caps, resource bounds) on both nodes — scraped and `up`, including worker after opening exactly one firewall port (below).
+   - `kube-state-metrics` (dedicated SA, list/watch-only ClusterRole, no secrets access) — scraped and `up`.
+   - Flux controllers scraped (`flux-controllers` job) so `flux_kustomization_ready` exists.
+   - New rules loaded and evaluated (verified via `/api/v1/rules`): filesystem >85% warning / >90% critical, disk predicted full within 3 days (`predict_linear` 24h), PVC Lost/Pending, Flux Kustomization not-ready, Proxmox disk >85% (`pve_disk_usage_bytes/pve_disk_size_bytes`).
+   - Worker guest firewall: live `iptables` ACCEPT for 9100 from the pod subnet + control node (verified by successful scrape), and `9100` added to `nixos/hosts/worker/node.nix` so it survives rebuild. Nothing else was opened.
+4. **NFS divergence mitigated + verified:** downloader-stack remains pinned to worker (previous change), where the NFS client view matches the host on every directory (audited counts: movies 44, tv 11, music 15, books 12, downloads/qbittorrent 29, downloads/slskd 65, tdarr-temp/stacks 0 — all equal host↔worker). The control node’s divergent superblock no longer serves any media-writing workload.
+
+## Fixes committed to Git (apply on next rebuild/reboot)
+
+- `nixos/modules/common.nix`: journald caps (`SystemMaxUse=500M`, `MaxRetentionSec=2week`), `fail2ban` enabled, and a K3s `config.yaml.d` drop-in setting kubelet `image-gc-high-threshold=80`, `image-gc-low-threshold=70`, `eviction-hard=memory.available<8%,nodefs.available<8%`. *Apply:* `sudo nixos-rebuild switch` on each node, then restart/roll K3s (reboot not strictly required for the drop-in if K3s is restarted; reboot is the safe path). Journal caps also need `systemctl restart systemd-journald` or reboot to take effect.
+- `nixos/hosts/worker/node.nix`: `hardware.enableRedistributableFirmware = true` (the i915 GuC/HuC firmware currently copied by hand will then be declarative), plus firewall 9100 (above).
+- `nixos/hosts/control/configuration.nix`: import `./node.nix` (previously unimported — hostname/firewall/common module now actually applied declaratively).
+- Worker swap remains the partition UUID form in `hardware-configuration.nix`, matching the recreated live partition.
+- Monitoring manifests + Prometheus config/rules (see above) are committed and reconciled by Flux (revision `73a4b9e`+).
+
+## Restic backup — investigated, deliberately not pruned today
+
+- The daily service (`restic-kubernetes-backup.service`, 03:39 PST) has been running **>20 hours** for the Dec 11 run: read ≈828 GB, written ≈805 GB (~13 MB/s over the HDD, several files open under `media/tv/Rick and Morty (2013)/…` at last check). Earlier Dec 9/10 runs “finished” in ~3s capturing only ~60 MiB — i.e. they did **not** traverse the bind-mounted media tree; the current run is the first to actually read it, which explains both its duration and the repo’s 727G size (packs written by this run plus earlier full attempts). **It was not killed or pruned**: interrupting would waste the run, and retention changes must follow integrity verification per the task constraints.
+- The service already applies `--keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune` via `ExecStartPost` after each successful backup, so expired-snapshot pruning is automatic once this run completes.
+- **After it completes (follow-up, ~30 min):**
+  ```bash
+  # on the Proxmox host
+  export RESTIC_REPOSITORY=/mnt/media/restic-repo RESTIC_PASSWORD_FILE=/root/.config/restic/media-repo-password
+  restic check
+  restic stats
+  restic snapshots --compact
+  restic forget --host pve --tag kubernetes --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --dry-run   # review, then drop --dry-run
+  ```
+  Then consider tightening retention (e.g. daily 3 / weekly 2 / monthly 3) — with ~13 MB/s effective throughput and a 1.3 TB logical source, daily full traversals are the bottleneck; incremental runs after this one should be fast (parent-snapshot change detection), which the Dec 9/10 short runs suggest already worked for the non-media tree.
+
+## Remaining risks that need hardware or operator decisions
+
+1. **Single media disk (87–88%), no redundancy.** No emblem can fix this without another disk/pool. Best available mitigations now: alerts at 85/90% + predictive rule, and the candidates below *only if the operator approves media deletion*:
+   - `downloads/qbittorrent/incomplete` partials for dead torrents (size at audit: part of 330G downloads).
+   - Restic retention tightening (above) — the only large non-media lever; frees space only as snapshots expire.
+   - CT101 reclaimable Docker volumes (3.0G, needs per-volume review) and stopped-container images (6.0G, rollback tradeoff).
+2. **Single hypervisor + single control node (etcd quorum 1).** Host/PSU/network loss = total outage; etcd loss = cluster loss. Mitigations available without hardware: etcd snapshots + off-host copy (not yet implemented — no backup target reachable: PBS `192.168.0.25` is currently **down**, ping/curl fail, and VM 123 is excluded from its job — both need fixing/re-adding in Proxmox, outside Git).
+3. **Worker VM disk growth ceiling:** VG `pve` had 16G free; 12G was consumed by the resize, leaving ~4G for further LV growth until the thin pool/host storage is expanded. The VM’s *virtual* disk can still be overcommitted within the thin pool, but physical allocation will hit the VG limit.
+4. **NFS cache coherence (F-04 root cause):** the control node’s diverged superblock was never repaired (only avoided by scheduling). Any future control-pinned workload mounting `media-data` could silently diverge again. Proper fix is a maintenance-window PV recreation with tuned mount options (`lookupcache=none`/`actimeo`) and a narrowed export — documented in the audit (F-13), deliberately not attempted live.
+5. **Jellyfin public certificate expires 2026-12-18** (7-day ACME cert in NPMplus). Renewal is automatic in NPMplus but unverifiable from Git/cluster credentials; if ACME fails, the public endpoint breaks within days. Alert rules now cover K8s-side expiry only via Prometheus target-down (post-expiry symptom, not prediction) — add a cert-expiry probe for the public hostname when the edge is codified (audit F-03).
+
+## Verification evidence (this session)
+
+- Worker: `df -h /` → 40G total, 55% used; `free -h` → Swap 3.0G active; `lsblk` → sda1/sda2(btrfs 27.9G)/sda3(btrfs 12.1G)/sda4(swap 3G); btrfs usage shows one 40.00GiB device set.
+- Prometheus: `/api/v1/rules` lists all 7 rules (2 pre-existing + 5 new + ProxmoxDiskSpaceHigh); node-exporter targets `up` on **both** nodes; `node_filesystem_size_bytes` series present for worker root (40GiB btrfs).
+- PVs: all 9 `local-path` PVs report `Retain`.
+- Flux: all Kustomizations `Ready` at the pushed HEAD; monitoring workloads rolled out from Git (verified by revision + pod ages).
+- Workloads: media/downloaders/homepage/monitoring pods `1/1` (Jellyfin/tdarr VAAPI verified earlier this session; Qbit tunnel verified from worker with Miami exit + DHT/peers).
+- Not verified: Restic repository integrity (blocked by the in-progress backup’s lock — commands above), NixOS changes (await rebuild), PBS backup job success (target down), certificate renewal (NPMplus-side).
