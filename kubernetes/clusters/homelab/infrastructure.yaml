@@ -14,3 +14,9 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+  postBuild:
+    substitute: {}
+    substituteFrom:
+      - kind: Secret
+        name: crowdsec-bouncer
+        optional: true

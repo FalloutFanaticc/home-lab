@@ -1,0 +1,88 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: crowdsec
+  namespace: crowdsec
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: crowdsec
+      version: "0.24.3"
+      sourceRef:
+        kind: HelmRepository
+        name: crowdsec
+        namespace: flux-system
+  values:
+    image:
+      tag: v1.8.2
+    container_runtime: containerd
+    lapi:
+      replicas: 1
+      nodeSelector:
+        kubernetes.io/hostname: worker
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      persistentVolume:
+        data:
+          enabled: true
+          storageClassName: local-path
+          size: 2Gi
+        config:
+          enabled: true
+          storageClassName: local-path
+          size: 512Mi
+    agent:
+      enabled: true
+      isDeployment: false
+      hostVarLog: true
+      env:
+        - name: PARSERS
+          value: "crowdsecurity/traefik-logs"
+      acquisition:
+        - namespace: "kube-system"
+          podName: "traefik-.*"
+          program: traefik
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 250m
+          memory: 256Mi
+    appsec:
+      enabled: true
+      replicas: 1
+      nodeSelector:
+        kubernetes.io/hostname: worker
+      acquisitions:
+        - source: appsec
+          listen_addr: "0.0.0.0:7422"
+          path: /
+          appsec_config: crowdsecurity/jellyfin-crs-detection
+          labels:
+            type: appsec
+      configs:
+        jellyfin-crs-detection.yaml: |
+          name: crowdsecurity/jellyfin-crs-detection
+          default_remediation: alert
+          inband_rules:
+            - crowdsecurity/base-config
+            - crowdsecurity/vpatch-*
+          outofband_rules:
+            - crowdsecurity/crs
+      env:
+        - name: COLLECTIONS
+          value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-crs"
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
