@@ -84,3 +84,27 @@ A Proxmox snapshot `pre-disk-grow-2026-12-12` of VM 123 was taken before partiti
 - Flux: all Kustomizations `Ready` at the pushed HEAD; monitoring workloads rolled out from Git (verified by revision + pod ages).
 - Workloads: media/downloaders/homepage/monitoring pods `1/1` (Jellyfin/tdarr VAAPI verified earlier this session; Qbit tunnel verified from worker with Miami exit + DHT/peers).
 - Not verified: Restic repository integrity (blocked by the in-progress backup’s lock — commands above), NixOS changes (await rebuild), PBS backup job success (target down), certificate renewal (NPMplus-side).
+
+## Disk analysis addendum (2026-12-12, `/dev/sdb1` 2.7T at 97%, 80G free)
+
+Real consumption (bind mounts counted once, by their source paths — naive `du` over `/mnt/media/kubernetes` double-counts):
+
+| Directory | Size | Notes |
+|---|---|---|
+| `restic-repo` | **977G** | Grew 727G → 977G when the first full backup completed (see below). Same disk as source. |
+| `tv` | 714G | South Park (1997) alone: 396G. Then Sopranos 74G, Abbott Elementary 63G, Edgerunners 49G. |
+| `downloads` | 330G | qbittorrent 330G (South Park season packs 15–25G each = the bulk), slskd only 405M, stacks ~0, `incomplete` only 11M (active download finished; 0 active downloads remaining). |
+| `nextcloud` | 262G | `ncAdmin` user files 137G + `MODDING` 125G (user data, not touched). |
+| `movies` | 229G | Scream franchise ≈55G across 5 releases (8–17G each). |
+| `roms` / `music` / `books` | 9.4G / 4.4G / 39M | As expected. |
+| K8s PVC dirs (`kubernetes/pvc-*`) | <1G total | Monitoring/config PVCs are small; the PV *requests* (5–10Gi) are not reservations. |
+
+Sum of real directories ≈ df used → **no phantom space** (no deleted-but-open buildup; host journal is 641M). The 97% is legitimate content plus the new backup.
+
+Key findings:
+
+1. **The backup filled the disk, by succeeding.** Snapshots: two 18B stubs (Dec 8 tests), 55–60MiB (Dec 9/10 — these did *not* traverse the media bind mounts), then 1.249TiB (Dec 11 run, saved Dec 12 08:57 after ~29h at ~13MB/s) and a near-identical daily (Dec 12). `restic check` passes (metadata/index/trees, no errors — full data read-check not run). Dec 12 run’s `ExecStartPost` prune kept all of them (retention 7d/4w/6m, nothing expired). Repo growth going forward is churn-only (dedup), but the `downloads/` tree churns fast, so monthly uniques will still accumulate. Biggest lever if space is needed: exclude the re-downloadable `downloads/qbittorrent` seeding copies from the backup source (they are torrents, and libraries hold the imported copies) — roughly −330G of source and most daily churn. That is a backup-scope decision for the operator; not applied here.
+2. **Downloads are real duplicates, not hardlinks.** Sampled South Park files in `downloads/qbittorrent` have link count 1 and different releases/names than the `/tv` library copies — deleting seeding copies would free real space (~330G pool) but stops those torrents seeding. 8 torrents (154.5G) are `missingFiles` (data only in libraries or gone); the rest seed from downloads. No files were deleted (operator decision).
+3. **Media-disk alerting has a measurement gap:** pve-exporter reports the `media` storage at 84% while `df` shows 97% (reserved blocks + non-storage files under the mount). The 85% Proxmox rule therefore fires much later than the node-filesystem rules would on a local disk. Tightening that rule to ~80% (or scraping the hypervisor with node-exporter) is recommended.
+4. **Near-term fill risk is from downloads + backup churn, not logs/images.** With 80G free and downloads churn of tens of GB/week, the disk can fill in days–weeks if nothing changes. The 85/90% node alerts do not cover this mount (node-exporter deduplicates NFS mounts per device); the Proxmox-disk rule above is the current tripwire (see gap in #3).
+5. Nothing was taken out of bounds in the k8s PVC dirs; all growth is content + backup.
