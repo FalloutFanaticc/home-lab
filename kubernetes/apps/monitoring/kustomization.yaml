@@ -18,3 +18,4 @@ resources:
   - alertmanager.yaml
   - alloy-config.yaml
   - alloy.yaml
+  - grafana-ingressroute.yaml

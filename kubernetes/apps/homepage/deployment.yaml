@@ -43,7 +43,7 @@ spec:
                 fieldRef:
                   fieldPath: status.podIP
             - name: HOMEPAGE_ALLOWED_HOSTS
-              value: "$(MY_POD_IP):3000,homepage.homelab,192.168.0.66:30005,192.168.0.67:30005"
+              value: "$(MY_POD_IP):3000,homepage.homelab,homepage.home.lab,192.168.0.66:30005,192.168.0.67:30005"
           envFrom:
             - secretRef:
                 name: homepage-secrets

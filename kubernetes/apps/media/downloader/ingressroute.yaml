@@ -13,3 +13,19 @@ spec:
         - name: qbittorrent
           port: 8080
           passHostHeader: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: slskd
+  namespace: downloaders
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`slskd.home.lab`)
+      services:
+        - name: slskd
+          port: 5030
+          passHostHeader: true
