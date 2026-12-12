@@ -85,6 +85,37 @@ A Proxmox snapshot `pre-disk-grow-2026-12-12` of VM 123 was taken before partiti
 - Workloads: media/downloaders/homepage/monitoring pods `1/1` (Jellyfin/tdarr VAAPI verified earlier this session; Qbit tunnel verified from worker with Miami exit + DHT/peers).
 - Not verified: Restic repository integrity (blocked by the in-progress backup’s lock — commands above), NixOS changes (await rebuild), PBS backup job success (target down), certificate renewal (NPMplus-side).
 
+## Phase 2 addendum (2026-12-12): Restic exclusion, missing torrents, alert thresholds
+
+### Restic exclusion (applied live + in Git)
+- The Dec 11 backup run **completed** (snapshot `53384f69`, 1.249 TiB) after ~29h; a second identical-size daily (`8ade39a0`) followed. `restic check` passes (indexes/snapshots/trees/blobs, no errors — metadata-level; full `--read-data` check not run). Retention prune from `ExecStartPost` kept all 6 snapshots (nothing expired). Repo: 977G, stats total referenced 2.499 TiB across snapshots (deduped storage ≈977G). The Dec 11 run logged one transient error (`grafana.db-journal` xattr ENOENT while SQLite journal rotated mid-backup; snapshot still saved).
+- **Exclusion implemented:** systemd drop-in `restic-kubernetes-backup.service.d/exclude-qbittorrent.conf` (live on the hypervisor + mirrored in `hosts/pve/`) overrides `ExecStart` to add `--exclude=/mnt/media/kubernetes/media/downloads/qbittorrent` — the exact traversed path (backup source `/mnt/media/kubernetes`, media bind-traversed). `systemctl show` confirms the merged unit. Dry-run against `/mnt/media/kubernetes/media/downloads` with the exclusion considered only 48 files (slskd/stacks, 2.6KiB new data) and **zero** qbittorrent paths, vs ~330G previously included.
+- Recovery implication: torrent seeding copies under `downloads/qbittorrent` are no longer backed up — loss of that tree means re-downloading those torrents (library copies under `movies/`/`tv/` remain backed up, as do slskd downloads, configs, and all PVC data). Existing snapshots are untouched (nothing pruned/deleted).
+- The Dec 9/10 short runs (~60MiB, 3s) evidently did not traverse the media binds; the Dec 11+ runs do. Future incremental runs should be fast (parent-based change detection) — the expensive first traversal is done.
+
+### Missing torrents (8 × `missingFiles`, investigated, nothing deleted)
+| Torrent | Size | In downloads (host) | In library | Class |
+|---|---|---|---|---|
+| South Park S23 LATENCY | 22G | Yes — 11 files, sizes match torrent (verified E01 byte-exact) | Yes (different release) | Present — force-recheck issued |
+| South Park S16 ROVERS | 15G | Yes (15G dir) | Yes (396G series) | Present — recheck issued |
+| South Park S09 REPACK | 15G | Yes (ls verified) | Yes | Present — recheck issued |
+| South Park S20 SHORTBREHD | 11G | Yes (22G dir incl. extras) | Yes | Present — recheck issued |
+| South Park S15 FilmHD | 15G | Yes (15G dir) | Yes | Present — checking |
+| South Park S13 CtrlHD | 18G | Yes (dir verified) | Yes | Present — checking |
+| South Park S10 REPACK | 15G | Yes (15G dir) | Yes | Present — checking |
+| Regular Show S01–S08 MiXED | 43G | **No** (no dir in downloads) | Yes — 174 files in `tv/Regular Show (2010)` incl. S01E01 | Library-only; torrent record redundant |
+
+All 7 South Park torrents were force-rechecked via the Qbit API (files intact on disk; states moved `missingFiles → checkingUP`, expected to settle to seeding). The Regular Show torrent record was **not** removed (needs operator confirmation); its data is safe in the library. No library files were modified.
+
+### Disk monitoring thresholds (pve vs df discrepancy explained)
+- Hypervisor `statvfs` on `/mnt/media`: total 720,782,380 blocks × 4K, free 57,596,966, avail (non-root) 20,964,557. `df` Use% = used/(used+avail) = **97%**; Proxmox storage % = used/total(incl. ~5% reserved) = **92%** (pve-exporter series), and pve “free” (size−usage ≈220GiB) includes the ~135G root reserve that `df` avail (80G) excludes. Both are correct measures of different denominators; `df` avail is authoritative for ENOSPC risk.
+- Node filesystem rules retiered to **80% warning / 85% high / 90% critical** (verified loaded).
+- Proxmox media rule replaced: free-space based on the pve measure with the reserve mapping documented in-rule — warning <200GiB pve-free (≈60GiB df-avail), critical <160GiB (≈20GiB df-avail). Current pve media free ≈220GiB → no alert firing (df avail 80G is *inside* the reserve-adjusted measure; noted as a known blind spot until the hypervisor itself is node-exporter-scraped).
+- All 10 rules verified loaded via `/api/v1/rules`; node-exporter targets `up` on both nodes (worker via the 9100 firewall rule, live + committed); kube-state-metrics and flux-controllers targets `up`.
+
+### Capacity (unchanged constraint)
+- No media, snapshots, or PVCs were deleted. Remaining reclaim levers are operator decisions listed in the doc body (seeding-copy retirement, Restic retention tightening now that integrity is verified, CT101 dangling volumes review). Disk is at 97% with ~80G free; the new alerts (85% node / 200GiB pve-free) will trip before exhaustion under normal churn.
+
 ## Disk analysis addendum (2026-12-12, `/dev/sdb1` 2.7T at 97%, 80G free)
 
 Real consumption (bind mounts counted once, by their source paths — naive `du` over `/mnt/media/kubernetes` double-counts):

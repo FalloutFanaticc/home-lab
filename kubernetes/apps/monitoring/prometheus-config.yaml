@@ -118,13 +118,23 @@ data:
         rules:
           - alert: NodeFilesystemSpaceWarning
             expr: |
-              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.85
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.80
             for: 10m
             labels:
               severity: warning
             annotations:
-              summary: "Filesystem above 85% used on {{ $labels.instance }}"
+              summary: "Filesystem above 80% used on {{ $labels.instance }}"
               description: "{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full."
+
+          - alert: NodeFilesystemSpaceHigh
+            expr: |
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.85
+            for: 10m
+            labels:
+              severity: high
+            annotations:
+              summary: "Filesystem above 85% used on {{ $labels.instance }}"
+              description: "{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full. Plan capacity action now."
 
           - alert: NodeFilesystemSpaceCritical
             expr: |
@@ -166,13 +176,22 @@ data:
               summary: "Flux Kustomization not ready: {{ $labels.name }}"
               description: "Flux Kustomization {{ $labels.name }} in {{ $labels.namespace }} has been not-ready for over 15 minutes. Check `kubectl -n flux-system get kustomizations` and controller logs."
 
-          - alert: ProxmoxDiskSpaceHigh
+          - alert: ProxmoxMediaFreeWarning
             expr: |
-              pve_disk_size_bytes > 0
-              and (pve_disk_usage_bytes / pve_disk_size_bytes) > 0.85
+              (pve_disk_size_bytes{id="storage/pve/media"} - pve_disk_usage_bytes{id="storage/pve/media"}) < 214748364800
             for: 10m
             labels:
               severity: warning
             annotations:
-              summary: "Proxmox disk/storage above 85% used"
-              description: "A Proxmox disk or storage (see Prometheus labels) is more than 85% full. Check `pvesm status` and `df -h` on the hypervisor."
+              summary: "Proxmox media storage free space below 200 GiB (pve-exporter measure)"
+              description: "pve-exporter free space for storage/pve/media fell below 200 GiB. Note pve usage excludes ext4 reserved blocks: 200 GiB here ≈ 60 GiB `df` avail. Check `df -h /mnt/media` on the hypervisor."
+
+          - alert: ProxmoxMediaFreeCritical
+            expr: |
+              (pve_disk_size_bytes{id="storage/pve/media"} - pve_disk_usage_bytes{id="storage/pve/media"}) < 171798691840
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Proxmox media storage free space below 160 GiB (pve-exporter measure)"
+              description: "pve-exporter free space for storage/pve/media fell below 160 GiB (≈20 GiB `df` avail). Immediate capacity action required."
