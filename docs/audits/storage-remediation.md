@@ -113,6 +113,24 @@ Filesystem matcher (episode-code index of `/mnt/media/tv` + movie index) plus So
 
 Deliberately **kept** (verification incomplete or library copy unverified by episode): South Park S12/S14/S16/S17/S18/S19/S20/S09/S10/S23/S15 (Sonarr `hasFile` lagging despite files present on disk per filesystem matcher; several still rechecking), S28E03/E04, Scream (1996) (filesystem-verified in movies, kept conservative by the script’s title matcher), and Regular Show S01–S08 (159/173 matched — 14 files unmatched, downloads copy already absent). No library files were deleted; the deleted torrent in the earlier Coraline incident had already been handled separately.
 
+## Phase 3 addendum (2026-12-12): certificate, PBS restore, NixOS rebuilds
+
+### Jellyfin certificate (expires 2026-12-18)
+- Verified: Let's Encrypt YE1 (7-day profile), issued 2026-12-11 21:31 UTC — i.e. an automatic renewal/issuance fired the day before this audit, so NPMplus auto-renewal is demonstrably working. DuckDNS `A` (98.160.239.186, matches current WAN) and `AAAA` (2600:8801:…) both correct; HTTP→HTTPS redirect intact; external `https://jellyfin.fanaticc.duckdns.org/health` → `Healthy` throughout.
+- Remaining exposure: if the Dec 16–17 renewal window fails (ACME reachability from NPMplus), the cert expires Dec 18 and browsers will hard-fail. No cluster-side code can renew an NPMplus-managed cert; the fix if it ever stalls is one click in the NPMplus UI (`192.168.0.27:81` → host → Renew) or moving TLS into Traefik with cert-manager (audit F-03). Next renewal is expected ~Dec 16–17; re-check with `openssl s_client` then.
+
+### PBS restored + VM 123 backup/restore verified
+- Root cause: PBS is CT 100 on grayson (`192.168.0.28`); DHCP had moved it from `.25` to `.11`, so the cluster-wide `pbss` storage (pointing at `.25`) and every bookmarked URL were stale. PBS services themselves were healthy.
+- Fix: added `192.168.0.25/24` live to CT100 and set its net0 config static (`ip=192.168.0.25/24,gw=192.168.0.1`, same MAC) so it survives restart. Verified `https://192.168.0.25:8007` → HTTP 200 from the other hypervisor.
+- Backup job (`/etc/pve/jobs.cfg`, cluster-shared via pmxcfs): appended VMIDs **121 (control) and 123 (worker)** to the nightly 21:00 vzdump job; pvescheduler restarted.
+- Manual backups of VM 123 to `pbss` completed (44G snapshot-mode, incremental thereafter). **Restore test performed:** restored the 2026-12-12 backup to a throwaway VMID 999 on local-lvm (complete, 44G, ~80-90MB/s), detached its NIC and its inherited GPU passthrough (conflicts with production VM 123), booted it to `running`, then stopped and destroyed it. Production VM 123 was never touched. One gap found: VM 123 has no QEMU guest-agent channel configured (`qm agent` unusable) — enable `agent: 1` on VM 123 at the next maintenance window for guest-exec/health checks.
+- Note: PBS/CT100 and grayson’s own guests were already covered by the same job; the datastore (`pbss`, 75G used) is healthy.
+
+### NixOS rebuilds applied (both nodes)
+- **Control (VM 121 via `qm guest exec`)** and **worker (via privileged debug-pod chroot into its rootfs)**: `git pull` + `nixos-rebuild switch --flake .#<host>` at HEAD `5f42f7b`-era configs. Activation succeeded on both (worker’s switch exited 4 only because systemd tried to activate the already-active swap device — the swap itself is active with the original UUID; at next reboot systemd will activate it cleanly from fstab).
+- Verified live: new generations active (`readlink /run/current-system` = new store paths), `fail2ban` active on both, journald caps present (`SystemMaxUse=500M`, `MaxRetentionSec=2week`), K3s config drop-in present and consumed (`eviction-hard` visible in kubelet args; image-GC thresholds set in the same drop-in), worker i915 firmware files present at `/lib/firmware/i915/` (manual copies retained in the shared firmware store dir; `hardware.enableRedistributableFirmware` now also declarative for rebuilds), worker firewall now declaratively includes 9100 (live rule was added manually earlier and now matches config; Prometheus target for worker node-exporter is `up`).
+- Control K3s was restarted after switch to activate the drop-in; both nodes report `Ready`, all workloads healthy.
+
 ### Disk monitoring thresholds (pve vs df discrepancy explained)
 - Hypervisor `statvfs` on `/mnt/media`: total 720,782,380 blocks × 4K, free 57,596,966, avail (non-root) 20,964,557. `df` Use% = used/(used+avail) = **97%**; Proxmox storage % = used/total(incl. ~5% reserved) = **92%** (pve-exporter series), and pve “free” (size−usage ≈220GiB) includes the ~135G root reserve that `df` avail (80G) excludes. Both are correct measures of different denominators; `df` avail is authoritative for ENOSPC risk.
 - Node filesystem rules retiered to **80% warning / 85% high / 90% critical** (verified loaded).
