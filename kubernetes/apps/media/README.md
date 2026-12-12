@@ -8,7 +8,7 @@
 | 2 | Prowlarr, Sonarr, Radarr, Lidarr, FlareSolverr (`arr/`) | Deployed |
 | 3 | Seerr (`seerr/`) | Deployed |
 | 4 | Jellyfin (`jellyfin/`) | Deployed |
-| 5 | Tdarr | Pending |
+| 5 | Tdarr (`tdarr/`) | Deployed |
 | 6 | Remaining CT101 media services: soularr, rsoul, recyclarr, threadfin, books stack (`group6/`) | Defined, not started |
 
 The old Docker services on CT101 remain stopped, with their appdata untouched, as a rollback copy until each replacement is verified.
@@ -43,7 +43,7 @@ The `media-data` PVC uses `Retain`; deleting the claim must not delete the media
 Application config/database volumes are separate from media:
 
 - Downloader configs (`qbittorrent-config`, `slskd-config`) use `nfs-kubernetes`.
-- `arr` and Seerr configs use the node-local `local-path` StorageClass. SQLite/WAL on NFS caused `database is locked` errors. Those pods are pinned to the `worker` node so local-path volumes and pods schedule together.
+- `arr`, Seerr, Jellyfin, and Tdarr configs use the node-local `local-path` StorageClass. SQLite/WAL on NFS caused `database is locked` errors. Those pods are pinned to the `worker` node so local-path volumes and pods schedule together. (The worker also needed Intel i915 firmware copied into `/lib/firmware/i915/` for VAAPI — see `jellyfin/README.md`.)
 
 Add the local-path config PVCs to the backup plan. They are not protected by NFS replication.
 

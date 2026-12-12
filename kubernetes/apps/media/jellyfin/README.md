@@ -21,7 +21,8 @@ Add this PVC to the backup plan: it is not protected by NFS replication.
 The Kubernetes worker node runs inside Proxmox VM 123 (`nix-apps-k8s`). VAAPI requires the Intel iGPU to be passed into that VM:
 
 - Proxmox VM 123: `hostpci0: 0000:00:02.0,pcie=1` and `machine: q35` (q35 is required for PCIe passthrough). While the VM runs, the iGPU is bound to `vfio-pci` on the host and is unavailable to host-side containers (the old Docker Jellyfin/Tdarr `/dev/dri` bind and the stopped Immich CT).
-- The pod mounts the node's `/dev/dri` via `hostPath`, so `/dev/dri/renderD128` is visible in the container. No privileged security context is needed.
+- The pod mounts the node's `/dev/dri` via `hostPath`, so `/dev/dri/renderD128` is visible in the container. The container runs `privileged: true` because the container device cgroup otherwise blocks `/dev/dri` access (libva reports "No VA display found" unprivileged).
+- The worker node's kernel initially had no i915 firmware (`tgl_guc_70.bin`/`adlp_dmc.bin` missing → GuC init failed, GPU wedged). Emergency fix applied 2026-12-11: copied `tgl_*.bin`/`adlp_*.bin` from the Proxmox host's `/usr/lib/firmware/i915/` into the worker's `/lib/firmware/i915/` and rebound the iGPU (`0000:01:00.0`) — GuC/HuC then loaded and VAAPI encodes succeed in both Jellyfin and Tdarr pods. **Persistence caveat:** this bypasses the node's declarative config. Proper fix: add Intel firmware to the worker node's OS config (e.g. `hardware.enableRedistributableFirmware` on NixOS) wherever that node is managed, then the copied files are no longer load-bearing.
 - `EnableHwEncoding` was `false` in the old Docker config despite the `/dev/dri` device being attached. It is set to `true` in the staged `system.xml` for this deployment. Startup logs confirm `h264_vaapi`/`hevc_vaapi` encoders and the `vaapi` hwaccel type are available.
 
 ## Dependencies
@@ -32,7 +33,7 @@ The Kubernetes worker node runs inside Proxmox VM 123 (`nix-apps-k8s`). VAAPI re
 ## Validation (2026-12-11)
 
 - Pod `1/1` on `worker`, 0 restarts; `/health` returns `Healthy` locally and through Traefik (`jellyfin.home.lab`), `/System/Info/Public` returns `200`.
-- `/dev/dri/renderD128` visible in the container; logs list VAAPI encoders/hwaccel.
+- `/dev/dri/renderD128` visible in the container; logs list VAAPI encoders/hwaccel, and a test `h264_vaapi` encode succeeds in the pod (requires `privileged: true` for device access).
 - Seerr internal Jellyfin fetch returns `200` after repointing; Seerr restarted clean.
 
 The old Docker container remains stopped on CT101 with its appdata untouched as a rollback copy.

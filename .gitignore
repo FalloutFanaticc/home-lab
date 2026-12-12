@@ -41,3 +41,4 @@ secrets/*
 *.sql
 *.sqlite
 *.sqlite3
+kubernetes/apps/homepage/homepage-secret.yaml

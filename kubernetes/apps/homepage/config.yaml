@@ -173,7 +173,7 @@ data:
               password: "{{HOMEPAGE_VAR_QBITTORRENT_PASSWORD}}"
         - slskd:
             icon: slskd.png
-            href: http://192.168.0.66:30030
+            href: http://slskd.home.lab
             description: Soulseek (Kubernetes)
             ping: http://slskd.downloaders.svc.cluster.local:5030
             widget:
@@ -196,7 +196,7 @@ data:
             icon: radarr.png
             href: http://radarr.home.lab
             description: Movies (Kubernetes)
-            ping: http://radarr.media.svc.cluster.local:7878
+            ping: http://radarr.media.svc.cluster.local:7878/ping
             widget:
               type: radarr
               url: http://radarr.media.svc.cluster.local:7878
@@ -205,7 +205,7 @@ data:
             icon: sonarr.png
             href: http://sonarr.home.lab
             description: TV shows (Kubernetes)
-            ping: http://sonarr.media.svc.cluster.local:8989
+            ping: http://sonarr.media.svc.cluster.local:8989/ping
             widget:
               type: sonarr
               url: http://sonarr.media.svc.cluster.local:8989
@@ -214,7 +214,7 @@ data:
             icon: prowlarr.png
             href: http://prowlarr.home.lab
             description: Indexer manager (Kubernetes)
-            ping: http://prowlarr.media.svc.cluster.local:9696
+            ping: http://prowlarr.media.svc.cluster.local:9696/ping
             widget:
               type: prowlarr
               url: http://prowlarr.media.svc.cluster.local:9696
@@ -230,12 +230,12 @@ data:
               key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
         - Tdarr:
             icon: tdarr.png
-            href: http://192.168.0.34:8267
-            description: Transcoding
-            ping: http://192.168.0.34:8267
+            href: http://tdarr.home.lab
+            description: Transcoding (Kubernetes)
+            ping: http://tdarr.media.svc.cluster.local:8265
             widget:
               type: tdarr
-              url: http://192.168.0.34:8267
+              url: http://tdarr.media.svc.cluster.local:8266
         - Readarr:
             icon: readarr.png
             href: http://192.168.0.34:8787
@@ -250,7 +250,7 @@ data:
             icon: lidarr.png
             href: http://lidarr.home.lab
             description: Music (Kubernetes)
-            ping: http://lidarr.media.svc.cluster.local:8686
+            ping: http://lidarr.media.svc.cluster.local:8686/ping
             widget:
               type: lidarr
               url: http://lidarr.media.svc.cluster.local:8686
@@ -266,9 +266,9 @@ data:
     - Dashboard:
         - Homepage:
             icon: homepage.png
-            href: http://homepage.homelab
+            href: http://homepage.home.lab
             description: Homelab dashboard
-            ping: http://homepage.homelab
+            ping: http://homepage.home.lab
   widgets.yaml: |
     - kubernetes:
         cluster:
