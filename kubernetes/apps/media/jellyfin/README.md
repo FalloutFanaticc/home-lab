@@ -27,7 +27,7 @@ The Kubernetes worker node runs inside Proxmox VM 123 (`nix-apps-k8s`). VAAPI re
 ## Dependencies
 
 - Seerr (group 3): repointed from `jellyfin.fanaticc.duckdns.org:443` to `jellyfin.media.svc.cluster.local:8096` (`useSsl: false`) in its `settings.json`, then restarted.
-- External access: the DuckDNS hostname still resolves through the existing upstream proxy, which targeted the old Docker Jellyfin. Update that proxy target to the cluster (`jellyfin.home.lab` / Traefik) to restore external access; internal `*.home.lab` access works now.
+- External access: the DuckDNS hostname still resolves through the existing upstream proxy (NPMplus on `192.168.0.27`), which targeted the old Docker Jellyfin at `192.168.0.34:8096`. The Jellyfin IngressRoute also matches `jellyfin.fanaticc.duckdns.org`, and a temporary `jf-fwd` socat container on CT101 forwards `192.168.0.34:8096` → `192.168.0.66:80` (cluster Traefik) so the external URL works again (`https://jellyfin.fanaticc.duckdns.org/health` → `200`). Permanent fix: repoint the NPMplus proxy host for this domain to `192.168.0.66:80`, then remove the `jf-fwd` container (`docker rm -f jf-fwd` on CT101). Internal `jellyfin.home.lab` works regardless.
 
 ## Validation (2026-12-11)
 
