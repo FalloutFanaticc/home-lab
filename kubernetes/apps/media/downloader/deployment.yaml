@@ -18,7 +18,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: gluetun
-          image: "qmcgaw/gluetun:latest"
+          image: "qmcgaw/gluetun:v3.41.3"
           securityContext:
             capabilities:
               add:
