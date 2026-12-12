@@ -112,7 +112,7 @@ data:
             ping: http://grafana.homelab
             widget:
               type: grafana
-              url: http://grafana.monitoring.svc.cluster.local:3000
+              url: http://grafana.home.lab
               username: admin
               password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"
         - Prometheus:
@@ -122,7 +122,7 @@ data:
             ping: http://192.168.0.20:9090
             widget:
               type: prometheus
-              url: http://prometheus.monitoring.svc.cluster.local:9090
+              url: http://prometheus.home.lab
         - Loki:
             icon: loki.png
             href: http://192.168.0.20:3100
@@ -165,20 +165,20 @@ data:
             icon: qbittorrent.png
             href: http://qbittorrent.home.lab
             description: Download client (Kubernetes)
-            ping: http://qbittorrent.downloaders.svc.cluster.local:8080
+            ping: http://qbittorrent.home.lab
             widget:
               type: qbittorrent
-              url: http://qbittorrent.downloaders.svc.cluster.local:8080
+              url: http://qbittorrent.home.lab
               username: "{{HOMEPAGE_VAR_QBITTORRENT_USERNAME}}"
               password: "{{HOMEPAGE_VAR_QBITTORRENT_PASSWORD}}"
         - slskd:
             icon: slskd.png
             href: http://slskd.home.lab
             description: Soulseek (Kubernetes)
-            ping: http://slskd.downloaders.svc.cluster.local:5030
+            ping: http://slskd.home.lab
             widget:
               type: slskd
-              url: http://slskd.downloaders.svc.cluster.local:5030
+              url: http://slskd.home.lab
               key: "{{HOMEPAGE_VAR_SLSKD_KEY}}"
 
     - Media:
@@ -186,56 +186,56 @@ data:
             icon: jellyfin.png
             href: http://jellyfin.home.lab
             description: Media server (Kubernetes)
-            ping: http://jellyfin.media.svc.cluster.local:8096/health
+            ping: http://jellyfin.home.lab/health
             widget:
               type: jellyfin
-              url: http://jellyfin.media.svc.cluster.local:8096
+              url: http://jellyfin.home.lab
               key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
               enableBlocks: true
         - Radarr:
             icon: radarr.png
             href: http://radarr.home.lab
             description: Movies (Kubernetes)
-            ping: http://radarr.media.svc.cluster.local:7878/ping
+            ping: http://radarr.home.lab/ping
             widget:
               type: radarr
-              url: http://radarr.media.svc.cluster.local:7878
+              url: http://radarr.home.lab
               key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
         - Sonarr:
             icon: sonarr.png
             href: http://sonarr.home.lab
             description: TV shows (Kubernetes)
-            ping: http://sonarr.media.svc.cluster.local:8989/ping
+            ping: http://sonarr.home.lab/ping
             widget:
               type: sonarr
-              url: http://sonarr.media.svc.cluster.local:8989
+              url: http://sonarr.home.lab
               key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
         - Prowlarr:
             icon: prowlarr.png
             href: http://prowlarr.home.lab
             description: Indexer manager (Kubernetes)
-            ping: http://prowlarr.media.svc.cluster.local:9696/ping
+            ping: http://prowlarr.home.lab/ping
             widget:
               type: prowlarr
-              url: http://prowlarr.media.svc.cluster.local:9696
+              url: http://prowlarr.home.lab
               key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
         - Seerr:
             icon: seerr.png
             href: http://seerr.home.lab
             description: Media requests (Kubernetes)
-            ping: http://seerr.media.svc.cluster.local:5055/api/v1/status
+            ping: http://seerr.home.lab/api/v1/status
             widget:
               type: seerr
-              url: http://seerr.media.svc.cluster.local:5055
+              url: http://seerr.home.lab
               key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
         - Tdarr:
             icon: tdarr.png
             href: http://tdarr.home.lab
             description: Transcoding (Kubernetes)
-            ping: http://tdarr.media.svc.cluster.local:8265
+            ping: http://tdarr.home.lab
             widget:
               type: tdarr
-              url: http://tdarr.media.svc.cluster.local:8266
+              url: http://tdarr.home.lab
         - Readarr:
             icon: readarr.png
             href: http://192.168.0.34:8787
@@ -250,10 +250,10 @@ data:
             icon: lidarr.png
             href: http://lidarr.home.lab
             description: Music (Kubernetes)
-            ping: http://lidarr.media.svc.cluster.local:8686/ping
+            ping: http://lidarr.home.lab/ping
             widget:
               type: lidarr
-              url: http://lidarr.media.svc.cluster.local:8686
+              url: http://lidarr.home.lab
               key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
 
     - Search:

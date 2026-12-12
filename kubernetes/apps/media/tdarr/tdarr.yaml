@@ -151,6 +151,12 @@ spec:
     - web
   routes:
     - kind: Rule
+      match: Host(`tdarr.home.lab`) && PathPrefix(`/api`)
+      services:
+        - name: tdarr
+          port: 8266
+          passHostHeader: true
+    - kind: Rule
       match: Host(`tdarr.home.lab`)
       services:
         - name: tdarr
