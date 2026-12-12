@@ -5,6 +5,13 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    deployment:
+      additionalVolumes:
+        - name: plugins-storage
+          emptyDir: {}
+      additionalVolumeMounts:
+        - name: plugins-storage
+          mountPath: /plugins-storage
     additionalArguments:
       - --accesslog=true
       - --accesslog.format=json
