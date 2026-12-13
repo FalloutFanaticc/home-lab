@@ -59,9 +59,10 @@ spec:
     certificatesResolvers:
       le:
         acme:
-          # Placeholder inbox (LE does not verify it); change to a real
-          # monitored address if expiry notices are wanted.
-          email: admin@home.lab
+          # Must end with a valid public suffix or LE rejects account
+          # creation (verified live: admin@home.lab -> invalidContact).
+          # Replace with a real monitored inbox before prod cutover.
+          email: traefik@fanaticc.duckdns.org
           storage: /data/acme.json
           caServer: https://acme-staging-v02.api.letsencrypt.org/directory
           dnsChallenge:

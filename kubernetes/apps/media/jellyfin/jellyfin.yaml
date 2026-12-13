@@ -176,7 +176,10 @@ spec:
 ---
 # TLS twin of the route above. A `tls:` block on a shared IngressRoute
 # makes Traefik treat it as TLS-only (web routes 404 — verified live),
-# so websecure gets its own IngressRoute with identical rules.
+# so websecure gets its own IngressRoute. It matches ONLY the public
+# hostname: a combined cert including jellyfin.home.lab can never
+# validate (home.lab is not a DuckDNS zone — verified in Traefik ACME
+# logs), and LAN clients use http://jellyfin.home.lab on `web` anyway.
 # Resolver "le" is ACME staging until cutover (see
 # infrastructure/traefik/helmchartconfig-traefik.yaml). No public
 # traffic reaches websecure until the router 443 forward moves from
@@ -196,7 +199,7 @@ spec:
     certResolver: le
   routes:
     - kind: Rule
-      match: (Host(`jellyfin.home.lab`) || Host(`jellyfin.fanaticc.duckdns.org`)) && (PathPrefix(`/emby/Users/Authenticate`) || PathPrefix(`/Users/Authenticate`))
+      match: Host(`jellyfin.fanaticc.duckdns.org`) && (PathPrefix(`/emby/Users/Authenticate`) || PathPrefix(`/Users/Authenticate`))
       middlewares:
         - name: crowdsec-bouncer
         - name: security-headers
@@ -206,7 +209,7 @@ spec:
           port: 8096
           passHostHeader: true
     - kind: Rule
-      match: Host(`jellyfin.home.lab`) || Host(`jellyfin.fanaticc.duckdns.org`)
+      match: Host(`jellyfin.fanaticc.duckdns.org`)
       middlewares:
         - name: crowdsec-bouncer
         - name: security-headers
