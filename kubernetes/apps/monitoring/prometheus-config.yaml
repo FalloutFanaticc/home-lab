@@ -93,7 +93,10 @@ data:
 
       - job_name: blackbox-cert
         metrics_path: /probe
-        scrape_interval: 15m
+        # Must stay well under the 5m PromQL lookback delta: with a longer
+        # interval the series goes stale between scrapes and the cert
+        # warning's for:60m pending state would keep resetting.
+        scrape_interval: 2m
         params:
           module: [https-cert-expiry]
         static_configs:
