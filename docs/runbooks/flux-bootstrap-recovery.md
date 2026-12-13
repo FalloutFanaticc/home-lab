@@ -40,6 +40,8 @@ Flux reads this **public** GitHub repository over HTTPS (no deploy key). Encrypt
 
 Post-merge (step 6): annotate the Flux Kustomization, watch it reach `True` at the new revision, then run the verification checklist below. A green CI + a `True` Kustomization is still not proof the workload behaves — check the actual metrics/alerts/pods.
 
+**After a node reboot**, pods can stick in `Unknown` with empty service endpoints even though the node is Ready again (observed 2026-12-13: CrowdSec agent/AppSec on worker after the VM 123 restart — every Jellyfin request then hung 10s in the Traefik bouncer with `appsecQuery:unreachable … context deadline exceeded` while the Jellyfin origin was healthy). Symptom check: `kubectl get pods -A | grep Unknown`, empty endpoints for the affected service, bouncer timeouts in Traefik logs. Fix: delete the stuck pods (`kubectl -n crowdsec delete pod <appsec> <agent>`) — Deployment/DaemonSet controllers recreate them Ready within a minute. Do not debug the downstream app first; check for `Unknown` pods on the rebooted node.
+
 ## Verification checklist
 
 ```bash

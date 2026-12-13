@@ -24,7 +24,7 @@ Control plane (VM 121), PBS (CT 100), NPMplus (CT 107), AdGuard/DNS (CT 113 unbo
 
 ## Restore test (last performed 2026-12-12)
 
-VM 123 backup restored to a throwaway VMID with NIC and GPU passthrough detached (both conflict with production), booted to `running`, then destroyed. Guest-agent ping was unavailable because VM 123 has no agent channel configured — enable with `qm set 123 -agent enabled=1` at the next VM restart window.
+VM 123 backup restored to a throwaway VMID with NIC and GPU passthrough detached (both conflict with production), booted to `running`, then destroyed. (Guest-agent channel has since been enabled on VM 123 — `agent: enabled=1`, ping/get-osinfo verified 2026-12-13 — so PBS snapshots of 123 now get fs-freeze/thaw like 121.)
 
 VM 121 backup (2026-12-13T00:22:48Z, 34.3 GB) restored the same way to VMID 999 on grayson: NIC deleted before first boot, `qm agent 999 ping` + `get-osinfo` OK (NixOS guest), clone destroyed. Restic file-level restore also verified: single file from the latest kubernetes snapshot restored with matching SHA-256.
 
