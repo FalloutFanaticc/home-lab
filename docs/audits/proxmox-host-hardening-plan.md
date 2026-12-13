@@ -86,6 +86,46 @@ PBS prune job still scheduled. Rollback: `firewall: 0` in datacenter.cfg
   source). Alert on SSH failure bursts (Prometheus `node_systemd_unit_state`
   or Loki query → Alertmanager rule).
 
+## Phase 2 review (2026-12-13, prepared — NOT enabled)
+
+Draft ruleset: `hosts/firewall/host.fw` (single shared file — `/etc/pve/firewall`
+is pmxcfs-replicated, so per-host drafts were merged). Inventory and
+activation order: `hosts/firewall/README.md`. Rule-by-rule verdicts:
+
+| Draft rule | Purpose | Verdict |
+|---|---|---|
+| Loopback ACCEPT | host-local services (85/25/323) | Keep |
+| SSH 22 from .38/.28/.35 | management + peer automation | Keep (key-only since Phase 1) |
+| API 8006 from .38/.28/.35/.66/.67 | UI + in-cluster pve-exporter | Keep |
+| SPICE 3128 from .38/.28/.35 | console access mgmt-only | Keep; consider disabling service entirely if SPICE unused |
+| API 6443 from podCIDR/.66/.67/peers/.38 | pods (node-IP endpoint), kubelets, workstation kubectl | **Added in review** — was missing; without it pods lose API |
+| Kubelet 10250 from .66/.28/.35 | apiserver→kubelets (exec/logs/metrics) | **Added in review** |
+| Flannel VXLAN 8472/udp peer↔peer | pod overlay node↔node | **Added in review** |
+| Corosync 5405:5412 udp+tcp peer | cluster quorum (knet) | Keep (was UDP-only; TCP added for knet fallback) |
+| Migration ephemeral TCP 32768:60999 peer | live-migration data channel | Keep — broad range but peer-scoped; unavoidable (negotiated ports) |
+| Scrapes 9100/8080 from podCIDR | Prometheus→node-exporter/cAdvisor hostNetwork DaemonSets | **Added in review** — was missing; would have blinded monitoring |
+| NFS 111/2049 + pinned 32766:32767 from .66/.67 | NFS server (pve) | Keep **only after pinning** (see below); grayson has no listener |
+
+Missing/overly-broad analysis:
+- No rule allows inbound 2049/111 on grayson (no NFS server there) ✓ intended.
+- Peer ephemeral migration range is the only broad ingress; source-locked to the peer node.
+- Prometheus/cAdvisor scrapes originate from pod IPs — podCIDR-scoped ✓.
+- PBS traffic (host→CT100 .25:8007, guest-bridged) and guest↔guest LAN flows do not traverse host INPUT and are unaffected by the host ruleset.
+- Outbound stays ACCEPT (updates/PBS/registries); no egress rules drafted.
+
+**Required changes before activation (none applied):**
+1. Pin mountd/statd ports on pve (`RPCMOUNTDOPTS=--port 32767`,
+   `STATDOPTS=--port 32766`, restart nfs-server) — today they are
+   ephemeral, so the draft’s NFS allows would not cover them.
+2. Set `firewall=0` on guest NICs with `firewall=1` (VMs 121/123/106/998)
+   or explicitly accept per-guest default policies — otherwise enabling
+   the cluster firewall suddenly applies default guest DROP policies.
+3. Confirm `pve-firewall` service behavior on first enable with a held
+   SSH session (per README activation order).
+
+**Rollback:** remove `firewall: 1` from `/etc/pve/datacenter.cfg` +
+`systemctl restart pve-firewall` (seconds; no guest restarts).
+
 ## Verification matrix (every phase)
 `scripts/verify-cluster.sh` PASS · Jellyfin int+ext Healthy · Flux True ·
 PBS backup completed post-change · `sshd -T` expected values · new SSH
