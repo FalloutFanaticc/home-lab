@@ -7,3 +7,4 @@ resources:
   - ./traefik
   - ./ddns-updater
   - ./default-denied
+  - ./kube-system
