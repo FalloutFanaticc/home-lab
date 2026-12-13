@@ -25,3 +25,4 @@ resources:
   - pushgateway.yaml
   - grafana-dashboards.yaml
   - prometheus-rbac.yaml
+  - ./security-audit

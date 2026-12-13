@@ -42,10 +42,10 @@ echo "== 2. SOPS age key (flux-system/sops-age) =="
 if [ -n "$AGE_KEY_FILE" ]; then
   [ -f "$AGE_KEY_FILE" ] || { echo "age key file not found: $AGE_KEY_FILE" >&2; exit 1; }
   if [ "$DRY_RUN" = "1" ]; then
-    echo "+ kubectl -n flux-system create secret generic sops-age --from-file=key.txt=<redacted> --dry-run=client -o yaml | kubectl apply -f -"
+    echo "+ kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=<redacted> --dry-run=client -o yaml | kubectl apply -f -"
   else
     kubectl -n flux-system create secret generic sops-age \
-      --from-file=key.txt="$AGE_KEY_FILE" --dry-run=client -o yaml | kubectl apply -f -
+      --from-file=age.agekey="$AGE_KEY_FILE" --dry-run=client -o yaml | kubectl apply -f -
   fi
 elif [ "$DRY_RUN" = "1" ]; then
   echo "+ (no --age-key given; would check for existing sops-age secret)"
