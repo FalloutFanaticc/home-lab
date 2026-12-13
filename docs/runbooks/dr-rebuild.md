@@ -85,6 +85,16 @@ Order matters; do not parallelize blindly:
 - **App-level recovery (Jellyfin):** from the worker drill clone, ran the restored Jellyfin config (hostPath PV dir + NFS media) as a static pod in-guest: `Healthy`, ServerId identical to prod (`f3fb4eba…`), wizard completed. Static pod + mount removed after proof.
 - **Fresh-build test:** in progress (image builds from flake; isolated single-node bootstrap + Jellyfin restore is the remaining proof).
 
+## Reading Proxmox memory numbers (VM 121/123, investigated 2026-12-13)
+
+Proxmox appears to report VM 121/123 as using nearly all 8080MiB while guests use ~2.5–3GiB. Verified root cause — **guest reporting is not broken; the metrics measure three different things:**
+
+- `ballooninfo.free_mem` (pvestatd `status/current`) tracks guest **MemFree** exactly (VM 121: ballooninfo 1,720,950,784 B vs `/proc/meminfo` MemFree 1,687,620 kB sampled minutes apart; `virtio_balloon` module loaded, QGA ping OK).
+- PVE `mem` = maxmem − MemFree, so guest **page cache counts as used** (VM 121: Cached 3,858,676 kB). True application usage is `MemTotal − MemAvailable` (121: 8,012,724 − 5,359,872 ≈ 2.5 GiB; 123 similar ~3 GiB).
+- `memhost` = QEMU host RSS (anonymous pages touched). Guest cache + working set fault most of guest RAM in over time, so RSS grows toward the configured max regardless of balloon (VM 123: 8,240,628 kB RSS ≈ full; VM 121: ~5.5 GiB and climbing as cache refills).
+
+Balloon state: device present, `balloon: 8080` on both VMs (actual = min = max = 8,472,494,080 B) — **shrink is impossible, ballooning is effectively disabled**; this is deliberate after the 2026-12-13 incident where a 3072MiB floor starved the worker guest (Jellyfin OOMKilled, kubelet death). Do not lower balloon minimums on these VMs; host RAM safety comes from the drill-script memory guard and not overcommitting clones, not from balloon reclaim. There is no Proxmox setting that makes the UI use MemAvailable; judge guest pressure from inside the guest (`/proc/meminfo` MemAvailable), and host pressure from `free` MemAvailable + swap.
+
 ## Routine verification (already automated)
 
 - Backup freshness: watchdog Pushgateway metrics + `BackupAge*` alerts (15m/30m cadence).
