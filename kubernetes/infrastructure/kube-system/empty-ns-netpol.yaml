@@ -1,0 +1,24 @@
+# Empty system namespaces (no pods by design): deny everything so any
+# future workload landing here starts isolated. kube-node-lease holds
+# NodeLease objects (API-driven, not pods); kube-public is documentation.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: kube-node-lease
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: kube-public
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
