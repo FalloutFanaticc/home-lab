@@ -1,0 +1,169 @@
+# promtool unit tests for alert.rules.yml.
+# Run in CI (see .github/workflows/validate.yml) against the rules extracted
+# from prometheus-config.yaml. These encode the semantics that previously
+# shipped broken in production:
+#  - KubePVCNotBound must use sum() (KSM emits 0-valued Lost/Pending series)
+#  - cert expiry metric is an absolute epoch: (expiry - time()) < threshold
+#  - node-filesystem rules must ignore nfs/nfs4 mounts
+# Note: promtool test time base is 0, so time() at eval_time 12m == 720.
+rule_files:
+  - alert.rules.yml
+evaluation_interval: 1m
+tests:
+  # --- KubePVCNotBound: all PVCs Bound, Lost/Pending series present but 0.
+  # The old count(...) expression fired permanently on this exact data.
+  - interval: 1m
+    input_series:
+      - series: 'kube_persistentvolumeclaim_status_phase{namespace="media",persistentvolumeclaim="jellyfin-config",phase="Bound"}'
+        values: '1x15'
+      - series: 'kube_persistentvolumeclaim_status_phase{namespace="media",persistentvolumeclaim="jellyfin-config",phase="Lost"}'
+        values: '0x15'
+      - series: 'kube_persistentvolumeclaim_status_phase{namespace="media",persistentvolumeclaim="jellyfin-config",phase="Pending"}'
+        values: '0x15'
+      - series: 'kube_persistentvolumeclaim_status_phase{namespace="monitoring",persistentvolumeclaim="prometheus-data",phase="Bound"}'
+        values: '1x15'
+      - series: 'kube_persistentvolumeclaim_status_phase{namespace="monitoring",persistentvolumeclaim="prometheus-data",phase="Lost"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: KubePVCNotBound
+        exp_alerts: []
+
+  # --- KubePVCNotBound positive: one PVC genuinely Lost.
+  - interval: 1m
+    input_series:
+      - series: 'kube_persistentvolumeclaim_status_phase{namespace="media",persistentvolumeclaim="jellyfin-config",phase="Lost"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: KubePVCNotBound
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "PersistentVolumeClaim not bound"
+              description: "One or more PVCs have been Lost or Pending for over 10 minutes. Check `kubectl get pvc -A`."
+
+  # --- Cert: expiry 7200 (epoch in test time), eval 62m => ~3480s left.
+  # Warning (<259200 for 60m) and Critical (<86400 for 10m) both fire.
+  - interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{instance="https://jellyfin.fanaticc.duckdns.org/health"}'
+        values: '7200x65'
+    alert_rule_test:
+      - eval_time: 62m
+        alertname: CertExpiryWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: "https://jellyfin.fanaticc.duckdns.org/health"
+            exp_annotations:
+              summary: "Jellyfin certificate expires in under 3 days"
+              description: "The TLS certificate for https://jellyfin.fanaticc.duckdns.org/health expires within 3 days. Check NPMplus renewal (192.168.0.27:81) or renew manually. (Threshold is 3d because the cert is a 7-day cert — a 5d threshold would fire permanently.)"
+      - eval_time: 62m
+        alertname: CertExpiryCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: "https://jellyfin.fanaticc.duckdns.org/health"
+            exp_annotations:
+              summary: "Jellyfin certificate expires in under 1 day"
+              description: "The TLS certificate for https://jellyfin.fanaticc.duckdns.org/health expires within 1 day. Renew immediately in NPMplus."
+
+  # --- Cert expression semantics: expiry is an absolute epoch, so the rule
+  # must subtract time(). At eval 2m (t=120): value 300000 => 299880s left
+  # (NOT < 259200 => 0); a raw `expiry < 432000` comparison would say 1.
+  # Value 200000 => 199880s left (< 259200 => 1). Keep expr in sync with
+  # the CertExpiryWarning rule in alert.rules.yml.
+  - interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{instance="x"}'
+        values: '300000x3'
+    promql_expr_test:
+      - expr: 'probe_ssl_earliest_cert_expiry - time() < 259200'
+        eval_time: 2m
+        exp_samples: []
+  - interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{instance="x"}'
+        values: '200000x3'
+    promql_expr_test:
+      - expr: 'probe_ssl_earliest_cert_expiry - time() < 259200'
+        eval_time: 2m
+        exp_samples:
+          - labels: '{instance="x"}'
+            value: 199880
+
+  # --- Cert negative: expiry a year-ish out in test time, nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{instance="https://jellyfin.fanaticc.duckdns.org/health"}'
+        values: '99999999x65'
+    alert_rule_test:
+      - eval_time: 62m
+        alertname: CertExpiryWarning
+        exp_alerts: []
+      - eval_time: 62m
+        alertname: CertExpiryCritical
+        exp_alerts: []
+
+  # --- Backup age: restic stale (200000s > 36h), pbs fresh (1000s).
+  - interval: 1m
+    input_series:
+      - series: 'backup_age_seconds{source="restic"}'
+        values: '200000x35'
+      - series: 'backup_age_seconds{source="pbs",vmid="121"}'
+        values: '1000x35'
+    alert_rule_test:
+      - eval_time: 32m
+        alertname: BackupAgeTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: restic
+            exp_annotations:
+              summary: "Backup older than 36 hours (restic)"
+              description: "Latest backup for restic is more than 36 hours old. Check the backup job on the Proxmox host."
+
+  # --- Node filesystem: 95% full nfs4 test mount must NOT fire;
+  # 95% full ext4 root MUST fire Critical.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{instance="192.168.0.66:9100",device="192.168.0.35:/",mountpoint="/mnt/nfs-crossmnt-test",fstype="nfs4"}'
+        values: '5x15'
+      - series: 'node_filesystem_size_bytes{instance="192.168.0.66:9100",device="192.168.0.35:/",mountpoint="/mnt/nfs-crossmnt-test",fstype="nfs4"}'
+        values: '100x15'
+      - series: 'node_filesystem_avail_bytes{instance="192.168.0.66:9100",device="/dev/sda2",mountpoint="/",fstype="ext4"}'
+        values: '5x15'
+      - series: 'node_filesystem_size_bytes{instance="192.168.0.66:9100",device="/dev/sda2",mountpoint="/",fstype="ext4"}'
+        values: '100x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: NodeFilesystemSpaceCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: "192.168.0.66:9100"
+              device: "/dev/sda2"
+              fstype: "ext4"
+              mountpoint: "/"
+            exp_annotations:
+              summary: "Filesystem above 90% used on 192.168.0.66:9100"
+              description: "/ on 192.168.0.66:9100 is 95% full. Immediate action required."
+
+  # --- Pod restarts: counter climbing 1/min => increase[15m] > 5 fires.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="media",pod="jellyfin-abc"}'
+        values: '0+1x15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: PodRestartingFrequently
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: media
+              pod: jellyfin-abc
+            exp_annotations:
+              summary: "Pod restarting frequently: media/jellyfin-abc"
+              description: "Pod jellyfin-abc in media restarted more than 5 times in 15 minutes."

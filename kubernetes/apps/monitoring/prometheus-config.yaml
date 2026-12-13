@@ -38,14 +38,13 @@ data:
         static_configs:
           - targets: ["192.168.0.66:8080", "192.168.0.67:8080"]
 
-      # Retain legacy Docker-host agents until those hosts are retired.
-      - job_name: cadvisor-legacy
-        static_configs:
-          - targets: ["192.168.0.20:8080", "192.168.0.34:8080"]
+      # cadvisor-legacy removed 2026-12-13: targets .20/.34 are retired
+      # pre-Kubernetes hosts (port 8080 there answers 307 to something
+      # else, not cAdvisor) and only produced permanent TargetDown noise.
 
       - job_name: crowdsec-lapi
         static_configs:
-          - targets: ["192.168.0.27:6060"]
+          - targets: ["crowdsec-service.crowdsec.svc.cluster.local:6060"]
 
       - job_name: pve
         metrics_path: /pve
@@ -105,7 +104,7 @@ data:
           - source_labels: [__param_target]
             target_label: instance
           - target_label: __address__
-            replacement: http://blackbox-exporter:9115/probe
+            replacement: blackbox-exporter:9115
 
       - job_name: pushgateway
         honor_labels: true
@@ -138,7 +137,7 @@ data:
         rules:
           - alert: NodeFilesystemSpaceWarning
             expr: |
-              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.80
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"}) > 0.80
             for: 10m
             labels:
               severity: warning
@@ -148,7 +147,7 @@ data:
 
           - alert: NodeFilesystemSpaceHigh
             expr: |
-              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.85
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"}) > 0.85
             for: 10m
             labels:
               severity: high
@@ -158,7 +157,7 @@ data:
 
           - alert: NodeFilesystemSpaceCritical
             expr: |
-              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.90
+              1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"}) > 0.90
             for: 10m
             labels:
               severity: critical
@@ -168,7 +167,7 @@ data:
 
           - alert: DiskPredictFullIn3Days
             expr: |
-              predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[24h], 3*24*3600) < 0
+              predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nfs|nfs4"}[24h], 3*24*3600) < 0
             for: 30m
             labels:
               severity: warning
@@ -178,7 +177,7 @@ data:
 
           - alert: KubePVCNotBound
             expr: |
-              count(kube_persistentvolumeclaim_status_phase{phase=~"Lost|Pending"}) > 0
+              sum(kube_persistentvolumeclaim_status_phase{phase=~"Lost|Pending"}) > 0
             for: 10m
             labels:
               severity: critical
@@ -218,23 +217,23 @@ data:
 
           - alert: CertExpiryWarning
             expr: |
-              probe_ssl_earliest_cert_expiry < 432000
+              probe_ssl_earliest_cert_expiry - time() < 259200
             for: 60m
             labels:
               severity: warning
             annotations:
-              summary: "Jellyfin certificate expires in under 5 days"
-              description: "The TLS certificate for {{ $labels.instance }} expires within 5 days. Check NPMplus renewal (192.168.0.27:81) or renew manually."
+              summary: "Jellyfin certificate expires in under 3 days"
+              description: "The TLS certificate for {{ $labels.instance }} expires within 3 days. Check NPMplus renewal (192.168.0.27:81) or renew manually. (Threshold is 3d because the cert is a 7-day cert — a 5d threshold would fire permanently.)"
 
           - alert: CertExpiryCritical
             expr: |
-              probe_ssl_earliest_cert_expiry < 172800
+              probe_ssl_earliest_cert_expiry - time() < 86400
             for: 10m
             labels:
               severity: critical
             annotations:
-              summary: "Jellyfin certificate expires in under 2 days"
-              description: "The TLS certificate for {{ $labels.instance }} expires within 2 days. Renew immediately in NPMplus."
+              summary: "Jellyfin certificate expires in under 1 day"
+              description: "The TLS certificate for {{ $labels.instance }} expires within 1 day. Renew immediately in NPMplus."
 
           - alert: BackupAgeTooOld
             expr: |

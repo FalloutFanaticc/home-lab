@@ -24,7 +24,7 @@ LAN clients usually use `jellyfin.home.lab` (AdGuard wildcard `*.home.lab` → 1
 ## Outstanding manual steps (cannot be done from the cluster)
 
 1. **Retire the socat bridge (permanent fix):** in NPMplus UI (`https://192.168.0.27:81`) edit the Jellyfin proxy host: Forward Hostname/IP `192.168.0.66`, Forward Port `80`. Verify `https://jellyfin.fanaticc.duckdns.org/health` → `Healthy`, then remove the bridge: `pct exec 101 -- docker rm -f jf-fwd` (on the `.35` hypervisor). Until then, public Jellyfin depends on a hand-made container on CT101.
-2. **Certificate watch:** if the Dec 16–17 auto-renewal hasn’t produced a new cert by Dec 18 13:31 UTC, click **Renew** for this host in NPMplus. Blackbox/Prometheus alerts (`CertExpiryWarning` <5d, `CertExpiryCritical` <2d) will fire in Telegram beforehand.
+2. **Certificate watch:** if the Dec 16–17 auto-renewal hasn’t produced a new cert by Dec 18 13:31 UTC, click **Renew** for this host in NPMplus. Blackbox/Prometheus alerts (`CertExpiryWarning` <3d remaining, `CertExpiryCritical` <1d) will fire in Telegram beforehand.
 3. **Router/DuckDNS:** WAN 443 → NPMplus (.27); DuckDNS A/AAAA must track the home WAN (currently A=98.160.239.186, AAAA in 2600:8801:7101:7240::/64). No other inbound port forwards should exist; K3s API (6443) and NodePorts are LAN-only by firewall.
 
 ## What is in Git vs manual

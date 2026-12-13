@@ -29,8 +29,61 @@ jobs:
       - name: Check shared Nix module formatting
         run: nix run nixpkgs#nixfmt -- --check nixos/modules/common.nix
 
-      - name: Build Kubernetes manifests
+      - name: Build Kubernetes manifests and schema-validate
         run: |
-          nix run nixpkgs#kustomize -- build kubernetes/clusters/homelab
-          nix run nixpkgs#kustomize -- build kubernetes/apps
-          nix run nixpkgs#kustomize -- build kubernetes/infrastructure
+          nix run nixpkgs#kustomize -- build kubernetes/clusters/homelab > /tmp/kc-cluster.yaml
+          nix run nixpkgs#kustomize -- build kubernetes/apps > /tmp/kc-apps.yaml
+          nix run nixpkgs#kustomize -- build kubernetes/infrastructure > /tmp/kc-infra.yaml
+          # Client-side schema validation (no cluster access in CI, so no
+          # server-side dry-run; Flux CRs without published schemas are
+          # skipped, core types are fully validated).
+          nix run nixpkgs#kubeconform -- -ignore-missing-schemas -summary /tmp/kc-cluster.yaml /tmp/kc-apps.yaml /tmp/kc-infra.yaml
+
+      # Catches PromQL semantics bugs (count-vs-sum on 0-valued series,
+      # epoch-vs-seconds comparisons, bad relabel targets) that syntax
+      # checks pass. promtool version matches the deployed Prometheus.
+      - name: prometheus config, rules syntax + unit tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/promci"
+          curl -sL https://github.com/prometheus/prometheus/releases/download/v3.5.0/prometheus-3.5.0.linux-amd64.tar.gz \
+            | tar xz -C "$RUNNER_TEMP/bin" --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
+          nix run nixpkgs#yq-go -- eval '.data["prometheus.yml"]' kubernetes/apps/monitoring/prometheus-config.yaml \
+            > "$RUNNER_TEMP/promci/prometheus.yml"
+          nix run nixpkgs#yq-go -- eval '.data["alert.rules.yml"]' kubernetes/apps/monitoring/prometheus-config.yaml \
+            > "$RUNNER_TEMP/promci/alert.rules.yml"
+          sed -i "s|/etc/prometheus/alert.rules.yml|$RUNNER_TEMP/promci/alert.rules.yml|" "$RUNNER_TEMP/promci/prometheus.yml"
+          "$RUNNER_TEMP/bin/promtool" check config "$RUNNER_TEMP/promci/prometheus.yml"
+          "$RUNNER_TEMP/bin/promtool" check rules "$RUNNER_TEMP/promci/alert.rules.yml"
+          cp kubernetes/apps/monitoring/prometheus-rules_test.yml "$RUNNER_TEMP/promci/"
+          "$RUNNER_TEMP/bin/promtool" test rules "$RUNNER_TEMP/promci/prometheus-rules_test.yml"
+
+      # The agent crash-loops on a scenario/parser name that is not in the
+      # hub index (this shipped once as crowdsecurity/http-bf). Verify
+      # every name referenced by the HelmRelease against the live index.
+      - name: CrowdSec hub item availability
+        run: |
+          curl -sL https://hub-cdn.crowdsec.net/master/.index.json -o "$RUNNER_TEMP/hub-index.json"
+          for kind in SCENARIOS PARSERS; do
+            nix run nixpkgs#yq-go -- eval ".spec.values.agent.env[] | select(.name == \"$kind\") | .value" \
+              kubernetes/infrastructure/security/helmrelease.yaml \
+              | tr ',' '\n' \
+              | while read -r item; do
+                  [ -z "$item" ] && continue
+                  grep -q "\"$item\"" "$RUNNER_TEMP/hub-index.json" \
+                    || { echo "MISSING from CrowdSec hub index: $item"; exit 1; }
+                  echo "ok: $item"
+                done
+          done
+
+      # Render the CrowdSec chart with the exact values from the
+      # HelmRelease (Flux renders server-side at reconcile; this catches
+      # values/schema breakage before merge).
+      - name: Helm template (crowdsec)
+        run: |
+          nix run nixpkgs#yq-go -- eval '.spec.values' kubernetes/infrastructure/security/helmrelease.yaml \
+            > "$RUNNER_TEMP/crowdsec-values.yaml"
+          nix run nixpkgs#kubernetes-helm -- repo add crowdsec https://crowdsecurity.github.io/helm-charts
+          nix run nixpkgs#kubernetes-helm -- repo update crowdsec
+          nix run nixpkgs#kubernetes-helm -- template crowdsec crowdsec/crowdsec --version 0.24.3 \
+            -f "$RUNNER_TEMP/crowdsec-values.yaml" > /dev/null
+          echo "helm template ok"

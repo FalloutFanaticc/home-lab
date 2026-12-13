@@ -28,6 +28,18 @@ Flux reads this **public** GitHub repository over HTTPS (no deploy key). Encrypt
 - Controller pod deaths: they are plain Deployments in Git (`gotk-components.yaml`); deleting a pod self-heals. Deleting the whole `flux-system` namespace is recoverable by re-applying step 2 + the `sops-age` Secret (step 3) — workloads keep running meanwhile (no controller = no changes, not an outage).
 - **Never** edit cluster objects that Flux owns as a fix without committing the same change to Git — Flux will revert manual edits (by design; this caught us once with the Prometheus ConfigMap).
 
+## Pre-merge validation (CI gate)
+
+`.github/workflows/validate.yml` runs on every push/PR. Nothing below should be skipped by merging around it:
+
+1. **Manifests**: kustomize builds (cluster/apps/infrastructure) + kubeconform schema validation (core types full; Flux/Traefik CRDs skipped — no published schemas). CI has no cluster access by design, so no server-side dry-run there; locally, `kubectl apply --dry-run=server -f <build>` against the live cluster is the equivalent.
+2. **Prometheus**: `promtool check config` (catches bad relabel targets/hostnames), `promtool check rules`, and `promtool test rules` unit tests in `kubernetes/apps/monitoring/prometheus-rules_test.yml`. When adding/changing a rule, add a test with representative series — including 0-valued series (KSM emits them), absolute-epoch metrics (subtract `time()`), and fstype exclusions. Verify the test *fails* when the old/buggy expression is substituted.
+3. **External name dependencies**: every CrowdSec SCENARIOS/PARSERS name in the HelmRelease is checked against the live hub index (`https://hub-cdn.crowdsec.net/master/.index.json`); unknown names crash-loop the agent.
+4. **Helm values**: CrowdSec chart is rendered with `helm template` using the exact HelmRelease values.
+5. **NixOS**: flake check + both-host eval + nixfmt gate. For node-level changes (firewall ports etc.), first verify the actual listening process and scrape path (e.g. exec into the pod and curl its localhost port; check the endpoint from the scraping pod) before opening anything — a timeout from the scraper does not prove the process is down.
+
+Post-merge (step 6): annotate the Flux Kustomization, watch it reach `True` at the new revision, then run the verification checklist below. A green CI + a `True` Kustomization is still not proof the workload behaves — check the actual metrics/alerts/pods.
+
 ## Verification checklist
 
 ```bash
