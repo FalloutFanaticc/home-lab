@@ -84,7 +84,11 @@ spec:
       ports:
         - protocol: TCP
           port: 443
-    # node-exporter + cadvisor on node IPs (hostNetwork)
+    # node-exporter + cadvisor on node IPs (hostNetwork), plus the
+    # Kubernetes API on the control node IP (6443): the security-audit
+    # pod talks to the API via the node IP because svc-IP connections
+    # get refused here (post-DNAT policy evaluation), and this egress
+    # rule previously only allowed 9100/8080 to node IPs.
     - to:
         - ipBlock:
             cidr: 192.168.0.66/32
@@ -95,6 +99,8 @@ spec:
           port: 9100
         - protocol: TCP
           port: 8080
+        - protocol: TCP
+          port: 6443
     # Flux controller metrics
     - to:
         - namespaceSelector:
