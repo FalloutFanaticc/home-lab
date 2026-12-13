@@ -44,21 +44,32 @@ PUSHGW = os.environ.get(
     "PUSHGW_URL", "http://pushgateway.monitoring.svc.cluster.local:9091"
 )
 
-# (namespace, app-label-value) allowed to run privileged. cadvisor needs
-# host cgroup/container access; jellyfin needs VAAPI /dev/dri access.
-PRIVILEGED_OK = {
+# (namespace, pod-name-prefix) allowed to run privileged. cadvisor needs
+# host cgroup/container access; jellyfin/tdarr need VAAPI /dev/dri access;
+# the NFS CSI driver needs privileged mount operations (upstream chart
+# default). Anything else privileged is a FAIL.
+PRIVILEGED_OK_PREFIXES = (
     ("monitoring", "cadvisor"),
     ("media", "jellyfin"),
-}
-# Pods whose image entrypoint legitimately starts as root and drops
-# privileges itself (LSIO s6 / su-exec pattern — verified by canary:
-# runAsNonRoot breaks them). Root here is WARN, not FAIL.
-ROOT_OK_PREFIXES = (
-    "sonarr", "radarr", "lidarr", "prowlarr", "qbittorrent", "slskd",
-    "seerr", "flaresolverr", "tdarr", "jellyfin",
+    ("media", "tdarr"),
+    ("kube-system", "csi-nfs-"),
 )
-# hostPath "/" read-only is required by cadvisor only.
-HOSTROOT_OK = {("monitoring", "cadvisor")}
+# Workloads whose image entrypoint legitimately starts as root and drops
+# privileges itself (LSIO s6 / su-exec pattern — verified by canary:
+# runAsNonRoot breaks them), plus gluetun (NET_ADMIN sidecar). Matched
+# against pod name OR container name. Root here is WARN, not FAIL.
+ROOT_OK_NAMES = (
+    "sonarr", "radarr", "lidarr", "prowlarr", "qbittorrent", "slskd",
+    "seerr", "flaresolverr", "tdarr", "jellyfin", "gluetun",
+)
+# hostPath "/" read-only: cadvisor and node-exporter (rootfs metrics).
+HOSTROOT_OK_PREFIXES = (
+    ("monitoring", "cadvisor"),
+    ("monitoring", "node-exporter"),
+)
+# Built-in ClusterRoles that legitimately grant wildcard rules
+# (Kubernetes builtin + Flux CRD controller).
+RBAC_WILDCARD_OK = {"cluster-admin", "crd-controller-flux-system"}
 # NET_ADMIN is legitimate for the VPN sidecar only.
 NET_ADMIN_OK = {("downloaders", "downloader-stack")}
 DANGEROUS_CAPS = {"SYS_ADMIN", "ALL", "DAC_OVERRIDE", "DAC_READ_SEARCH"}
@@ -155,7 +166,10 @@ def main():
         ident = f"{ns}/{name}"
         spec = pod.get("spec", {})
         pod_sc = spec.get("securityContext", {}) or {}
-        is_priv_ok = (ns, app) in PRIVILEGED_OK
+        is_priv_ok = any(
+            ns == pns and name.startswith(prefix)
+            for pns, prefix in PRIVILEGED_OK_PREFIXES
+        )
 
         if spec.get("hostNetwork"):
             warn("hostNetwork", f"{ident} uses hostNetwork")
@@ -170,8 +184,8 @@ def main():
                 continue
             path = hp.get("path", "")
             if path == "/":
-                if (ns, app) in HOSTROOT_OK:
-                    warn("hostPath-root", f"{ident} mounts / (allowlisted {app})")
+                if any(ns == pns and name.startswith(p) for pns, p in HOSTROOT_OK_PREFIXES):
+                    warn("hostPath-root", f"{ident} mounts / (allowlisted)")
                 else:
                     fail("hostPath-root", f"{ident} mounts host root /")
             elif path in SENSITIVE_HOSTPATHS:
@@ -190,12 +204,18 @@ def main():
                     fail("privileged", f"{ident}/{cname} is privileged")
             nonroot = sc.get("runAsNonRoot", pod_sc.get("runAsNonRoot"))
             run_as = sc.get("runAsUser", pod_sc.get("runAsUser"))
-            is_root = (run_as == 0) or (not nonroot and run_as is None)
-            if is_root:
-                if any(name.startswith(p) for p in ROOT_OK_PREFIXES):
-                    warn("runs-as-root", f"{ident}/{cname} runs as root (allowlisted LSIO pattern)")
+            root_ok = is_priv_ok or any(
+                name.startswith(p) or cname.startswith(p) for p in ROOT_OK_NAMES
+            )
+            if run_as == 0:
+                if root_ok:
+                    warn("runs-as-root", f"{ident}/{cname} runs as root (allowlisted)")
                 else:
-                    fail("runs-as-root", f"{ident}/{cname} may run as root (no runAsNonRoot/runAsUser)")
+                    fail("runs-as-root", f"{ident}/{cname} explicitly runs as uid 0")
+            elif not nonroot and run_as is None:
+                # Image default user unknown from spec alone (many
+                # images default to non-root); surface as WARN.
+                warn("runs-as-root", f"{ident}/{cname} has no runAsNonRoot (image default)")
             caps = (sc.get("capabilities", {}) or {}).get("add") or []
             for cap in caps:
                 if cap in DANGEROUS_CAPS and not is_priv_ok:
@@ -232,7 +252,7 @@ def main():
     ):
         for r in items(path):
             rname = name_of(r)
-            if rname.startswith("system:"):
+            if rname.startswith("system:") or rname in RBAC_WILDCARD_OK:
                 continue
             for rule in r.get("rules", []) or []:
                 verbs = rule.get("verbs", []) or []
