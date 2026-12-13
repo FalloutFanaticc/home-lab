@@ -110,10 +110,11 @@ spec:
       ports:
         - protocol: TCP
           port: 8006
-    # CrowdSec LAPI metrics static target on NPM host
+    # CrowdSec LAPI metrics (in-cluster service)
     - to:
-        - ipBlock:
-            cidr: 192.168.0.27/32
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: crowdsec
       ports:
         - protocol: TCP
           port: 6060
