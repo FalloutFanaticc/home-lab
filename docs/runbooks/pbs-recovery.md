@@ -28,12 +28,23 @@ VM 123 backup restored to a throwaway VMID with NIC and GPU passthrough detached
 
 VM 121 backup (2026-12-13T00:22:48Z, 34.3 GB) restored the same way to VMID 999 on grayson: NIC deleted before first boot, `qm agent 999 ping` + `get-osinfo` OK (NixOS guest), clone destroyed. Restic file-level restore also verified: single file from the latest kubernetes snapshot restored with matching SHA-256.
 
-## Routine verification
+## Routine verification (automated)
+
+Timers installed on the hypervisors (units in `hosts/pve/` in Git):
+
+- **Freshness:** `backup-watchdog.timer` (pve, 30m) → `backup_age_seconds` → `BackupAge*` alerts.
+- **Restic integrity:** `restic-check.timer` (pve, weekly Sun 03:00) runs `restic check`.
+- **Restic restore test:** `restic-restore-test.timer` (pve, weekly Sun 04:30) restores one small file from the latest snapshot and SHA-256-compares it with the live file, pushing `backup_restore_test_*` → `BackupRestoreTestFailed/TooOld` alerts.
+- **PBS restore drills:** `backup-drill-123.timer` (pve) and `backup-drill-121.timer` (grayson), monthly first Sunday — restore latest backup to VMID 999 (NIC/passthrough detached), boot + guest-agent ping, destroy clone, push the same metrics. Inaugural manual runs passed for both VMs (2026-12-13, ~5–6 min each).
+
+Manual equivalents anytime:
 
 ```bash
 # on pve (192.168.0.35)
 systemctl start backup-watchdog.service        # push fresh ages to Pushgateway
 curl -s -H "Host: pushgateway.home.lab" http://192.168.0.67:80/metrics/job/backup-watchdog | grep backup_age
+/usr/local/sbin/restic-restore-test.sh          # one-shot restore verification
+/usr/local/sbin/backup-drill.sh 123             # one-shot PBS drill (VM 121 on grayson)
 export RESTIC_REPOSITORY=/mnt/media/restic-repo RESTIC_PASSWORD_FILE=/root/.config/restic/media-repo-password
 restic check                                    # metadata integrity (fast)
 restic snapshots --compact                      # retention overview
