@@ -45,7 +45,20 @@ metadata:
   name: allow-intra-kube-system
   namespace: kube-system
 spec:
-  podSelector: {}
+  # Same exclusion-aware selector as default-deny: pods selected by ANY
+  # policy get kube-router default-deny treatment, so traefik/svclb/csi
+  # must be selected by NO policy here (they rely on host-level paths).
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - traefik
+          - csi-driver-nfs
+      - key: app
+        operator: NotIn
+        values:
+          - svclb-traefik-2414353f
   policyTypes:
     - Ingress
     - Egress
@@ -65,7 +78,17 @@ metadata:
   name: allow-api-dns-egress
   namespace: kube-system
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - traefik
+          - csi-driver-nfs
+      - key: app
+        operator: NotIn
+        values:
+          - svclb-traefik-2414353f
   policyTypes:
     - Egress
   egress:
