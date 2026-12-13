@@ -78,8 +78,9 @@ spec:
               containerPort: 9999
               protocol: TCP
           readinessProbe:
+            # qdm12 health server answers on / (not /health — verified)
             httpGet:
-              path: /health
+              path: /
               port: health
             initialDelaySeconds: 15
             periodSeconds: 30
