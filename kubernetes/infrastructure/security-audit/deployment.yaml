@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: security-audit
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: security-audit
+    app.kubernetes.io/part-of: security
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: security-audit
+  template:
+    metadata:
+      labels:
+        app: security-audit
+    spec:
+      serviceAccountName: security-audit
+      automountServiceAccountToken: true
+      # Pinned to worker: new pods on control get connection-refused
+      # to the API service IP in this K3s setup (verified; the audit
+      # script additionally falls back to the node-IP endpoint).
+      # Deliberately a loop Deployment, not a CronJob: Job-created
+      # pods consistently failed to connect to the API here while
+      # plain Deployment-created pods work (verified empirically).
+      nodeSelector:
+        kubernetes.io/hostname: worker
+      containers:
+        - name: audit
+          image: python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                echo "=== security audit run $(date -Is) ==="
+                python3 /scripts/audit.py
+                echo "audit exit: $?"
+                sleep 21600
+              done
+          env:
+            - name: PUSHGW_URL
+              value: http://pushgateway.monitoring.svc.cluster.local:9091
+            - name: K8S_API
+              value: https://192.168.0.66:6443
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          securityContext:
+            runAsUser: 65534
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: security-audit-script

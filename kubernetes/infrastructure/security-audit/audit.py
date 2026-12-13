@@ -16,9 +16,23 @@ import json
 import os
 import ssl
 import sys
+import time
 import urllib.request
+import urllib.error
 
-API = os.environ.get("K8S_API", "https://kubernetes.default.svc")
+# Endpoint candidates in order. The svc IP (10.43.0.1:443) intermittently
+# refuses connections from new pods in this K3s setup (verified
+# repeatedly), while the direct node-IP endpoint works from worker pods.
+# Try each with retries before giving up.
+API_CANDIDATES = []
+for _u in (
+    os.environ.get("K8S_API", ""),
+    "https://192.168.0.66:6443",
+    "https://kubernetes.default.svc",
+):
+    if _u and _u not in API_CANDIDATES:
+        API_CANDIDATES.append(_u)
+API = API_CANDIDATES[0]
 TOKEN_FILE = os.environ.get(
     "K8S_TOKEN_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/token"
 )
@@ -84,15 +98,26 @@ def main():
         ctx = ssl.create_default_context(cafile=CA_FILE)
 
     def api(path):
-        req = urllib.request.Request(
-            API + path,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/json",
-            },
-        )
-        with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
-            return json.load(resp)
+        last_err = None
+        for base in API_CANDIDATES:
+            for attempt in range(3):
+                try:
+                    req = urllib.request.Request(
+                        base + path,
+                        headers={
+                            "Authorization": f"Bearer {token}",
+                            "Accept": "application/json",
+                        },
+                    )
+                    with urllib.request.urlopen(
+                        req, context=ctx, timeout=30
+                    ) as resp:
+                        return json.load(resp)
+                except (urllib.error.URLError, OSError) as e:
+                    last_err = e
+                    print(f"api {base}{path} attempt {attempt + 1} failed: {e}")
+                    time.sleep(5 * (attempt + 1))
+        raise last_err
 
     def items(path):
         return api(path).get("items", [])

@@ -296,7 +296,7 @@ data:
               severity: warning
             annotations:
               summary: "Security audit FAIL findings present"
-              description: "The scheduled security audit (CronJob security-audit in monitoring) reported {{ $value }} FAIL finding(s). Inspect: kubectl -n monitoring logs job/security-audit-<latest>."
+              description: "The scheduled security audit (Deployment security-audit in monitoring) reported {{ $value }} FAIL finding(s). Inspect: kubectl -n monitoring logs deploy/security-audit."
 
           - alert: SecurityAuditStale
             expr: |
@@ -306,7 +306,7 @@ data:
               severity: critical
             annotations:
               summary: "Security audit metrics absent"
-              description: "No security_audit_failures series in 13 hours. The audit CronJob, Pushgateway, or monitoring namespace is down - security posture is unverified."
+              description: "No security_audit_failures series in 13 hours. The audit Deployment, Pushgateway, or monitoring namespace is down - security posture is unverified."
 
           - alert: BackupRestoreTestFailed
             expr: |

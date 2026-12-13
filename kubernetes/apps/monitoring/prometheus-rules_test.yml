@@ -182,7 +182,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "Security audit FAIL findings present"
-              description: "The scheduled security audit (CronJob security-audit in monitoring) reported 1 FAIL finding(s). Inspect: kubectl -n monitoring logs job/security-audit-<latest>."
+              description: "The scheduled security audit (Deployment security-audit in monitoring) reported 1 FAIL finding(s). Inspect: kubectl -n monitoring logs deploy/security-audit."
   - interval: 1m
     input_series:
       - series: 'security_audit_failures'
