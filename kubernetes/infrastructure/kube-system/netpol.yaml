@@ -88,11 +88,13 @@ spec:
   policyTypes:
     - Ingress
     - Egress
+  # No `from` clause = allow from all sources. (Explicit ipBlock
+  # 0.0.0.0/0 ingress is broken on this kube-router: the svclb/traefik
+  # ipsets were never populated, so public traffic was REJECTed —
+  # verified live 2026-12-13; kube-system policies reverted, then
+  # re-applied in this no-from form.)
   ingress:
-    - from:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-      ports:
+    - ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
@@ -115,7 +117,9 @@ spec:
 # forwards WAN 80+443 here and LAN clients use :80 directly; access
 # control for the public name lives in Traefik middlewares (CrowdSec,
 # rate limits), not at this layer. Egress to backend pod CIDR and
-# internet 443 (ACME: Let's Encrypt + DuckDNS APIs).
+# internet 443 (ACME: Let's Encrypt + DuckDNS APIs). Ingress uses the
+# no-`from` form (see allow-dns note: ipBlock 0.0.0.0/0 ipsets are not
+# populated by this kube-router).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -129,10 +133,7 @@ spec:
     - Ingress
     - Egress
   ingress:
-    - from:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-      ports:
+    - ports:
         - protocol: TCP
           port: 80
         - protocol: TCP
@@ -168,10 +169,7 @@ spec:
     - Ingress
     - Egress
   ingress:
-    - from:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-      ports:
+    - ports:
         - protocol: TCP
           port: 80
         - protocol: TCP
