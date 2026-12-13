@@ -5,3 +5,4 @@ resources:
   - ./configs/coredns-custom.yaml
   - ./security
   - ./traefik
+  - ./ddns-updater

@@ -1,0 +1,132 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ddns-updater
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: ddns-updater
+    app.kubernetes.io/part-of: infrastructure
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ddns-updater
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ddns-updater
+        app.kubernetes.io/part-of: infrastructure
+    spec:
+      automountServiceAccountToken: false
+      # Renders /data/config.json from the duckdns-token Secret (the
+      # ddns-updater image is scratch-based, no shell for templating).
+      # ip_version ipv4 only: the operator does not want public IPv6,
+      # so no AAAA updates are ever sent by this pod.
+      initContainers:
+        - name: render-config
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              printf '{"settings":[{"provider":"duckdns","domain":"fanaticc.duckdns.org","token":"%s","ip_version":"ipv4","ipv6_suffix":""}]}' "$DUCKDNS_TOKEN" > /data/config.json
+              echo "rendered ddns-updater config (token redacted)"
+          env:
+            - name: DUCKDNS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: duckdns-token
+                  key: token
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: ddns-updater
+          image: ghcr.io/qdm12/ddns-updater:v2.10.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: America/Los_Angeles
+            - name: PERIOD
+              value: 5m
+            # Expose the health server beyond loopback so kubelet
+            # probes can verify records are actually up to date.
+            - name: HEALTH_SERVER_ADDRESS
+              value: ":9999"
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+            - name: health
+              containerPort: 9999
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 60
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /updater/data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ddns-updater
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: ddns-updater
+    app.kubernetes.io/part-of: infrastructure
+spec:
+  # ClusterIP only: the web UI has no auth. Reach it via
+  # `kubectl -n kube-system port-forward svc/ddns-updater 8000:8000`.
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ddns-updater
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP
