@@ -1,0 +1,85 @@
+# Disaster recovery: rebuilding VMs and the cluster from Git
+
+Companion runbooks: `pbs-recovery.md` (backup systems), `flux-bootstrap-recovery.md` (Flux itself), `public-edge.md` (public traffic). Automation: `scripts/bootstrap-flux.sh`, `scripts/verify-cluster.sh`, `scripts/restore-restic.sh`, plus the hypervisor timers in `hosts/pve/`.
+
+**Tested vs documented.** PBS restore-to-boot is *tested* (VM 121 and 123, 2026-12-12/13: restore → boot → guest-agent ping → destroy clone). Fresh VM creation from a NixOS build is *documented but not executed end-to-end* (no spare capacity to rehearse it) — treat the first real rebuild as a drill and expect to debug small items (image filename, token copy). Flux bootstrap is scripted and dry-run tested; the script was not run against a from-scratch cluster.
+
+## Scenario A — one VM lost, hypervisors + PBS healthy (preferred path)
+
+Fastest and safest: restore from PBS (preserves disks, tokens, cluster state, secrets exactly).
+
+```bash
+# VM 123 (worker) lives on pve (192.168.0.35); VM 121 (control) on grayson (192.168.0.28)
+pvesm list pbss | grep vm/123/            # pick latest
+qmrestore pbss:backup/vm/123/<latest> 123 --storage local-lvm
+qm start 123
+qm agent 123 ping                        # guest agent channel (enabled=1)
+```
+
+Then: worker rejoins K3s automatically (token on disk), `scripts/verify-cluster.sh`.
+
+## Scenario B — fresh VM from NixOS flake (PBS unavailable / new hypervisor)
+
+Build the VM disk image from this repo on a Nix-capable host:
+
+```bash
+git clone https://github.com/FalloutFanaticc/home-lab && cd home-lab
+nix build .#nixosConfigurations.worker.config.system.build.vm   # worker; use .control for VM 121
+ls -l result/   # qcow2 disk image + run script (verify the .qcow2 filename)
+```
+
+Create the VM on the target hypervisor with the production shape (values from the live configs, 2026-12-13):
+
+| Setting | VM 121 control (grayson) | VM 123 worker (pve) |
+|---|---|---|
+| cores / sockets | 2 / 2 | 2 / 2 |
+| memory | 8080 | 8080 |
+| machine / bios | (pc/i440fx default is fine; live VM uses ovmf) | `machine: q35`, `bios: ovmf` |
+| cpu | `x86-64-v2-AES` | `x86-64-v2-AES` |
+| disk | 32G virtio-scsi (`scsi0`, iothread=1) | 44G virtio-scsi (`scsi0`, iothread=1) |
+| efi | `efidisk0` 4M ms-cert2023 pre-enrolled | same |
+| nic | virtio, vmbr0, firewall=1, **keep the original MAC** | virtio, vmbr0, firewall=1, keep original MAC |
+| agent | `agent: enabled=1` | `agent: enabled=1` |
+| passthrough | — | `hostpci0: 0000:00:02.0,pcie=1` (Intel iGPU, VAAPI) |
+
+```bash
+qm create 123 --name nix-apps-k8s --cores 2 --sockets 2 --memory 8080 --cpu x86-64-v2-AES \
+  --bios ovmf --machine q35 --scsihw virtio-scsi-single --agent enabled=1 \
+  --net0 virtio=BC:24:11:57:10:D5,bridge=vmbr0,firewall=1 --ostype l26
+qm importdisk 123 <result.qcow2> local-lvm
+qm set 123 -efidisk0 local-lvm:vm-123-disk-0,efitype=4m,ms-cert=2023,pre-enrolled-keys=1,size=4M
+qm set 123 -scsi0 local-lvm:vm-123-disk-1,iothread=1
+qm set 123 -hostpci0 0000:00:02.0,pcie=1
+qm start 123
+```
+
+Network/IP prerequisites (outside NixOS config): control must come up as `192.168.0.66` (worker’s `serverAddr` is hardcoded to it) and worker as `.67` (`nodeIP` in `nixos/hosts/worker/node.nix`). That addressing currently comes from DHCP reservations on the router — recreate them if the router also died, or set static IPs in the NixOS hosts before building.
+
+**Worker join token (the one manual secret step):** `/etc/rancher/k3s/token` is root-only and never in Git. Copy it from the surviving control node via guest agent:
+
+```bash
+# on grayson (control is VM 121 there):
+qm guest exec 121 -- cat /var/lib/rancher/k3s/server/node-token
+# write it into the fresh worker (agent must answer first):
+qm guest exec 123 -- /bin/sh -c 'install -d -m700 /etc/rancher/k3s && cat > /etc/rancher/k3s/token && chmod 600 /etc/rancher/k3s/token && systemctl restart k3s'
+```
+
+A fresh control with no cluster state is *a new cluster*: continue with Scenario C steps 3–5 (bootstrap Flux, restore data). Secrets then come from Git/SOPS + `scripts/bootstrap-flux.sh`, not from the old etcd-equivalent (sqlite on the lost disk).
+
+## Scenario C — grayson (or everything) lost
+
+Order matters; do not parallelize blindly:
+
+1. **Hypervisor + media disk first.** Rebuild Proxmox, reattach `/dev/sdb1` at `/mnt/media`, restore NFS exports + bind mounts (see `pbs-recovery.md`). PBS (CT 100) itself is *not* in any backup — if grayson died with it, PBS history is gone; fall back to Restic + Git rebuilds below.
+2. **VMs next.** Preferred: PBS restores if a PBS replica/copy survived. Else fresh NixOS builds per Scenario B (control first).
+3. **Flux bootstrap:** `scripts/bootstrap-flux.sh --age-key <offline age key file>` (applies gotk, installs `sops-age`, creates the CrowdSec bouncer key, waits for reconcile). Also recreate the out-of-band `duckdns-token` Secret in `kube-system` (DuckDNS account token) or Traefik ACME renewal stays broken: `kubectl -n kube-system create secret generic duckdns-token --from-literal=token=<token> …` then restart Traefik.
+4. **PVC/application data:** `scripts/restore-restic.sh latest /restore-target` on the host holding `/mnt/media/restic-repo`, then copy the restored tree into place deliberately and reconcile. (Restic repo password file lives at `/root/.config/restic/media-repo-password` on pve — keep an offline copy in a password manager; without it this step is impossible.)
+5. **Edge:** router forwards/DuckDNS/AdGuard per `public-edge.md`; NPMplus is retired, Traefik ACME reissues automatically once DNS-01 works.
+6. **Verify:** `scripts/verify-cluster.sh` must exit 0. Then run a **restore drill** (`hosts/pve/backup-drill.sh`) within a week to prove the rebuilt setup is itself backed up correctly.
+
+## Routine verification (already automated)
+
+- Backup freshness: watchdog Pushgateway metrics + `BackupAge*` alerts (15m/30m cadence).
+- Restic integrity: weekly `restic check` (`restic-check.timer`, pve) + weekly single-file restore/hash test (`restic-restore-test.timer`) pushing `backup_restore_test_*`; alerts `BackupRestoreTestFailed` / `BackupRestoreTestTooOld`.
+- PBS restore drills: monthly `backup-drill-121` (grayson) / `backup-drill-123` (pve) timers — restore latest to VMID 999, detached NIC (and passthrough), boot + agent ping, destroy. Same metrics/alerts.
+- Security audit: CronJob every 6h (`security-audit` in monitoring) pushing `security_audit_*`; alerts on findings/staleness. Manual run: `kubectl -n monitoring create job --from=cronjob/security-audit audit-manual`.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly Restic repository check
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+RandomizedDelaySec=30min
+Persistent=true
+Unit=restic-check.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Restic single-file restore verification (weekly)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restic-restore-test.sh
+Nice=19
+IOSchedulingClass=idle

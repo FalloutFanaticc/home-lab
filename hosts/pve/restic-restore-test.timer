@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly Restic restore test
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00
+RandomizedDelaySec=30min
+Persistent=true
+Unit=restic-restore-test.service
+
+[Install]
+WantedBy=timers.target

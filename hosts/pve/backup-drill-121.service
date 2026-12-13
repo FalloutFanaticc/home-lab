@@ -1,0 +1,10 @@
+[Unit]
+Description=PBS restore drill for VM 121 (monthly, on grayson)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/backup-drill.sh 121
+Nice=19
+IOSchedulingClass=idle

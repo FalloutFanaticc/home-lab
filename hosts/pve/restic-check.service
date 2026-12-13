@@ -1,0 +1,12 @@
+[Unit]
+Description=Restic repository integrity check (weekly)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=RESTIC_REPOSITORY=/mnt/media/restic-repo
+Environment=RESTIC_PASSWORD_FILE=/root/.config/restic/media-repo-password
+ExecStart=/usr/bin/restic check
+Nice=19
+IOSchedulingClass=idle
