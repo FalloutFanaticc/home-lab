@@ -25,6 +25,12 @@ spec:
           serviceAccountName: security-audit
           automountServiceAccountToken: true
           restartPolicy: Never
+          # Pinned to worker: new pods on control get connection
+          # refused to kubernetes.default.svc (10.43.0.1:443) in this
+          # K3s setup (verified vs grafana/prometheus pods), while
+          # worker pods reach the API normally (401 unauthenticated).
+          nodeSelector:
+            kubernetes.io/hostname: worker
           containers:
             - name: audit
               image: python:3.13-alpine
