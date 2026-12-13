@@ -60,3 +60,17 @@ spec:
     sourceCriterion:
       ipStrategy:
         depth: 1
+---
+# HTTP -> HTTPS redirect for the public hostname only (see
+# jellyfin-http-redirect IngressRoute in media). Temporary (302):
+# a permanent redirect would be cached by clients and complicate
+# any rollback to NPMplus.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: media
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: false

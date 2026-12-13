@@ -218,3 +218,31 @@ spec:
         - name: jellyfin
           port: 8096
           passHostHeader: true
+---
+# HTTP -> HTTPS redirect for the public hostname on the `web`
+# entrypoint (router now forwards WAN 80+443 to Traefik). Priority
+# 1000 beats the plain web routes above (default priority = rule
+# length) for this Host only; LAN jellyfin.home.lab stays on plain
+# HTTP via the `jellyfin` IngressRoute. The service is never reached
+# (redirectScheme short-circuits) but Traefik requires one.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: jellyfin-http-redirect
+  namespace: media
+  labels:
+    app.kubernetes.io/name: jellyfin
+    app.kubernetes.io/part-of: media
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`jellyfin.fanaticc.duckdns.org`)
+      priority: 1000
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: jellyfin
+          port: 8096
+          passHostHeader: true
