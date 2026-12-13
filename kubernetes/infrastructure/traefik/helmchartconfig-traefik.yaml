@@ -47,6 +47,17 @@ spec:
     # external-client test — see docs/runbooks/public-edge.md.
     nodeSelector:
       kubernetes.io/hostname: control
+    # Preserve real client IPs: svclb/NodePort with Cluster policy
+    # masquerades external sources to the flannel gateway
+    # (10.42.3.1 — verified in access logs incl. a real phone
+    # sign-in), which breaks per-IP CrowdSec/rate-limit identity.
+    # Local policy + router forward to nodePort 32265 on control
+    # keeps the source intact. Consequence: traffic entering via
+    # worker (.67) has no local endpoint and drops — LAN DNS for
+    # *.home.lab must point at control (.66), see public-edge.md.
+    service:
+      spec:
+        externalTrafficPolicy: Local
     env:
       - name: DUCKDNS_TOKEN
         valueFrom:
