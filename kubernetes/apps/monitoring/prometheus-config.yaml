@@ -93,7 +93,7 @@ data:
 
       - job_name: blackbox-cert
         metrics_path: /probe
-        scrape_interval: 1h
+        scrape_interval: 15m
         params:
           module: [https-cert-expiry]
         static_configs:
