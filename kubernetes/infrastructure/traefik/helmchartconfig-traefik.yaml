@@ -5,6 +5,15 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    api:
+      dashboard: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
     additionalVolumeMounts:
       - name: plugins-storage
         mountPath: /plugins-storage

@@ -33,6 +33,13 @@ spec:
       containers:
         - name: grafana
           image: grafana/grafana:12.1.0
+          securityContext:
+            runAsUser: 472
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 3000
@@ -78,6 +85,14 @@ spec:
               mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
               subPath: datasources.yaml
               readOnly: true
+            - name: dashboards
+              mountPath: /etc/grafana/provisioning/dashboards/providers.yaml
+              subPath: providers.yaml
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards/homelab.json
+              subPath: homelab.json
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -85,6 +100,9 @@ spec:
         - name: datasources
           configMap:
             name: grafana-datasources
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
 ---
 apiVersion: v1
 kind: Service

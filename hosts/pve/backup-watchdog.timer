@@ -1,0 +1,11 @@
+[Unit]
+Description=Run backup watchdog every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+RandomizedDelaySec=2min
+Unit=backup-watchdog.service
+
+[Install]
+WantedBy=timers.target

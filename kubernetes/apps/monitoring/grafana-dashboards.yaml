@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: monitoring
+data:
+  providers.yaml: |
+    apiVersion: 1
+    providers:
+      - name: homelab
+        orgId: 1
+        folder: ""
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards
+          foldersFromFilesStructure: false
+  homelab.json: |
+    {
+      "title": "Homelab Overview",
+      "uid": "homelab-overview",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "time": {"from": "now-6h", "to": "now"},
+      "tags": ["homelab"],
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Node CPU % (used)",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+          "targets": [{"expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "{{instance}}", "refId": "A"}]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Node Memory % (used)",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+          "targets": [{"expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "{{instance}}", "refId": "A"}]
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Filesystem usage %",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+          "targets": [{"expr": "(1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs\"})) * 100", "legendFormat": "{{instance}} {{mountpoint}}", "refId": "A"}]
+        },
+        {
+          "id": 4, "type": "stat", "title": "Backup age (hours) — PBS per VM",
+          "gridPos": {"h": 6, "w": 8, "x": 0, "y": 8},
+          "fieldConfig": {"defaults": {"unit": "h"}, "overrides": []},
+          "targets": [{"expr": "backup_age_seconds{source=\"pbs\"} / 3600", "legendFormat": "vm {{vmid}}", "refId": "A"}]
+        },
+        {
+          "id": 5, "type": "stat", "title": "Restic backup age (hours)",
+          "gridPos": {"h": 6, "w": 8, "x": 8, "y": 8},
+          "options": {"colorMode": "value"},
+          "fieldConfig": {"defaults": {"unit": "h", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 30}, {"color": "red", "value": 54}]}}, "overrides": []},
+          "targets": [{"expr": "backup_age_seconds{source=\"restic\"} / 3600", "legendFormat": "restic", "refId": "A"}]
+        },
+        {
+          "id": 6, "type": "stat", "title": "Jellyfin cert days left",
+          "gridPos": {"h": 6, "w": 8, "x": 16, "y": 8},
+          "options": {"colorMode": "value"},
+          "fieldConfig": {"defaults": {"unit": "d", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 2}, {"color": "green", "value": 5}]}}, "overrides": []},
+          "targets": [{"expr": "(probe_ssl_earliest_cert_expiry - time()) / 86400", "legendFormat": "jellyfin cert", "refId": "A"}]
+        },
+        {
+          "id": 7, "type": "bargauge", "title": "Pod restarts (24h) top 10",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 14},
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+          "targets": [{"expr": "topk(10, sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[24h])))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}]
+        },
+        {
+          "id": 8, "type": "stat", "title": "PVCs Lost/Pending",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 14},
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+          "targets": [{"expr": "count(kube_persistentvolumeclaim_status_phase{phase=~\"Lost|Pending\"})", "legendFormat": "not bound", "refId": "A"}]
+        },
+        {
+          "id": 9, "type": "stat", "title": "Alerts firing",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 14},
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+          "targets": [{"expr": "count(ALERTS{alertstate=\"firing\"})", "legendFormat": "firing", "refId": "A"}]
+        }
+      ]
+    }

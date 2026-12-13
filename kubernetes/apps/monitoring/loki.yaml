@@ -33,6 +33,13 @@ spec:
       containers:
         - name: loki
           image: grafana/loki:3.5.1
+          securityContext:
+            runAsUser: 10001
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           args:
             - -config.file=/etc/loki/config.yaml
           ports:

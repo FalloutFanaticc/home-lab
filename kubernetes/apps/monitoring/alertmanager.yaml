@@ -36,6 +36,11 @@ spec:
       containers:
         - name: alertmanager
           image: prom/alertmanager:v0.35.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           args:
             - --config.file=/etc/alertmanager/alertmanager.yml
             - --storage.path=/alertmanager

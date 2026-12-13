@@ -1,0 +1,10 @@
+[Unit]
+Description=Push backup-age metrics to in-cluster Pushgateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/backup-watchdog.sh
+Nice=19
+IOSchedulingClass=idle

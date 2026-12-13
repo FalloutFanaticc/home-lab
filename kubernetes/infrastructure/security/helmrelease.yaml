@@ -44,6 +44,8 @@ spec:
       env:
         - name: PARSERS
           value: "crowdsecurity/traefik-logs"
+        - name: SCENARIOS
+          value: "crowdsecurity/http-bf"
       acquisition:
         - namespace: "kube-system"
           podName: "traefik-.*"

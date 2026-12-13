@@ -92,6 +92,26 @@ data:
           - source_labels: [__meta_kubernetes_pod_name]
             target_label: instance
 
+      - job_name: blackbox-cert
+        metrics_path: /probe
+        scrape_interval: 1h
+        params:
+          module: [https-cert-expiry]
+        static_configs:
+          - targets: ["https://jellyfin.fanaticc.duckdns.org/health"]
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - target_label: __address__
+            replacement: http://blackbox-exporter:9115/probe
+
+      - job_name: pushgateway
+        honor_labels: true
+        static_configs:
+          - targets: ["pushgateway:9091"]
+
   alert.rules.yml: |
     groups:
       - name: monitoring-availability
@@ -195,3 +215,73 @@ data:
             annotations:
               summary: "Proxmox media storage free space below 160 GiB (pve-exporter measure)"
               description: "pve-exporter free space for storage/pve/media fell below 160 GiB (≈20 GiB `df` avail). Immediate capacity action required."
+
+          - alert: CertExpiryWarning
+            expr: |
+              probe_ssl_earliest_cert_expiry < 432000
+            for: 60m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Jellyfin certificate expires in under 5 days"
+              description: "The TLS certificate for {{ $labels.instance }} expires within 5 days. Check NPMplus renewal (192.168.0.27:81) or renew manually."
+
+          - alert: CertExpiryCritical
+            expr: |
+              probe_ssl_earliest_cert_expiry < 172800
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Jellyfin certificate expires in under 2 days"
+              description: "The TLS certificate for {{ $labels.instance }} expires within 2 days. Renew immediately in NPMplus."
+
+          - alert: BackupAgeTooOld
+            expr: |
+              backup_age_seconds > 129600
+            for: 30m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Backup older than 36 hours ({{ $labels.source }}{{ if $labels.vmid }} VM {{ $labels.vmid }}{{ end }})"
+              description: "Latest backup for {{ $labels.source }} is more than 36 hours old. Check the backup job on the Proxmox host."
+
+          - alert: BackupAgeCritical
+            expr: |
+              backup_age_seconds > 194400
+            for: 30m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Backup older than 54 hours ({{ $labels.source }}{{ if $labels.vmid }} VM {{ $labels.vmid }}{{ end }})"
+              description: "Latest backup for {{ $labels.source }} is more than 54 hours old. Recovery data is stale - investigate now."
+
+          - alert: BackupWatchdogAbsent
+            expr: |
+              absent_over_time(backup_age_seconds[2h])
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Backup watchdog metrics absent"
+              description: "No backup_age_seconds series from the backup-watchdog job in 2 hours. The watchdog timer, pushgateway, or the hypervisor may be down - backup status is unverified."
+
+          - alert: PodRestartingFrequently
+            expr: |
+              sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[15m])) > 5
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod restarting frequently: {{ $labels.namespace }}/{{ $labels.pod }}"
+              description: "Pod {{ $labels.pod }} in {{ $labels.namespace }} restarted more than 5 times in 15 minutes."
+
+          - alert: NodeNotReady
+            expr: |
+              kube_node_status_condition{condition="Ready", status="false"} == 1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Node not ready: {{ $labels.node }}"
+              description: "Kubernetes node {{ $labels.node }} has been NotReady for over a minute."
