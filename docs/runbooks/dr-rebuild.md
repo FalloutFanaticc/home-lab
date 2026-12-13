@@ -77,6 +77,14 @@ Order matters; do not parallelize blindly:
 5. **Edge:** router forwards/DuckDNS/AdGuard per `public-edge.md`; NPMplus is retired, Traefik ACME reissues automatically once DNS-01 works.
 6. **Verify:** `scripts/verify-cluster.sh` must exit 0. Then run a **restore drill** (`hosts/pve/backup-drill.sh`) within a week to prove the rebuilt setup is itself backed up correctly.
 
+## Simulation results (2026-12-13)
+
+- **Worker-loss simulation (full):** restored VM 123 backup → VMID 999, joined cluster as `worker-drill` (`.68`, cordoned/tainted against prod workloads), NFS PV read via test pod (required temporary `.68/.70` NFS export allowances — real recovery reuses `.67`, already allowed), local-path PV dirs verified on restored disk, networking/API verified. Restore→Ready ≈ 6 min clean path (10m51s wall-clock including a drill-only node-IP clash fix). Clone destroyed, drill node object deleted, exports restored byte-identical.
+- **Control-loss simulation:** restored VM 121 (post-encryption backup) → 999 on an isolated bridge (`vmbr9`, static `10.99.0.10` + on-link default route — K3s server *fatals with no default route*, so a NIC-less clone never starts the API). Local API healthy, 33 Secrets readable, encryption `Enabled/reencrypt_finished` with on-disk key, Flux state intact. Restore→API ≈ 8–9 min clean path.
+- **⚠️ Host OOM incident during control sim:** grayson has only 11Gi RAM; running the 8GiB clone next to prod VM 121 triggered the host OOM killer, which killed **production VM 121** (recovered by `qm start 121`; sqlite/cluster damage: none observed, Flux True after). `backup-drill.sh` now caps clone RAM to host-available minus 1GiB and refuses below 2GiB. Never run an 8GiB clone on grayson alongside prod; pve (.35) is similarly tight (11Gi).
+- **App-level recovery (Jellyfin):** from the worker drill clone, ran the restored Jellyfin config (hostPath PV dir + NFS media) as a static pod in-guest: `Healthy`, ServerId identical to prod (`f3fb4eba…`), wizard completed. Static pod + mount removed after proof.
+- **Fresh-build test:** in progress (image builds from flake; isolated single-node bootstrap + Jellyfin restore is the remaining proof).
+
 ## Routine verification (already automated)
 
 - Backup freshness: watchdog Pushgateway metrics + `BackupAge*` alerts (15m/30m cadence).
