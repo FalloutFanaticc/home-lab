@@ -287,3 +287,43 @@ data:
             annotations:
               summary: "Node not ready: {{ $labels.node }}"
               description: "Kubernetes node {{ $labels.node }} has been NotReady for over a minute."
+
+          - alert: SecurityAuditFailures
+            expr: |
+              security_audit_failures > 0
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Security audit FAIL findings present"
+              description: "The scheduled security audit (CronJob security-audit in monitoring) reported {{ $value }} FAIL finding(s). Inspect: kubectl -n monitoring logs job/security-audit-<latest>."
+
+          - alert: SecurityAuditStale
+            expr: |
+              absent_over_time(security_audit_failures[13h])
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Security audit metrics absent"
+              description: "No security_audit_failures series in 13 hours. The audit CronJob, Pushgateway, or monitoring namespace is down - security posture is unverified."
+
+          - alert: BackupRestoreTestFailed
+            expr: |
+              backup_restore_test_success == 0
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Backup restore test FAILED ({{ $labels.source }}{{ if $labels.vmid }} VM {{ $labels.vmid }}{{ end }})"
+              description: "The most recent automated restore test for {{ $labels.source }} failed. Check journalctl on the hypervisor (restic-restore-test / backup-drill units) immediately - backups may be unrestorable."
+
+          - alert: BackupRestoreTestTooOld
+            expr: |
+              time() - backup_restore_test_timestamp > 777600
+            for: 60m
+            labels:
+              severity: warning
+            annotations:
+              summary: "No successful backup restore test in 9 days ({{ $labels.source }}{{ if $labels.vmid }} VM {{ $labels.vmid }}{{ end }})"
+              description: "Automated restore tests run weekly (restic) and monthly (PBS drills); none has succeeded recently for {{ $labels.source }}. Check the hypervisor timers: systemctl list-timers | grep -E 'restic|drill'."

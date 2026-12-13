@@ -168,3 +168,69 @@ tests:
             exp_annotations:
               summary: "Pod restarting frequently: media/jellyfin-abc"
               description: "Pod jellyfin-abc in media restarted more than 5 times in 15 minutes."
+
+  # --- Security audit: failures gauge > 0 fires; 0 does not.
+  - interval: 1m
+    input_series:
+      - series: 'security_audit_failures'
+        values: '1x3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SecurityAuditFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Security audit FAIL findings present"
+              description: "The scheduled security audit (CronJob security-audit in monitoring) reported 1 FAIL finding(s). Inspect: kubectl -n monitoring logs job/security-audit-<latest>."
+  - interval: 1m
+    input_series:
+      - series: 'security_audit_failures'
+        values: '0x3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SecurityAuditFailures
+        exp_alerts: []
+
+  # --- Backup restore test: success=0 fires critical.
+  - interval: 1m
+    input_series:
+      - series: 'backup_restore_test_success{source="restic"}'
+        values: '0x3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: BackupRestoreTestFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              source: restic
+            exp_annotations:
+              summary: "Backup restore test FAILED (restic)"
+              description: "The most recent automated restore test for restic failed. Check journalctl on the hypervisor (restic-restore-test / backup-drill units) immediately - backups may be unrestorable."
+
+  # --- Backup restore test freshness: epoch 0 at eval 240h is stale (>9d).
+  # Interval must be <=5m or the series goes stale between samples and
+  # the for:60m pending state keeps resetting (same trap as blackbox).
+  - interval: 1m
+    input_series:
+      - series: 'backup_restore_test_timestamp{source="restic"}'
+        values: '0x14401'
+    alert_rule_test:
+      - eval_time: 240h
+        alertname: BackupRestoreTestTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: restic
+            exp_annotations:
+              summary: "No successful backup restore test in 9 days (restic)"
+              description: "Automated restore tests run weekly (restic) and monthly (PBS drills); none has succeeded recently for restic. Check the hypervisor timers: systemctl list-timers | grep -E 'restic|drill'."
+  # Fresh timestamp (test-time now is only 9h in) does not fire.
+  - interval: 1m
+    input_series:
+      - series: 'backup_restore_test_timestamp{source="restic"}'
+        values: '800000x540'
+    alert_rule_test:
+      - eval_time: 9h
+        alertname: BackupRestoreTestTooOld
+        exp_alerts: []

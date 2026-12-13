@@ -6,3 +6,4 @@ resources:
   - ./security
   - ./traefik
   - ./ddns-updater
+  - ./security-audit
