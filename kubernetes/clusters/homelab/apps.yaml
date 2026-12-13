@@ -16,3 +16,13 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+  postBuild:
+    substitute: {}
+    substituteFrom:
+      # apps/media/middlewares.yaml (crowdsec-bouncer) uses
+      # ${CROWDSEC_BOUNCER_KEY}; needs the same substitution the
+      # infrastructure Kustomization performs. Optional so bootstrap
+      # works before the bouncer secret exists.
+      - kind: Secret
+        name: crowdsec-bouncer
+        optional: true
