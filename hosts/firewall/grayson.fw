@@ -1,0 +1,34 @@
+# DRAFT — NOT APPLIED. Phase 2 prep (2026-12-13), for review.
+# Target: /etc/pve/firewall/host.fw on proxmoxgrayson (192.168.0.28)
+# Enable only after review; verify with a second SSH session held open.
+[OPTIONS]
+policy_in: DROP
+policy_out: ACCEPT
+log_level_in: nolog
+log_level_out: nolog
+
+[RULES]
+# Loopback (host services on 127.0.0.1: pvedaemon 85, postfix 25)
+IN ACCEPT -source 127.0.0.1 -dest 127.0.0.1
+# Established/related (INPUT chain default handling in PVE fw)
+IN ACCEPT -ctstate RELATED,ESTABLISHED
+# SSH from management workstation + cluster peer
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 22 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 22 -log nolog
+# PVE API/UI: workstation + cluster push (pve-exporter runs in-cluster
+# on .66/.67; PBS CT 100 is on this host's bridge, not via INPUT)
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 8006 -log nolog
+# SPICE proxy: management sources only
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 3128 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 3128 -log nolog
+# Corosync cluster (peer only, UDP 5405-5412)
+IN ACCEPT -source 192.168.0.35 -p udp -dport 5405:5412 -log nolog
+# VM migration / cluster services: peer ephemeral TCP (negotiated data ports)
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 32768:60999 -log nolog
+OUT ACCEPT -dest 192.168.0.35 -p tcp -sport 32768:60999 -log nolog
+# Chrony/NTP localhost only (323) — no inbound rule needed.
+# rpcbind/NFS server: NOT needed on grayson (no NFS server role; PBS/K3s
+# guests use bridged guest traffic, not host INPUT) — no allows = blocked.

@@ -12,6 +12,17 @@ only counts, names, and public metadata were collected.
 Versions: pve-manager 9.1.1 on both; proxmox-ve 9.2.0 (pve) vs 9.1.0
 (grayson); kernel 6.17.2-1-pve both.
 
+**Implementation status (2026-12-13):** Phase 1 (SSH hardening, finding
+H1) is **implemented and verified on both hosts** — `sshd_config.d/10-hardening.conf`
+(`PermitRootLogin prohibit-password`, `PasswordAuthentication no`,
+MaxAuthTries 3), validated with `sshd -t`, applied via reload with a held
+master session, fresh key logins pass, password attempts rejected
+(`Permission denied (publickey)`), PVE API/PBS/quorum/guests healthy on
+both hosts; backups at `/root/ssh-backup-20261213-*` on each host.
+Canonical copy: `hosts/ssh/10-hardening.conf`. Phase 2 (firewall) is
+**prepared but not enabled**: listener inventory taken and draft host
+rulesets written to `hosts/firewall/{grayson,pve}.fw` for review.
+
 ## Management-plane exposure map
 
 Router forwards only WAN 80+443 → cluster Traefik (.66/.67). Everything

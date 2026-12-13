@@ -1,6 +1,8 @@
 # Proxmox Host Hardening — Proposed Implementation Plan
 
-**Status: PROPOSED — not applied.** Companion to
+**Status: Phase 1 (SSH) IMPLEMENTED + VERIFIED on grayson then pve
+(2026-12-13). Phase 2 (firewall) PREPARED, not enabled — draft rulesets
+in `hosts/firewall/` awaiting review. Phases 3–6 proposed.** Companion to
 `proxmox-host-security-audit.md` (evidence + findings H1–H3, M1–M7, L*).
 Every phase is independently verifiable and revertible; apply in order,
 one host at a time (grayson first — it holds control plane + PBS +
