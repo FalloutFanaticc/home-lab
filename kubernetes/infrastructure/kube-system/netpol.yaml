@@ -1,25 +1,44 @@
 # kube-system NetworkPolicies.
 #
 # Enforcement (verified 2026-12-13): K3s embedded kube-router programs
-# per-pod FORWARD chains; policies take ~30-60s to program after pod
+# per-pod FORWARD chains; policies take ~30-120s to program after pod
 # creation (test after a settle wait). Ingress AND egress are enforced;
-# denies manifest as connection-refused (REJECT). Host-network pods
-# (csi-nfs-*, svclb-traefik) carry host traffic that pod policies do not
-# govern the same way — rules for them are written for intent/completeness.
-# Node-to-node traffic (flannel 8472/udp, kubelet 10250, apiserver 6443)
-# is host-level and unaffected by pod policies.
+# denies manifest as connection-refused (REJECT).
+#
+# IMPORTANT (verified live): the public edge path (router -> node
+# :80/:443 -> klipper svclb -> Traefik) does NOT survive kube-system
+# default-deny policies that select the svclb/traefik pods — klipper
+# binds host ports and its traffic is evaluated in the host INPUT path,
+# where these policies REJECT external SYNs even though the FORWARD
+# chains look correct. Traefik/svclb pods are therefore EXCLUDED from
+# the deny scope below (matched out via matchExpressions) and have no
+# policies of their own here; their protection remains the host
+# firewall, router forwards, TLS, and Traefik middlewares (CrowdSec).
+# CSI NFS pods are hostNetwork (host-level flows, policy-transparent)
+# and likewise excluded. Node-to-node traffic (flannel 8472/udp,
+# kubelet 10250, apiserver 6443) is host-level and unaffected.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny
   namespace: kube-system
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - traefik
+          - csi-driver-nfs
+      - key: app
+        operator: NotIn
+        values:
+          - svclb-traefik-2414353f
   policyTypes:
     - Ingress
     - Egress
 ---
-# System-internal chatter (e.g. sidecars, local-path helper pods).
+# System-internal chatter (e.g. local-path helper pods).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -76,6 +95,9 @@ spec:
 # CoreDNS: answer DNS from everywhere (all pods in all namespaces use
 # it; this is the cluster's resolver), egress only to the configured
 # upstreams (LAN AdGuard for home.lab, router, Cloudflare public).
+# Ingress uses the no-`from` form: explicit ipBlock 0.0.0.0/0 ingress
+# ipsets are not reliably populated by this kube-router (verified
+# live 2026-12-13 on svclb/traefik; no-from encodes allow-all).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -88,11 +110,6 @@ spec:
   policyTypes:
     - Ingress
     - Egress
-  # No `from` clause = allow from all sources. (Explicit ipBlock
-  # 0.0.0.0/0 ingress is broken on this kube-router: the svclb/traefik
-  # ipsets were never populated, so public traffic was REJECTed —
-  # verified live 2026-12-13; kube-system policies reverted, then
-  # re-applied in this no-from form.)
   ingress:
     - ports:
         - protocol: UDP
@@ -112,84 +129,6 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
----
-# Traefik (public edge): ingress 80/443 from anywhere — the router
-# forwards WAN 80+443 here and LAN clients use :80 directly; access
-# control for the public name lives in Traefik middlewares (CrowdSec,
-# rate limits), not at this layer. Egress to backend pod CIDR and
-# internet 443 (ACME: Let's Encrypt + DuckDNS APIs). Ingress uses the
-# no-`from` form (see allow-dns note: ipBlock 0.0.0.0/0 ipsets are not
-# populated by this kube-router).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-traefik
-  namespace: kube-system
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: traefik
-  policyTypes:
-    - Ingress
-    - Egress
-  ingress:
-    - ports:
-        - protocol: TCP
-          port: 80
-        - protocol: TCP
-          port: 443
-  egress:
-    - to:
-        - ipBlock:
-            cidr: 10.42.0.0/16
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 10.0.0.0/8
-              - 172.16.0.0/12
-              - 192.168.0.0/16
-              - 100.64.0.0/10
-      ports:
-        - protocol: TCP
-          port: 443
----
-# svclb (klipper) pods front the Traefik LoadBalancer service on each
-# node. Same public-edge ingress intent as Traefik itself.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-svclb-traefik
-  namespace: kube-system
-spec:
-  podSelector:
-    matchLabels:
-      app: svclb-traefik-2414353f
-  policyTypes:
-    - Ingress
-    - Egress
-  ingress:
-    - ports:
-        - protocol: TCP
-          port: 80
-        - protocol: TCP
-          port: 443
-  egress:
-    - to:
-        - ipBlock:
-            cidr: 10.42.0.0/16
-        - ipBlock:
-            cidr: 10.43.0.0/16
-        - ipBlock:
-            cidr: 192.168.0.66/32
-        - ipBlock:
-            cidr: 192.168.0.67/32
-      ports:
-        # Traefik service ports (web/websecure targets).
-        - protocol: TCP
-          port: 80
-        - protocol: TCP
-          port: 443
 ---
 # metrics-server: aggregated API. Callers are the apiserver (via svc,
 # source = control host) and monitoring scrapes.
@@ -214,31 +153,6 @@ spec:
       ports:
         - protocol: TCP
           port: 443
----
-# NFS CSI (controller + node plugins are hostNetwork; rules document
-# intent and apply to any non-hostNetwork sidecars): NFS server on the
-# pve hypervisor only.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-csi-nfs
-  namespace: kube-system
-spec:
-  podSelector:
-    matchExpressions:
-      - key: app.kubernetes.io/name
-        operator: In
-        values:
-          - csi-driver-nfs
-  policyTypes:
-    - Egress
-  egress:
-    - to:
-        - ipBlock:
-            cidr: 192.168.0.35/32
-      ports:
-        - protocol: TCP
-          port: 2049
 ---
 # ddns-updater: DuckDNS API + public-IP fetchers (HTTPS echo services
 # and DNS-based whoami). No ingress (UI is ClusterIP-only, reached via
