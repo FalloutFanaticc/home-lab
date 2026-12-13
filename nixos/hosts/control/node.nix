@@ -5,6 +5,17 @@
 
   networking.hostName = "control";
 
+  # Kubernetes Secrets encryption at rest (K3s secrets-encrypt).
+  # Enabled via: k3s secrets-encrypt enable -> this flag + rebuild ->
+  # rotate-keys -> restart. The generated key material lives in
+  # /var/lib/rancher/k3s/server/cred/encryption-config.json on this
+  # VM's disk (covered by PBS backups of VM 121). SOPS in Git is a
+  # separate layer (secrets at rest in the repo), this encrypts the
+  # cluster's stored Secrets in the datastore.
+  environment.etc."rancher/k3s/config.yaml.d/50-secrets-encryption.yaml".text = ''
+    secrets-encryption: true
+  '';
+
   networking.firewall.allowedTCPPorts = [
     6443
     10250
