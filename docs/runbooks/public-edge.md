@@ -23,20 +23,17 @@ LAN clients usually use `jellyfin.home.lab` (AdGuard wildcard `*.home.lab` → 1
 
 ## NPMplus migration (in progress)
 
-Traverse: NPMplus (TLS, 7-day cert) → socat `jf-fwd` → Traefik `:80` is being replaced by **Traefik-native TLS** (ACME DuckDNS DNS-01, resolver `le`, staging). Implemented in Git and live: ACME PVC (`traefik-acme`, kube-system, Retain patched), Traefik pinned to control, `jellyfin-tls` IngressRoute on `websecure` matching **only** the public hostname (a combined cert with `home.lab` can never validate — verified in ACME logs). Websecure routing verified end-to-end (200 over TLS with the default cert). The only staging blocker is the missing DuckDNS token Secret (ACME error: `missing: DUCKDNS_TOKEN`).
+Traverse: NPMplus (TLS, 7-day cert) → socat `jf-fwd` → Traefik `:80` is being replaced by **Traefik-native TLS** (ACME DuckDNS DNS-01, resolver `le`). Implemented in Git and live: ACME PVC (`traefik-acme`, kube-system, Retain patched), Traefik pinned to control, `jellyfin-tls` IngressRoute on `websecure` matching **only** the public hostname (a combined cert with `home.lab` can never validate — verified in ACME logs). Production cert issued and verified trusted on cluster `:443` (see status below); the router forward is the only thing still pointing at NPMplus.
 
-### Operator steps (cannot be done from the cluster)
+### Status: production cert live on Traefik websecure (2026-12-13)
 
-1. **Create the DuckDNS token Secret** (token from duckdns.org; run locally so it never passes through chat):
-   ```bash
-   ssh palantirlarp@192.168.0.66 'KUBECONFIG=~/.kube/config kubectl -n kube-system create secret generic duckdns-token --from-literal=token=<DUCKDNS_TOKEN> --dry-run=client -o yaml | kubectl apply -f -'
-   kubectl -n kube-system rollout restart deploy/traefik   # env is read at pod start
-   ```
-   Also consider replacing the ACME contact `traefik@fanaticc.duckdns.org` in `helmchartconfig-traefik.yaml` with a real monitored inbox before prod (LE rejects non-public-suffix domains like `home.lab` — verified).
-2. **Staging test:** `curl -k --resolve jellyfin.fanaticc.duckdns.org:443:192.168.0.66 https://jellyfin.fanaticc.duckdns.org/health` → 200, then check the served cert issuer says *(STAGING)* and Traefik logs show the staging cert stored in `/data/acme.json`. Fix any ACME errors from logs before proceeding (staging has no rate-limit risk).
-3. **Production flip (Git):** change `caServer` in `helmchartconfig-traefik.yaml` from the staging URL to `https://acme-v02.api.letsencrypt.org/directory`, commit, reconcile `infrastructure`, restart Traefik, repeat the `:443` probe and confirm a production issuer + ~90-day validity. (ACME storage keeps the staging account; a prod account registers separately.)
-4. **Router cutover:** WAN 443 forward `192.168.0.27` → `192.168.0.66` (Traefik svclb). Check the IPv6 pinhole too (DuckDNS AAAA exists). Verify `https://jellyfin.fanaticc.duckdns.org/health` → `Healthy`, a real client login/stream/WebSocket works, and Traefik access logs show real public client IPs. Then clean up `trustedIPs` in the HelmChartConfig (remove `192.168.0.27/32,192.168.0.34/32`) in a follow-up commit.
-5. **Decommission:** remove the socat bridge (`pct exec 101 -- docker rm -f jf-fwd` on `.35`), delete the NPMplus proxy host (whole CT 107 only after confirming no other proxy hosts), and update the cert-alert annotations/runbook. Rollback at any point before step 5 = revert the router forward to NPMplus.
+Done and verified: `duckdns-token` Secret created by operator; staging cert issued end-to-end via DuckDNS DNS-01, then `caServer` flipped to production and ACME storage cleared (Traefik otherwise keeps serving the cached staging cert). Production cert now served on cluster `:443`: issuer `Let's Encrypt CN=YR2`, SAN `jellyfin.fanaticc.duckdns.org`, valid 2026-12-13 → 2027-03-13, verified trusted by curl without `-k`. Traefik auto-renews ~60 days in. Optional hygiene: replace ACME contact `traefik@fanaticc.duckdns.org` in `helmchartconfig-traefik.yaml` with a real monitored inbox.
+
+### Remaining operator steps (cannot be done from the cluster)
+
+1. **Router cutover:** WAN 443 forward `192.168.0.27` → `192.168.0.66` (Traefik svclb). Check the IPv6 pinhole too (DuckDNS AAAA exists). Verify `https://jellyfin.fanaticc.duckdns.org/health` → `Healthy`, a real client login/stream/WebSocket works, and Traefik access logs show real public client IPs.
+2. **trustedIPs cleanup (Git, after cutover verified):** remove `192.168.0.27/32,192.168.0.34/32` from `entryPoints.web/websecure.forwardedHeaders.trustedIPs` in `helmchartconfig-traefik.yaml` — only once NPMplus/socat are out of the path, or real-IP trust breaks. Also update cert-alert annotations (currently say “check NPMplus”) to reference Traefik ACME.
+3. **Decommission:** remove the socat bridge (`pct exec 101 -- docker rm -f jf-fwd` on `.35`), delete the NPMplus proxy host (whole CT 107 only after confirming no other proxy hosts), update this runbook’s path diagram. Rollback at any point before decommission = revert the router forward to NPMplus (its 7-day cert auto-renewal continues independently until then).
 
 Until cutover: if the Dec 16–17 NPMplus auto-renewal hasn’t produced a new cert by Dec 18 13:31 UTC, click **Renew** for this host in NPMplus. Blackbox/Prometheus alerts (`CertExpiryWarning` <3d remaining, `CertExpiryCritical` <1d) will fire in Telegram beforehand. Router/DuckDNS otherwise unchanged: DuckDNS A/AAAA must track the home WAN (currently A=98.160.239.186, AAAA in 2600:8801:7101:7240::/64). No other inbound port forwards should exist; K3s API (6443) and NodePorts are LAN-only by firewall.
 
