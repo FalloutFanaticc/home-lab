@@ -33,14 +33,13 @@ spec:
       - --entryPoints.websecure.forwardedHeaders.trustedIPs=192.168.0.27/32,192.168.0.34/32,172.16.0.0/12,10.42.0.0/16
       - --experimental.plugins.crowdsecBouncer.moduleName=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
       - --experimental.plugins.crowdsecBouncer.version=v1.8.4
-    # --- NPMplus migration Phase 2: Traefik-native TLS (STAGING) ---
+    # --- NPMplus migration Phase 2: Traefik-native TLS ---
     # ACME storage on the Git-managed traefik-acme PVC (kube-system),
     # bound to control via WaitForFirstConsumer + nodeSelector below.
     # The DuckDNS token lives in Secret duckdns-token (key: token),
-    # created out-of-band by the operator (optional: true so Traefik
-    # runs before it exists). STAGING caServer: flip to
-    # https://acme-v02.api.letsencrypt.org/directory at cutover, after
-    # a staging cert has been issued and verified via :443 test.
+    # created out-of-band by the operator. Staging issuance verified
+    # 2026-12-13 (issuer "(STAGING) Ersatz Emmer YR2", DNS-01 via
+    # DuckDNS end-to-end); caServer flipped to production right after.
     # NOTE: trustedIPs above still trusts the NPMplus/socat hops and
     # must only be cleaned up at router cutover, not before.
     nodeSelector:
@@ -64,6 +63,6 @@ spec:
           # Replace with a real monitored inbox before prod cutover.
           email: traefik@fanaticc.duckdns.org
           storage: /data/acme.json
-          caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+          caServer: https://acme-v02.api.letsencrypt.org/directory
           dnsChallenge:
             provider: duckdns
