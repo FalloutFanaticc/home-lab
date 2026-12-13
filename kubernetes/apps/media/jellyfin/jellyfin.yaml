@@ -152,6 +152,13 @@ metadata:
 spec:
   entryPoints:
     - web
+    - websecure
+  # TLS via Traefik ACME resolver "le" (DuckDNS DNS-01; staging until
+  # cutover — see infrastructure/traefik/helmchartconfig-traefik.yaml).
+  # No public traffic reaches websecure until the router 443 forward
+  # moves from NPMplus to this cluster.
+  tls:
+    certResolver: le
   routes:
     - kind: Rule
       match: (Host(`jellyfin.home.lab`) || Host(`jellyfin.fanaticc.duckdns.org`)) && (PathPrefix(`/emby/Users/Authenticate`) || PathPrefix(`/Users/Authenticate`))

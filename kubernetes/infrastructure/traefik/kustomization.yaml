@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - helmchartconfig-traefik.yaml
   - middlewares.yaml
+  - acme-pvc.yaml

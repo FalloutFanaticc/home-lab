@@ -33,3 +33,36 @@ spec:
       - --entryPoints.websecure.forwardedHeaders.trustedIPs=192.168.0.27/32,192.168.0.34/32,172.16.0.0/12,10.42.0.0/16
       - --experimental.plugins.crowdsecBouncer.moduleName=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
       - --experimental.plugins.crowdsecBouncer.version=v1.8.4
+    # --- NPMplus migration Phase 2: Traefik-native TLS (STAGING) ---
+    # ACME storage on the Git-managed traefik-acme PVC (kube-system),
+    # bound to control via WaitForFirstConsumer + nodeSelector below.
+    # The DuckDNS token lives in Secret duckdns-token (key: token),
+    # created out-of-band by the operator (optional: true so Traefik
+    # runs before it exists). STAGING caServer: flip to
+    # https://acme-v02.api.letsencrypt.org/directory at cutover, after
+    # a staging cert has been issued and verified via :443 test.
+    # NOTE: trustedIPs above still trusts the NPMplus/socat hops and
+    # must only be cleaned up at router cutover, not before.
+    nodeSelector:
+      kubernetes.io/hostname: control
+    env:
+      - name: DUCKDNS_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: duckdns-token
+            key: token
+            optional: true
+    persistence:
+      enabled: true
+      existingClaim: traefik-acme
+      path: /data
+    certificatesResolvers:
+      le:
+        acme:
+          # Placeholder inbox (LE does not verify it); change to a real
+          # monitored address if expiry notices are wanted.
+          email: admin@home.lab
+          storage: /data/acme.json
+          caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+          dnsChallenge:
+            provider: duckdns

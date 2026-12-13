@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: traefik-acme
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/part-of: infrastructure
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 128Mi
+# ACME account key + issued certs live in /data/acme.json on this PVC.
+# local-path binds WaitForFirstConsumer, and Traefik is node-pinned to
+# control in helmchartconfig-traefik.yaml, so this binds on control.
+# After binding, patch the PV to Retain (one-time):
+#   kubectl patch pv <pv> -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
