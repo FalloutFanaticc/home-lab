@@ -50,6 +50,26 @@ if ! qmrestore "$LATEST" "$CLONE" --storage local-lvm >/dev/null 2>&1; then
 fi
 STARTED=1
 
+# Memory guard: both hypervisors have only ~11Gi RAM. Running an
+# 8GiB clone next to production caused a host OOM that killed the
+# PRODUCTION control VM on grayson (2026-12-13 incident). Cap the
+# clone's RAM to fit host-available memory with 1GiB headroom, and
+# refuse the drill if even 2GiB is not available.
+GUEST_MEM=$(qm config "$VMID" | awk -F': ' '/^memory:/{print $2}')
+AVAIL_MB=$(( $(awk '/MemAvailable/{print $2}' /proc/meminfo) / 1024 ))
+CLONE_MEM=$GUEST_MEM
+CAP=$(( AVAIL_MB - 1024 ))
+[ "$CAP" -lt "$CLONE_MEM" ] && CLONE_MEM=$CAP
+if [ "$CLONE_MEM" -lt 2048 ]; then
+  echo "FAIL: insufficient host memory for drill (avail=${AVAIL_MB}MiB, need >=3072MiB)"
+  push_metrics 0
+  exit 1
+fi
+if [ "$CLONE_MEM" != "$GUEST_MEM" ]; then
+  echo "capping clone memory ${GUEST_MEM}MiB -> ${CLONE_MEM}MiB (host MemAvailable ${AVAIL_MB}MiB)"
+  qm set "$CLONE" -memory "$CLONE_MEM" >/dev/null 2>&1 || true
+fi
+
 qm set "$CLONE" -delete net0 >/dev/null 2>&1 || true
 qm set "$CLONE" -delete hostpci0 >/dev/null 2>&1 || true
 
