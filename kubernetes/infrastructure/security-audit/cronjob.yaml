@@ -41,6 +41,13 @@ spec:
               env:
                 - name: PUSHGW_URL
                   value: http://pushgateway.monitoring.svc.cluster.local:9091
+                # Direct node-IP API endpoint: kubernetes.default.svc
+                # (10.43.0.1:443) gets connection-refused from these
+                # pods in this K3s setup (verified repeatedly), while
+                # https://192.168.0.66:6443 works with the SA token
+                # and cluster CA (200 on /api/v1/namespaces).
+                - name: K8S_API
+                  value: https://192.168.0.66:6443
               resources:
                 requests:
                   cpu: 25m
