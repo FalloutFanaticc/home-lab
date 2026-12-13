@@ -64,7 +64,7 @@ data:
           "id": 6, "type": "stat", "title": "Jellyfin cert days left",
           "gridPos": {"h": 6, "w": 8, "x": 16, "y": 8},
           "options": {"colorMode": "value"},
-          "fieldConfig": {"defaults": {"unit": "d", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 2}, {"color": "green", "value": 5}]}}, "overrides": []},
+          "fieldConfig": {"defaults": {"unit": "d", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 3}, {"color": "green", "value": 14}]}}, "overrides": []},
           "targets": [{"expr": "(probe_ssl_earliest_cert_expiry - time()) / 86400", "legendFormat": "jellyfin cert", "refId": "A"}]
         },
         {

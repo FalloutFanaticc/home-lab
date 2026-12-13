@@ -220,23 +220,23 @@ data:
 
           - alert: CertExpiryWarning
             expr: |
-              probe_ssl_earliest_cert_expiry - time() < 259200
+              probe_ssl_earliest_cert_expiry - time() < 1209600
             for: 60m
             labels:
               severity: warning
             annotations:
-              summary: "Jellyfin certificate expires in under 3 days"
-              description: "The TLS certificate for {{ $labels.instance }} expires within 3 days. Check NPMplus renewal (192.168.0.27:81) or renew manually. (Threshold is 3d because the cert is a 7-day cert — a 5d threshold would fire permanently.)"
+              summary: "Jellyfin certificate expires in under 14 days"
+              description: "The TLS certificate for {{ $labels.instance }} expires within 14 days. Traefik ACME (resolver le, DuckDNS DNS-01) should have renewed it automatically — check `kubectl -n kube-system logs deploy/traefik` for ACME errors and the duckdns-token Secret."
 
           - alert: CertExpiryCritical
             expr: |
-              probe_ssl_earliest_cert_expiry - time() < 86400
+              probe_ssl_earliest_cert_expiry - time() < 259200
             for: 10m
             labels:
               severity: critical
             annotations:
-              summary: "Jellyfin certificate expires in under 1 day"
-              description: "The TLS certificate for {{ $labels.instance }} expires within 1 day. Renew immediately in NPMplus."
+              summary: "Jellyfin certificate expires in under 3 days"
+              description: "The TLS certificate for {{ $labels.instance }} expires within 3 days. Fix Traefik ACME/DuckDNS renewal immediately (see warning alert runbook in docs/runbooks/public-edge.md)."
 
           - alert: BackupAgeTooOld
             expr: |

@@ -45,7 +45,7 @@ tests:
               description: "One or more PVCs have been Lost or Pending for over 10 minutes. Check `kubectl get pvc -A`."
 
   # --- Cert: expiry 7200 (epoch in test time), eval 62m => ~3480s left.
-  # Warning (<259200 for 60m) and Critical (<86400 for 10m) both fire.
+  # Warning (<1209600 for 60m) and Critical (<259200 for 10m) both fire.
   - interval: 1m
     input_series:
       - series: 'probe_ssl_earliest_cert_expiry{instance="https://jellyfin.fanaticc.duckdns.org/health"}'
@@ -58,8 +58,8 @@ tests:
               severity: warning
               instance: "https://jellyfin.fanaticc.duckdns.org/health"
             exp_annotations:
-              summary: "Jellyfin certificate expires in under 3 days"
-              description: "The TLS certificate for https://jellyfin.fanaticc.duckdns.org/health expires within 3 days. Check NPMplus renewal (192.168.0.27:81) or renew manually. (Threshold is 3d because the cert is a 7-day cert — a 5d threshold would fire permanently.)"
+              summary: "Jellyfin certificate expires in under 14 days"
+              description: "The TLS certificate for https://jellyfin.fanaticc.duckdns.org/health expires within 14 days. Traefik ACME (resolver le, DuckDNS DNS-01) should have renewed it automatically — check `kubectl -n kube-system logs deploy/traefik` for ACME errors and the duckdns-token Secret."
       - eval_time: 62m
         alertname: CertExpiryCritical
         exp_alerts:
@@ -67,32 +67,33 @@ tests:
               severity: critical
               instance: "https://jellyfin.fanaticc.duckdns.org/health"
             exp_annotations:
-              summary: "Jellyfin certificate expires in under 1 day"
-              description: "The TLS certificate for https://jellyfin.fanaticc.duckdns.org/health expires within 1 day. Renew immediately in NPMplus."
+              summary: "Jellyfin certificate expires in under 3 days"
+              description: "The TLS certificate for https://jellyfin.fanaticc.duckdns.org/health expires within 3 days. Fix Traefik ACME/DuckDNS renewal immediately (see warning alert runbook in docs/runbooks/public-edge.md)."
 
   # --- Cert expression semantics: expiry is an absolute epoch, so the rule
-  # must subtract time(). At eval 2m (t=120): value 300000 => 299880s left
-  # (NOT < 259200 => 0); a raw `expiry < 432000` comparison would say 1.
-  # Value 200000 => 199880s left (< 259200 => 1). Keep expr in sync with
-  # the CertExpiryWarning rule in alert.rules.yml.
+  # must subtract time(). At eval 2m (t=120): value 2000000 => 1999880s left
+  # (NOT < 1209600 => no sample); a raw `expiry < 432000`-style comparison
+  # has the wrong semantics entirely. Value 1000000 => 999880s left
+  # (< 1209600 => sample 999880). Keep expr in sync with the
+  # CertExpiryWarning rule in alert.rules.yml.
   - interval: 1m
     input_series:
       - series: 'probe_ssl_earliest_cert_expiry{instance="x"}'
-        values: '300000x3'
+        values: '2000000x3'
     promql_expr_test:
-      - expr: 'probe_ssl_earliest_cert_expiry - time() < 259200'
+      - expr: 'probe_ssl_earliest_cert_expiry - time() < 1209600'
         eval_time: 2m
         exp_samples: []
   - interval: 1m
     input_series:
       - series: 'probe_ssl_earliest_cert_expiry{instance="x"}'
-        values: '200000x3'
+        values: '1000000x3'
     promql_expr_test:
-      - expr: 'probe_ssl_earliest_cert_expiry - time() < 259200'
+      - expr: 'probe_ssl_earliest_cert_expiry - time() < 1209600'
         eval_time: 2m
         exp_samples:
           - labels: '{instance="x"}'
-            value: 199880
+            value: 999880
 
   # --- Cert negative: expiry a year-ish out in test time, nothing fires.
   - interval: 1m
