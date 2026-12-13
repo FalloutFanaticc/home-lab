@@ -42,3 +42,6 @@ secrets/*
 *.sqlite
 *.sqlite3
 kubernetes/apps/homepage/homepage-secret.yaml
+
+__pycache__/
+*.pyc
