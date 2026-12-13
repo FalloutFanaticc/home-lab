@@ -56,22 +56,58 @@ spec:
       ports:
         - protocol: TCP
           port: 443
-    # LAN infrastructure widgets (Proxmox, PBS, Portainer, NPM, legacy Prometheus/Loki)
+    # LAN infrastructure widgets, narrowed to the exact hosts/ports in
+    # kubernetes/apps/homepage/config.yaml (was: whole 192.168.0.0/24).
+    # Proxmox (pve) API
     - to:
         - ipBlock:
-            cidr: 192.168.0.0/24
+            cidr: 192.168.0.35/32
       ports:
         - protocol: TCP
           port: 8006
+    # Proxmox Backup Server (PBS CT on grayson)
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.25/32
+      ports:
         - protocol: TCP
           port: 8007
+    # Appliance on .23 (four widgets in config.yaml)
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.23/32
+      ports:
         - protocol: TCP
           port: 9443
+    # Legacy Prometheus/Loki host
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.20/32
+      ports:
         - protocol: TCP
           port: 9090
         - protocol: TCP
           port: 3100
+    # NPMplus admin + misc service on .27
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.27/32
+      ports:
         - protocol: TCP
           port: 81
         - protocol: TCP
           port: 8080
+    # AdGuard DNS admin (port 80 was missing from the old /24 rule)
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.42/32
+      ports:
+        - protocol: TCP
+          port: 80
+    # Service on .34:8787 (port was missing from the old /24 rule)
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.34/32
+      ports:
+        - protocol: TCP
+          port: 8787
