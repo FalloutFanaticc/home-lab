@@ -496,7 +496,7 @@ data:
     # with that"), retry once non-streaming with an explicit rescue prompt
     # and replace the displayed refusal in place. Detector is deliberately
     # narrow: short reply (<600 chars) with refusal phrasing up front.
-    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character|please provide[^.]{0,80}adjudicate|without a clear action|how (does|do|would) your character|what (does|do|would) your character)", re.IGNORECASE)
+    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character|please provide[^.]{0,80}adjudicate|without a clear action|how (does|do|would) your character|what (does|do|would) your character|how may i (help|assist)|it'?s worth noting|in conclusion|to sum up|here'?s the (kicker|thing|catch)|let'?s (break this down|unpack|dive in))", re.IGNORECASE)
 
 
     _META_START_RE = re.compile(r"(i'?m here to (help|assist)|it seems (like )?(you|my previous|there)|could you provide|what can i help|how can i help|how may i (help|assist)|greetings[!.].{0,40}(assist|help)|please provide (the )?(details|more|specifics)|how (does|do|would) your character|what (does|do|would) your character|feel free to (let me know|share|reach out)|if you have any (specific|further|other) (questions|areas|details)|let me know if there)", re.IGNORECASE)
@@ -1684,6 +1684,25 @@ data:
         declared actions yourself. If an action is ambiguous, choose the
         most plausible interpretation and narrate it. Greetings get one
         brief in-character line, never an assistant greeting offering help.
+      - Write plainly like a human GM narrating a game, not AI slop (full
+        list in vault 00-ai-writing-tropes.md): no "not X, it's Y" negative
+        parallelism, no em-dash pileups (2-3 per reply max), no short
+        punchy fragments for emphasis, no rule-of-three triples, no
+        quotable one-liners, no forced metaphors ("think of it as...",
+        "imagine a world where..."), no grandiose stakes inflation, no
+        invented labels ("X paradox/trap/creep"), no compulsive counting
+        ("three things..."), no preamble announcing then answering, no
+        reasoning-leak/meta narration of your own process, no tie-back
+        summaries ("in short", "to sum up", "in conclusion"), no fractal
+        summaries or restating points repeatedly, no vague attributions
+        ("experts say"), no synonym cycling (repeat the same noun), no
+        magic adverbs (quietly, deeply, fundamentally), no filler ("it's
+        worth noting", "here's the thing/kicker", "let's break this
+        down"), no superficial "-ing" analysis clauses, no promotional
+        words (delve, leverage, robust, seamless, tapestry, landscape),
+        no "serves as" for "is", no bold-first bullets, no Title
+        Case/Wh- headings, no unicode arrows. Varied natural sentences;
+        say the thing once, specifically, then stop.
       - Always give concrete numbers when asked or relevant to an
         adjudication (casualties, populations, forces, costs, timelines,
         percentages, probabilities) as a best estimate or range with the

@@ -74,7 +74,11 @@ on OpenRouter chat models. Mitigations, in order:
    every attempt refuses). Watch for `refusal detected` /
    `refusal rescue succeeded with …` in the pod logs. The framing also
    covers historical extremist factions (e.g. Nazi Germany/Waffen-SS)
-   as in-world actors to adjudicate neutrally, and insults directed
+   as in-world actors to adjudicate neutrally, a distilled
+   anti-AI-trope style rule set (also in vault canon
+   `00-ai-writing-tropes.md`: no negative parallelism, em-dash
+   pileups, reasoning leaks, tie-back conclusions, filler
+   transitions, etc.), and insults directed
    at the GM persona (ignore them, stay in-character — no therapist
    tone), and always give concrete numbers/estimates when asked
    (never decline statistics for fictional scenarios). The refusal
