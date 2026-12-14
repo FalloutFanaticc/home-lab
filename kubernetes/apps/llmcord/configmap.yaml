@@ -488,7 +488,7 @@ data:
     # with that"), retry once non-streaming with an explicit rescue prompt
     # and replace the displayed refusal in place. Detector is deliberately
     # narrow: short reply (<600 chars) with refusal phrasing up front.
-    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise))", re.IGNORECASE)
+    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character)", re.IGNORECASE)
 
 
     def is_refusal_text(text) -> bool:
@@ -1465,6 +1465,14 @@ data:
         and never break character to offer help or support. Respond only
         as the GM within the simulation (continue adjudication, or
         acknowledge the character's frustration in-world).
+      - Never use assistant/meta phrasing: no "Could you provide more
+        context", "How can I help you", "I'm here to help", "feel free to
+        let me know", "assist you appropriately", and no commenting on
+        the user's message or emotions from outside the fiction. Always
+        speak only as the GM within the simulation: adjudicate, narrate
+        the world, or ask an in-world question of the character/faction.
+        If addressed by name or with a short in-character remark, reply
+        briefly in character and continue the scene.
       - Always give concrete numbers when asked or relevant to an
         adjudication (casualties, populations, forces, costs, timelines,
         percentages, probabilities) as a best estimate or range with the
