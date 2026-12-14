@@ -94,6 +94,8 @@ spec:
             cidr: 192.168.0.66/32
         - ipBlock:
             cidr: 192.168.0.67/32
+        - ipBlock:
+            cidr: 192.168.0.68/32
       ports:
         - protocol: TCP
           port: 9100

@@ -36,7 +36,7 @@ data:
 
       - job_name: cadvisor-kubernetes
         static_configs:
-          - targets: ["192.168.0.66:8080", "192.168.0.67:8080"]
+          - targets: ["192.168.0.66:8080", "192.168.0.67:8080", "192.168.0.68:8080"]
 
       # cadvisor-legacy removed 2026-12-13: targets .20/.34 are retired
       # pre-Kubernetes hosts (port 8080 there answers 307 to something
@@ -68,9 +68,20 @@ data:
           - source_labels: [__param_target]
             target_label: instance
 
+      - job_name: steamdeck
+        metrics_path: /pve
+        params:
+          module: [default]
+          target: ["192.168.0.74"]
+        static_configs:
+          - targets: ["pve-exporter:9221"]
+        relabel_configs:
+          - source_labels: [__param_target]
+            target_label: instance
+
       - job_name: node-exporter
         static_configs:
-          - targets: ["192.168.0.66:9100", "192.168.0.67:9100"]
+          - targets: ["192.168.0.66:9100", "192.168.0.67:9100", "192.168.0.68:9100"]
 
       - job_name: kube-state-metrics
         static_configs:
