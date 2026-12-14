@@ -71,7 +71,7 @@ on OpenRouter chat models. Mitigations, in order:
    Hermes 4 405B → Dolphin Mistral 24B Venice (both via OpenRouter,
    only on refusals, so normal turns keep the default model's cost
    and format) — and replaces the refusal in place (original kept if
-   every attempt refuses). Watch for `refusal detected` /
+   every attempt refuses). Watch for `judge flagged` /
    `refusal rescue succeeded with …` in the pod logs. The framing also
    covers historical extremist factions (e.g. Nazi Germany/Waffen-SS)
    as in-world actors to adjudicate neutrally, a distilled
@@ -81,20 +81,22 @@ on OpenRouter chat models. Mitigations, in order:
    transitions, etc.), and insults directed
    at the GM persona (ignore them, stay in-character — no therapist
    tone), and always give concrete numbers/estimates when asked
-   (never decline statistics for fictional scenarios). The refusal
-   detector also catches soft refusals (“I'm unable to provide…”)
-   and meta-assistant replies (“Could you provide more context…”,
-   “I'm here to help…”, “How may I assist you…”, therapist tone,
-   asking the player how their character reacts) so those cascade
-   too instead of breaking character. Name questions (“what is your
-   name”) bypass the LLM entirely and reply in-character from the
-   newest vault name note in `facts.md`.
+   (never decline statistics for fictional scenarios). Each RP reply
+   is reviewed by a judge model call (semantic criteria: refusal,
+   meta-assistant speak, generic assistant greetings, asking the
+   player how their character reacts, asking for clarification,
+   signposted conclusions/filler as a crutch, truncation) and
+   flagged replies cascade through rescue models judged the same
+   way — no regex pattern lists and no canned responses anywhere in
+   the pipeline; identity/name answers are generated from the
+   prompt persona.
    Image-bearing histories are retried text-only for the
    text-only fallback models (they 404 on image input), with images
    replaced by a placeholder. Streamed replies are
    additionally **buffered**
-   before first display (hold until >700 chars accumulated or finished
-   non-refusal), so a buffered refusal is never shown at all — the
+   before first display (hold until >700 chars accumulated; short
+   replies are held whole, judged, and only then displayed), so a
+   flagged short reply is never shown at all — the
    rescue adjudication is the first visible reply, with the typing
    indicator covering the brief delay. If both attempts refuse, the
    buffered original is displayed rather than silence.
@@ -114,7 +116,7 @@ Per-chat mode persisted in `/vault/modes.json`:
 
 - **RP mode** (default in listen channels): the GM system prompt +
   vault story context, anti-refusal framing/cascade, trope style
-  rules, and the deterministic name-answer shortcut.
+  rules, and judge-model reply review.
 - **Normal mode** (default everywhere else, incl. DMs): a general
   assistant prompt with **no RP framing and no vault story**, using
   the **same model as RP mode** (`/model` selection) with
@@ -126,7 +128,12 @@ Switch with `/mode rp|normal` (any channel; public confirmation) or
 `!mode [rp|normal]` (listen channel/DM; bare `!mode` reports the
 current mode). Resolution: explicit `modes.json` entry, else `rp`
 for listen channels, else `normal`. `/model` switches the model for
-both modes. Vault notes/files were cleared 2026-12-14 (archive:
+both modes. Per-turn mode is decided by a model classifier call
+(no keyword lists): ACTION turns (orders/plans for adjudication)
+run RP; other turns (questions, greetings, meta chat) run normal
+voice in RP chats too, for that turn only. Identity/name answers
+come from the prompt persona in both modes — no canned replies
+and no regex pattern lists anywhere in the reply pipeline. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
 system-behaviour files remain (`00-rp-framing.md`,
 `00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,
