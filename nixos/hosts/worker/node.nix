@@ -36,6 +36,7 @@
   # peer/client ports, from the other two servers only.
   networking.firewall.extraCommands = ''
     iptables -I INPUT 1 -p tcp -s 192.168.0.66/32 --dport 8080 -j ACCEPT
+    iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 8080 -j ACCEPT
     iptables -I INPUT 1 -p tcp -s 192.168.0.66/32 --dport 2379 -j ACCEPT
     iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 2379 -j ACCEPT
     iptables -I INPUT 1 -p tcp -s 192.168.0.66/32 --dport 2380 -j ACCEPT

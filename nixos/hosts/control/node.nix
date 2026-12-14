@@ -18,16 +18,24 @@
 
   # Embedded etcd peer/client traffic from the other two servers only
   # (2379 client, 2380 peer). LAN-wide openings are avoided.
+  # cAdvisor (:8080 hostNetwork) scraped by Prometheus from any node —
+  # peer node IPs only (Prometheus may run on any of the three servers).
   networking.firewall.extraCommands = ''
     iptables -I INPUT 1 -p tcp -s 192.168.0.67/32 --dport 2379 -j ACCEPT
     iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 2379 -j ACCEPT
     iptables -I INPUT 1 -p tcp -s 192.168.0.67/32 --dport 2380 -j ACCEPT
     iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 2380 -j ACCEPT
+    iptables -I INPUT 1 -p tcp -s 192.168.0.67/32 --dport 8080 -j ACCEPT
+    iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 8080 -j ACCEPT
   '';
 
+  # 9100 (node-exporter): in the single-server era Prometheus ran on
+  # this same host and scrapes never crossed the guest firewall; with
+  # HA placement they do. LAN-wide like worker/server3.
   networking.firewall.allowedTCPPorts = [
     6443
     10250
+    9100
   ];
 
   # NOTE: the backup watchdog pushes to Pushgateway via Traefik
