@@ -1212,7 +1212,7 @@ data:
                   "format": "table"
                 },
                 {
-                  "expr": "kube_persistentvolume_capacity_bytes{phase=\"Bound\"}",
+                  "expr": "kube_persistentvolume_capacity_bytes",
                   "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "PV capacity {{persistentvolume}}",
