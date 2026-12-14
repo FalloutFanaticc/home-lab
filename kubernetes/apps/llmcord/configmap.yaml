@@ -1031,6 +1031,57 @@ data:
                 return f"{m.group(3).strip().capitalize()} {m.group(1).strip()} — {m.group(2).strip()}, at your service."
         return "Sergeant Nate Higgers — Nathaniel Higgerson, at your service."
 
+
+    # --- Modes: RP vs normal (homelab patch) ---
+    # Per-chat mode persisted in /vault/modes.json. RP mode (default in
+    # listen channels): GM prompt + vault story + framing/cascade. Normal
+    # mode (default elsewhere incl. DMs): general assistant prompt, no RP
+    # vault story, tool-capable model, no refusal/meta cascade.
+    NORMAL_MODE_MODEL = "openrouter/~anthropic/claude-opus-latest"
+    NORMAL_SYSTEM_PROMPT = (
+        "You are a helpful assistant in a Discord chat. Answer questions directly and concisely, "
+        "carry on normal conversation, and use your available tools (web search/fetch) when current or "
+        "external information would help. You are not a roleplay Game Master in this mode: there is no "
+        "fictional scenario to adjudicate unless the user explicitly starts one in this conversation, "
+        "and the RP story vault is not loaded here. If asked about RP vault/story canon, say normal "
+        "mode doesn't load it and suggest switching this chat to RP mode with /mode rp."
+    )
+
+
+    def _modes_path():
+        return Path(VAULT_DIR) / "modes.json"
+
+
+    def _load_modes():
+        try:
+            data = json.loads(_modes_path().read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        return {str(k): v for k, v in data.items() if v in ("rp", "normal")}
+
+
+    def _save_modes(data):
+        try:
+            _modes_path().write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            logging.exception("failed to save modes registry")
+
+
+    def _resolve_mode(channel_id, in_vault_channel=False):
+        mode = _load_modes().get(str(channel_id))
+        if mode in ("rp", "normal"):
+            return mode
+        return "rp" if in_vault_channel else "normal"
+
+
+    def _set_channel_mode(channel_id, mode):
+        data = _load_modes()
+        data[str(channel_id)] = mode
+        _save_modes(data)
+        return mode
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -1145,6 +1196,14 @@ data:
             pass
 
 
+    @discord_bot.tree.command(name="mode", description="Set this chat's mode: rp (GM + vault) or normal (general assistant with tools)")
+    async def mode_command(interaction: discord.Interaction, mode: Literal["rp", "normal"]) -> None:
+        _set_channel_mode(interaction.channel.id, mode)
+        _desc = ("RP mode: roleplay GM with vault story context." if mode == "rp"
+                 else "Normal mode: general assistant, tool-capable model, no RP vault context.")
+        await interaction.response.send_message(f"Mode set to **{mode}** for this chat. {_desc}", ephemeral=False)
+
+
     @discord_bot.event
     async def on_ready() -> None:
         if client_id := config.get("client_id"):
@@ -1215,6 +1274,21 @@ data:
                 pass
             return
 
+        _mode_m = re.match(r"!mode(?:\s+(rp|normal))?\s*$", new_msg.content.strip())
+        if _mode_m and (is_dm or in_vault_channel):
+            try:
+                if _mode_m.group(1):
+                    _set_channel_mode(new_msg.channel.id, _mode_m.group(1))
+                    _mdesc = ("RP mode: roleplay GM with vault story context." if _mode_m.group(1) == "rp"
+                              else "Normal mode: general assistant, tool-capable model, no RP vault context.")
+                    await new_msg.reply(f"Mode set to **{_mode_m.group(1)}** for this chat. {_mdesc}")
+                else:
+                    _cur_mode = _resolve_mode(new_msg.channel.id, in_vault_channel)
+                    await new_msg.reply(f"This chat is in **{_cur_mode}** mode. Switch with !mode rp or !mode normal (or /mode).")
+            except Exception:
+                logging.exception("mode command failed")
+            return
+
         _cmd_parts = new_msg.content.strip().split(None, 1)
         _cmd_word = _cmd_parts[0].lower() if _cmd_parts else ""
         _cmd_arg = _cmd_parts[1].strip() if len(_cmd_parts) > 1 else ""
@@ -1252,6 +1326,8 @@ data:
         if not is_dm and discord_bot.user not in new_msg.mentions:
             return
 
+        _channel_mode = _resolve_mode(new_msg.channel.id, in_vault_channel)
+
         role_ids = set(role.id for role in getattr(new_msg.author, "roles", ()))
         channel_ids = set(filter(None, (new_msg.channel.id, getattr(new_msg.channel, "parent_id", None), getattr(new_msg.channel, "category_id", None))))
 
@@ -1278,7 +1354,7 @@ data:
         if is_bad_user or is_bad_channel:
             return
 
-        if _is_name_question(new_msg.content):
+        if _channel_mode == "rp" and _is_name_question(new_msg.content):
             try:
                 await new_msg.reply(_persona_name_reply())
             except Exception:
@@ -1288,6 +1364,8 @@ data:
         saved_attachments = await save_vault_attachments(new_msg)
 
         provider_slash_model = curr_model
+        if _channel_mode == "normal" and NORMAL_MODE_MODEL in config["models"]:
+            provider_slash_model = NORMAL_MODE_MODEL
         provider, model = provider_slash_model.split("/", 1)
 
         provider_config = config["providers"][provider]
@@ -1386,11 +1464,14 @@ data:
 
         logging.info(f"Message received (user ID: {new_msg.author.id}, attachments: {len(new_msg.attachments)}, conversation length: {len(messages)}):\n{new_msg.content}")
 
-        system_prompt = config.get("system_prompt") or ""
         now = datetime.now().astimezone()
-        system_prompt = system_prompt.replace("{date}", now.strftime("%B %d %Y")).replace("{time}", now.strftime("%H:%M:%S %Z%z")).strip()
+        if _channel_mode == "normal":
+            system_prompt = NORMAL_SYSTEM_PROMPT
+        else:
+            system_prompt = config.get("system_prompt") or ""
+            system_prompt = system_prompt.replace("{date}", now.strftime("%B %d %Y")).replace("{time}", now.strftime("%H:%M:%S %Z%z")).strip()
 
-        if story_context := load_story_context(channel_id=new_msg.channel.id):
+        if _channel_mode == "rp" and (story_context := load_story_context(channel_id=new_msg.channel.id)):
             vault_header = (
                 "The following vault files are the canonical story/source-of-truth for this "
                 "conversation. Prefer them over any assumption. Do not contradict them or invent "
@@ -1469,7 +1550,7 @@ data:
                         if start_next_msg or ready_to_edit or is_final_edit:
                             _cleaned_current = clean_response_text(response_contents[-1], response_emoji_by_name)
                             _accumulated = sum(len(c) for c in response_contents)
-                            if should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents)):
+                            if _channel_mode != "rp" or should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents)):
                                 display_started = True
                                 embed.description = _cleaned_current if is_final_edit else (_cleaned_current + STREAMING_INDICATOR)
                                 embed.color = EMBED_COLOR_COMPLETE if msg_split_incoming or is_good_finish else EMBED_COLOR_INCOMPLETE
@@ -1492,7 +1573,7 @@ data:
         # Refusal rescue (homelab patch, embed responses only): replace a
         # refusal reply with one retry that carries an explicit fictional-RP
         # instruction. Original reply is kept if the retry also refuses/fails.
-        if response_contents and not use_plain_responses and is_refusal_text("".join(response_contents)):
+        if _channel_mode == "rp" and response_contents and not use_plain_responses and is_refusal_text("".join(response_contents)):
             logging.warning("refusal detected in model reply; retrying once with RP rescue prompt")
             try:
                 retry_messages = [dict(m) for m in messages[::-1]]

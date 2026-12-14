@@ -108,6 +108,32 @@ No model can be *guaranteed* never to refuse extreme content; this
 stack makes fictional-RP refusals rare and self-healing when they
 happen, without any new exposed services.
 
+## Modes (RP vs normal)
+
+Per-chat mode persisted in `/vault/modes.json`:
+
+- **RP mode** (default in listen channels): the GM system prompt +
+  vault story context, anti-refusal framing/cascade, trope style
+  rules, and the deterministic name-answer shortcut.
+- **Normal mode** (default everywhere else, incl. DMs): a general
+  assistant prompt with **no RP framing and no vault story**, using
+  the tool-capable model from config
+  (`openrouter/~anthropic/claude-opus-latest` with `web_search` /
+  `web_fetch` tools), and no refusal/meta cascade (ordinary assistant
+  greetings are fine there).
+
+Switch with `/mode rp|normal` (any channel; public confirmation) or
+`!mode [rp|normal]` (listen channel/DM; bare `!mode` reports the
+current mode). Resolution: explicit `modes.json` entry, else `rp`
+for listen channels, else `normal`. `/model` still switches the RP
+model globally; normal mode always uses its configured tool model
+when present. Vault notes/files were cleared 2026-12-14 (archive:
+`/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
+system-behaviour files remain (`00-rp-framing.md`,
+`00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,
+listen list, distilled-prefix log history); RP notes rebuild via
+`!note`, uploads, and push distillation from scratch.
+
 ## Gathering context automatically (vault)
 
 Hand-writing story files is optional. The bot gathers context itself:
