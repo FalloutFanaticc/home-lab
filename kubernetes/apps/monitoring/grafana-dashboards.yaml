@@ -175,7 +175,7 @@ data:
                 },
                 {
                   "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "mem {{instance}}",
                   "range": true,
@@ -246,7 +246,7 @@ data:
                 },
                 {
                   "expr": "backup_age_seconds{source=\"restic\"} / 3600",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "Restic age (h)",
                   "instant": true,
@@ -255,7 +255,7 @@ data:
                 },
                 {
                   "expr": "(probe_ssl_earliest_cert_expiry - time()) / 3600",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "Jellyfin cert left (h)",
                   "instant": true,
@@ -297,7 +297,7 @@ data:
                 },
                 {
                   "expr": "count(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "K8s nodes Ready",
                   "instant": true,
@@ -306,7 +306,7 @@ data:
                 },
                 {
                   "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "Alerts firing",
                   "instant": true,
@@ -315,7 +315,7 @@ data:
                 },
                 {
                   "expr": "round(100 * count(up == 1) / count(up))",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "Targets up %",
                   "instant": true,
@@ -324,7 +324,7 @@ data:
                 },
                 {
                   "expr": "sum(cs_active_decisions)",
-                  "refId": "A",
+                  "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "CrowdSec decisions",
                   "instant": true,
@@ -333,7 +333,7 @@ data:
                 },
                 {
                   "expr": "sum(kube_persistentvolumeclaim_status_phase{phase=~\"Lost|Pending\"}) or vector(0)",
-                  "refId": "A",
+                  "refId": "F",
                   "datasource": "Prometheus",
                   "legendFormat": "PVCs not bound",
                   "instant": true,
@@ -419,7 +419,7 @@ data:
                 },
                 {
                   "expr": "kube_node_role",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "role {{node}} {{role}}",
                   "instant": true,
@@ -428,7 +428,7 @@ data:
                 },
                 {
                   "expr": "sum by (instance) (rate(container_cpu_usage_seconds_total[5m])) * 100",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "cpu% {{instance}}",
                   "instant": true,
@@ -470,7 +470,7 @@ data:
                 },
                 {
                   "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=~\"$workload\"}",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "deploy available {{namespace}}/{{deployment}}",
                   "instant": true,
@@ -479,7 +479,7 @@ data:
                 },
                 {
                   "expr": "kube_daemonset_status_desired_number_scheduled",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "ds desired {{namespace}}/{{daemonset}}",
                   "instant": true,
@@ -488,7 +488,7 @@ data:
                 },
                 {
                   "expr": "kube_daemonset_status_number_ready",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "ds ready {{namespace}}/{{daemonset}}",
                   "instant": true,
@@ -497,7 +497,7 @@ data:
                 },
                 {
                   "expr": "kube_job_status_failed",
-                  "refId": "A",
+                  "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "job failed {{namespace}}/{{job_name}}",
                   "instant": true,
@@ -506,7 +506,7 @@ data:
                 },
                 {
                   "expr": "kube_job_status_succeeded",
-                  "refId": "A",
+                  "refId": "F",
                   "datasource": "Prometheus",
                   "legendFormat": "job succeeded {{namespace}}/{{job_name}}",
                   "instant": true,
@@ -546,7 +546,7 @@ data:
                 },
                 {
                   "expr": "count by (namespace,reason) (kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"}) or vector(0)",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "waiting {{namespace}} {{reason}}",
                   "instant": true,
@@ -555,7 +555,7 @@ data:
                 },
                 {
                   "expr": "topk(10, sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[1h])))",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "restarts1h {{namespace}}/{{pod}}",
                   "instant": true,
@@ -595,7 +595,7 @@ data:
                 },
                 {
                   "expr": "sum by (container_label_io_kubernetes_pod_namespace) (container_memory_working_set_bytes{container_label_io_kubernetes_pod_namespace!=\"\"})",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "mem {{container_label_io_kubernetes_pod_namespace}}",
                   "range": true,
@@ -647,7 +647,7 @@ data:
                 },
                 {
                   "expr": "sum by (controller) (rate(controller_runtime_reconcile_errors_total{controller=~\".*(kustomize|helm|source|notification).*\"}[5m]))",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "errors {{controller}}",
                   "range": true,
@@ -701,7 +701,7 @@ data:
                 },
                 {
                   "expr": "pve_cpu_usage_ratio{id=~\"node/.*\"} * 100",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "cpu% {{id}}",
                   "instant": true,
@@ -710,7 +710,7 @@ data:
                 },
                 {
                   "expr": "(pve_memory_usage_bytes{id=~\"node/.*\"} / pve_memory_size_bytes{id=~\"node/.*\"}) * 100",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "mem% {{id}}",
                   "instant": true,
@@ -719,7 +719,7 @@ data:
                 },
                 {
                   "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) * 100",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "rootfs% {{instance}}",
                   "instant": true,
@@ -760,7 +760,7 @@ data:
                 },
                 {
                   "expr": "pve_cpu_usage_ratio{id=~\"(qemu|lxc)/.*\"} * 100",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "cpu% {{id}}",
                   "instant": true,
@@ -769,7 +769,7 @@ data:
                 },
                 {
                   "expr": "(pve_memory_usage_bytes{id=~\"(qemu|lxc)/.*\"} / pve_memory_size_bytes{id=~\"(qemu|lxc)/.*\"}) * 100",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "mem% {{id}}",
                   "instant": true,
@@ -810,7 +810,7 @@ data:
                 },
                 {
                   "expr": "pve_disk_usage_bytes{id=~\"storage/.*\"}",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "used {{id}}",
                   "instant": true,
@@ -819,7 +819,7 @@ data:
                 },
                 {
                   "expr": "(pve_disk_usage_bytes{id=~\".*pbss.*\"} / pve_disk_size_bytes{id=~\".*pbss.*\"}) * 100",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "PBS used% {{id}}",
                   "instant": true,
@@ -860,7 +860,7 @@ data:
                 },
                 {
                   "expr": "count(pve_up{id=~\"node/.*\"} == 1)",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "PVE nodes up",
                   "instant": true,
@@ -869,7 +869,7 @@ data:
                 },
                 {
                   "expr": "count(up{job=~\"pve|proxmoxgrayson|steamdeck\"} == 1)",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "exporters up",
                   "instant": true,
@@ -924,7 +924,7 @@ data:
                 },
                 {
                   "expr": "sum(cs_alerts)",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "alerts (all time)",
                   "instant": true,
@@ -933,7 +933,7 @@ data:
                 },
                 {
                   "expr": "up{job=\"crowdsec-lapi\"}",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "LAPI up",
                   "instant": true,
@@ -942,7 +942,7 @@ data:
                 },
                 {
                   "expr": "count(cs_lapi_bouncer_requests_total)",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "bouncers seen",
                   "instant": true,
@@ -983,7 +983,7 @@ data:
                 },
                 {
                   "expr": "sum by (reason) (cs_alerts)",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "alerts {{reason}}",
                   "instant": true,
@@ -1023,7 +1023,7 @@ data:
                 },
                 {
                   "expr": "sum by (source) (rate(cs_appsec_reqs_total[5m]))",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "appsec req {{source}}",
                   "range": true,
@@ -1031,7 +1031,7 @@ data:
                 },
                 {
                   "expr": "(sum(cs_parser_hits_total) or vector(0)) - (sum(cs_parser_hits_ok_total) or vector(0))",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "parser errors",
                   "range": true,
@@ -1039,7 +1039,7 @@ data:
                 },
                 {
                   "expr": "cs_postoverflow_queue_depth",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "overflow queue",
                   "range": true,
@@ -1092,7 +1092,7 @@ data:
                 },
                 {
                   "expr": "sum by (instance) (rate(node_nfs_rpcs_total[5m]))",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "nfs rpc/s {{instance}}",
                   "range": true,
@@ -1145,7 +1145,7 @@ data:
                 },
                 {
                   "expr": "backup_restore_test_success",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "restore-ok {{source}} vm{{vmid}}",
                   "instant": true,
@@ -1154,7 +1154,7 @@ data:
                 },
                 {
                   "expr": "(time() - backup_restore_test_timestamp) / 3600",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "restore age (h) {{source}}",
                   "instant": true,
@@ -1163,7 +1163,7 @@ data:
                 },
                 {
                   "expr": "count(backup_age_seconds)",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "watchdog series",
                   "instant": true,
@@ -1204,7 +1204,7 @@ data:
                 },
                 {
                   "expr": "kube_persistentvolume_capacity_bytes{phase=\"Bound\"}",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "PV capacity {{persistentvolume}}",
                   "instant": true,
@@ -1213,7 +1213,7 @@ data:
                 },
                 {
                   "expr": "pve_disk_size_bytes{id=~\".*pbss.*\"}",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "PBS total {{id}}",
                   "instant": true,
@@ -1222,7 +1222,7 @@ data:
                 },
                 {
                   "expr": "pve_disk_usage_bytes{id=~\".*pbss.*\"}",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "PBS used {{id}}",
                   "instant": true,
@@ -1231,7 +1231,7 @@ data:
                 },
                 {
                   "expr": "sum(kube_persistentvolumeclaim_status_phase{phase=~\"Lost|Pending\"}) or vector(0)",
-                  "refId": "A",
+                  "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "PVCs not bound",
                   "instant": true,
@@ -1364,7 +1364,7 @@ data:
                 },
                 {
                   "expr": "sum by (state) (alertmanager_alerts)",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "alertmanager {{state}}",
                   "instant": true,
@@ -1403,7 +1403,7 @@ data:
                 },
                 {
                   "expr": "sum by (job) (rate(prometheus_target_scrapes_exceeded_sample_limit_total[15m]))",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "scrape-limit {{job}}",
                   "range": true,
@@ -1443,7 +1443,7 @@ data:
                 },
                 {
                   "expr": "up{job=\"alertmanager\"}",
-                  "refId": "A",
+                  "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "alertmanager up",
                   "instant": true,
@@ -1452,7 +1452,7 @@ data:
                 },
                 {
                   "expr": "alertmanager_config_last_reload_successful",
-                  "refId": "A",
+                  "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "alertmanager cfg ok",
                   "instant": true,
@@ -1461,7 +1461,7 @@ data:
                 },
                 {
                   "expr": "up{job=\"loki\"}",
-                  "refId": "A",
+                  "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "loki up",
                   "instant": true,
@@ -1470,7 +1470,7 @@ data:
                 },
                 {
                   "expr": "up{job=\"alloy\"}",
-                  "refId": "A",
+                  "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "alloy up",
                   "instant": true,
@@ -1479,7 +1479,7 @@ data:
                 },
                 {
                   "expr": "alloy_config_last_load_successful",
-                  "refId": "A",
+                  "refId": "F",
                   "datasource": "Prometheus",
                   "legendFormat": "alloy cfg ok",
                   "instant": true,
@@ -1488,7 +1488,7 @@ data:
                 },
                 {
                   "expr": "probe_success{job=\"blackbox-cert\"}",
-                  "refId": "A",
+                  "refId": "G",
                   "datasource": "Prometheus",
                   "legendFormat": "tls probe ok",
                   "instant": true,
