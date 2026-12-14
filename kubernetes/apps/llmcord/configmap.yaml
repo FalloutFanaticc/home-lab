@@ -983,15 +983,32 @@ data:
         if new_msg.author.bot:
             return
 
-        note_text = new_msg.content.removeprefix("!note ").strip() if new_msg.content.startswith("!note ") else ""
+        # Accept "!note <text>", "!note<newline><text>", bare "!note" (with
+        # attachments), etc. Previously only "!note " (trailing space) worked;
+        # "!note\n<text>" fell through to silent passive logging with no ack.
+        _note_m = re.match(r"!note(?:\s+(.*))?$", new_msg.content.strip(), re.DOTALL)
+        is_note_cmd = _note_m is not None
+        note_text = ((_note_m.group(1) or "").strip() if _note_m else "")
         in_vault_channel = (not is_dm) and new_msg.channel.id in load_listen_channels()
 
-        if note_text and (is_dm or in_vault_channel):
+        if is_note_cmd and (is_dm or in_vault_channel):
             saved_note_atts = await save_vault_attachments(new_msg)
-            append_vault_note(new_msg, note_text)
+            if note_text:
+                append_vault_note(new_msg, note_text)
             try:
-                suffix = f" (+ {len(saved_note_atts)} file(s) saved to vault)" if saved_note_atts else ""
-                await new_msg.reply(f"Saved to vault story/facts.md{suffix}")
+                if saved_note_atts:
+                    _files = ", ".join(saved_note_atts)
+                    if note_text:
+                        _ack = f"Saved to vault story/facts.md (+ {_files})"
+                    elif any(path.startswith("story/") for path in saved_note_atts):
+                        _ack = f"Saved to vault: {_files} — loaded as canon from the next message."
+                    else:
+                        _ack = f"Saved to vault: {_files}"
+                elif note_text:
+                    _ack = "Saved to vault story/facts.md"
+                else:
+                    _ack = "Usage: !note <fact> — attach .md/.txt files and they are saved into the vault story too."
+                await new_msg.reply(_ack[:1900])
             except Exception:
                 pass
             return

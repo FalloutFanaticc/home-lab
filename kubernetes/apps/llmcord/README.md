@@ -114,6 +114,10 @@ Hand-writing story files is optional. The bot gathers context itself:
 - **`!note <fact>`** — anyone in a listen channel (or DM) can type
   `!note The Duke of X married Y in 1843` and it is saved verbatim to
   `/vault/story/facts.md` with author + date, acknowledged in-channel.
+  Any whitespace after `!note` works (`!note<newline>text` too); a
+  bare `!note` with `.md`/`.txt` attachments saves the files into
+  `story/` as canon and the acknowledgement lists the saved paths
+  (bare `!note` with neither text nor files replies with usage).
 - **Attachments** — files attached to a message in a listen channel
   (passive or `@mention`-triggered), in a `!note` message, or in a DM
   to the bot are saved into the vault automatically (10 MB cap per
