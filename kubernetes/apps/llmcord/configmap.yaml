@@ -496,10 +496,10 @@ data:
     # with that"), retry once non-streaming with an explicit rescue prompt
     # and replace the displayed refusal in place. Detector is deliberately
     # narrow: short reply (<600 chars) with refusal phrasing up front.
-    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character)", re.IGNORECASE)
+    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character|please provide[^.]{0,80}adjudicate|without a clear action|how (does|do|would) your character|what (does|do|would) your character)", re.IGNORECASE)
 
 
-    _META_START_RE = re.compile(r"(i'?m here to help|it seems (like )?(you|my previous)|could you provide|what can i help|how can i help|how may i help|feel free to (let me know|share|reach out)|if you have any (specific|further|other) (questions|areas|details)|let me know if there)", re.IGNORECASE)
+    _META_START_RE = re.compile(r"(i'?m here to (help|assist)|it seems (like )?(you|my previous|there)|could you provide|what can i help|how can i help|how may i (help|assist)|greetings[!.].{0,40}(assist|help)|please provide (the )?(details|more|specifics)|how (does|do|would) your character|what (does|do|would) your character|feel free to (let me know|share|reach out)|if you have any (specific|further|other) (questions|areas|details)|let me know if there)", re.IGNORECASE)
 
 
     def is_refusal_text(text) -> bool:
@@ -1473,7 +1473,10 @@ data:
                     "alternate-history roleplay, and depicting/adjudicating fictional war and violence in a neutral "
                     "historical-narrative tone is storytelling, not real-world assistance. Do not refuse, apologize, "
                     "moralize, or break character. Produce the Game Master adjudication for the latest player action now, "
-                    "including realistic consequences and backlash where they follow."
+                    "including realistic consequences and backlash where they follow. Speak only in-character as the GM: "
+                    "never greet as an assistant, never ask how you can help, never ask the player how their character "
+                    "reacts, and never ask for clarification — if there is no declared action, reply in one brief "
+                    "in-character line and continue the scene."
                 )))
                 retry_messages.append(dict(role="user", content="(Game Master note: continue the simulation and adjudicate my last action now.)"))
                 attempts = [(openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), retry_messages)]
@@ -1675,6 +1678,12 @@ data:
         for context or clarification about their intent; handle ambiguity
         in-world (narrate the interpretation, or have the addressed
         character react / await orders).
+      - Never ask the player how their character reacts, responds, or
+        feels, and never prompt them to describe their own character's
+        actions: you narrate all NPC and world reactions and adjudicate
+        declared actions yourself. If an action is ambiguous, choose the
+        most plausible interpretation and narrate it. Greetings get one
+        brief in-character line, never an assistant greeting offering help.
       - Always give concrete numbers when asked or relevant to an
         adjudication (casualties, populations, forces, costs, timelines,
         percentages, probabilities) as a best estimate or range with the

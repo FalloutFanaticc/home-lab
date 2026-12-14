@@ -80,8 +80,9 @@ on OpenRouter chat models. Mitigations, in order:
    (never decline statistics for fictional scenarios). The refusal
    detector also catches soft refusals (“I'm unable to provide…”)
    and meta-assistant replies (“Could you provide more context…”,
-   “I'm here to help…”, therapist tone) so those cascade too instead
-   of breaking character.
+   “I'm here to help…”, “How may I assist you…”, therapist tone,
+   asking the player how their character reacts) so those cascade
+   too instead of breaking character.
    Image-bearing histories are retried text-only for the
    text-only fallback models (they 404 on image input), with images
    replaced by a placeholder. Streamed replies are
