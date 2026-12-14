@@ -391,7 +391,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "count(ALERTS{alertstate=\"firing\"})",
+                  "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
                   "refId": "A",
                   "legendFormat": "firing",
                   "instant": true,
@@ -715,7 +715,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "sum by (instance) (rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[5m])) * 100",
+                  "expr": "sum by (instance) (rate(container_cpu_usage_seconds_total[5m])) * 100",
                   "refId": "A",
                   "legendFormat": "{{instance}}",
                   "range": true,
@@ -746,7 +746,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "sum by (instance) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\"})",
+                  "expr": "sum by (instance) (container_memory_working_set_bytes)",
                   "refId": "A",
                   "legendFormat": "{{instance}}",
                   "range": true,
@@ -777,7 +777,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "sum by (container_label_io_kubernetes_pod_namespace) (rate(container_cpu_usage_seconds_total{container_label_io_kubernetes_pod_namespace!=\"\",container!=\"\",container!=\"POD\"}[5m])) * 100",
+                  "expr": "sum by (container_label_io_kubernetes_pod_namespace) (rate(container_cpu_usage_seconds_total{container_label_io_kubernetes_pod_namespace!=\"\"}[5m])) * 100",
                   "refId": "A",
                   "legendFormat": "{{container_label_io_kubernetes_pod_namespace}}",
                   "range": true,
@@ -808,7 +808,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "sum by (container_label_io_kubernetes_pod_namespace) (container_memory_working_set_bytes{container_label_io_kubernetes_pod_namespace!=\"\",container!=\"\",container!=\"POD\"})",
+                  "expr": "sum by (container_label_io_kubernetes_pod_namespace) (container_memory_working_set_bytes{container_label_io_kubernetes_pod_namespace!=\"\"})",
                   "refId": "A",
                   "legendFormat": "{{container_label_io_kubernetes_pod_namespace}}",
                   "range": true,
@@ -901,7 +901,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "count by (namespace,reason) (kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"})",
+                  "expr": "count by (namespace,reason) (kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"}) or vector(0)",
                   "refId": "A",
                   "instant": true,
                   "range": false,
@@ -917,7 +917,7 @@ data:
               },
               "options": {},
               "maxDataPoints": 200,
-              "description": "CrashLoopBackOff / ImagePullBackOff appear here"
+              "description": "CrashLoopBackOff / ImagePullBackOff appear here; 0 = none"
             },
             {
               "id": 23,
@@ -2056,9 +2056,9 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "sum by (source,type) (cs_parser_hits_total) - sum by (source,type) (cs_parser_hits_ok_total)",
+                  "expr": "(sum(cs_parser_hits_total) or vector(0)) - (sum(cs_parser_hits_ok_total) or vector(0))",
                   "refId": "A",
-                  "legendFormat": "{{source}} {{type}}",
+                  "legendFormat": "parser errors",
                   "range": true,
                   "instant": false,
                   "datasource": "Prometheus"
@@ -2071,7 +2071,8 @@ data:
                 "overrides": []
               },
               "options": {},
-              "maxDataPoints": 200
+              "maxDataPoints": 200,
+              "description": "Zero means no parse failures; no-data state avoided via or vector(0)"
             },
             {
               "id": 58,
