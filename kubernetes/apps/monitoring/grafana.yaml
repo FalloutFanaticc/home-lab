@@ -100,9 +100,12 @@ spec:
               mountPath: /etc/grafana/provisioning/dashboards/providers.yaml
               subPath: providers.yaml
               readOnly: true
+            # Whole-directory mount (no subPath): subPath files are not
+            # refreshed by kubelet on ConfigMap updates, which left the
+            # provisioner serving a stale dashboard version until the
+            # pod was restarted manually.
             - name: dashboards
-              mountPath: /var/lib/grafana/dashboards/homelab.json
-              subPath: homelab.json
+              mountPath: /var/lib/grafana/dashboards
               readOnly: true
       volumes:
         - name: data
