@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llmcord
+  labels:
+    app.kubernetes.io/name: llmcord
+    app.kubernetes.io/part-of: personal

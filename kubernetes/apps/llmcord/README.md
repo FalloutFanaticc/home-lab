@@ -1,0 +1,52 @@
+# llmcord (Discord LLM bot)
+
+[llmcord](https://github.com/jakobdylanc/llmcord) turns Discord into a
+collaborative LLM frontend: @mention the bot or reply to its messages.
+Conversation history lives in Discord reply chains — no database.
+
+Deployment: single pod in namespace `llmcord`, upstream sources pinned
+in `configmap.yaml` (`jakobdylanc/llmcord@706d217e…`), stock
+`python:3.13-slim` image installs requirements at startup into `/tmp`.
+Egress only (Discord + LLM providers on 443; optional LAN Ollama/
+LM Studio/vLLM ports). No ingress, no persistence.
+
+## Manual setup (operator — secrets never go in Git or chat)
+
+1. Go to <https://discord.com/developers/applications> → **New Application**.
+2. Open the **Bot** tab → **Add Bot** → **Reset Token** → copy it (shown once).
+3. Still on the Bot tab, enable **MESSAGE CONTENT INTENT** (required).
+   Optionally turn **Public Bot off** so only servers you’re in can add it.
+4. Open **OAuth2 → URL Generator**:
+   - Scopes: `bot` and `applications.commands`
+   - Bot Permissions: View Channel, Send Messages, Read Message History,
+     Embed Links, Attach Files (for images), Use Slash Commands.
+   - Open the generated URL and add the bot to your server.
+5. Note the **Client ID** (OAuth2 tab, “Client ID” field).
+6. Choose an LLM provider (any OpenAI-compatible API):
+   - Cloud: OpenRouter / OpenAI / xAI / Gemini API key, or
+   - LAN: an Ollama/LM Studio/vLLM host — then set its `base_url` in
+     `configmap.yaml` (default is `localhost`, which is the pod itself).
+7. Create the secret on the cluster (run from `control`, token in shell
+   history only — never paste it into chat or Git):
+
+   ```bash
+   ssh palantirlarp@192.168.0.66
+   export KUBECONFIG=~/.kube/config
+   kubectl -n llmcord create secret generic llmcord-secrets \
+     --from-literal=DISCORD_BOT_TOKEN='PASTE_BOT_TOKEN_HERE' \
+     --from-literal=DISCORD_CLIENT_ID='PASTE_CLIENT_ID_HERE' \
+     --from-literal=OPENAI_API_KEY='PASTE_PROVIDER_KEY_IF_USING_OPENAI'
+   ```
+
+   (Adjust the provider key name to your provider: `OPENROUTER_API_KEY`,
+   `GEMINI_API_KEY`, `X_AI_API_KEY`. Skip it for LAN Ollama/LM Studio.)
+
+The pod is deployed with `envFrom` that secret from the start — until
+the secret exists it sits in `CreateContainerConfigError` (expected).
+Once created, it starts automatically (pip install ≤1 min, then the bot
+connects to Discord). Tell the operator “secret created” and they’ll
+verify logs + do a first @mention test with you.
+
+Config changes: edit `configmap.yaml` in Git, push, then
+`kubectl -n llmcord rollout restart deploy/llmcord` (file watcher does
+not reliably see ConfigMap symlink swaps).

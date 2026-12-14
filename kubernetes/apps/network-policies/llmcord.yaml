@@ -1,0 +1,53 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: llmcord
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress
+  namespace: llmcord
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    # DNS to CoreDNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Discord API, PyPI (startup installs), and cloud LLM providers:
+    # public internet HTTPS only (bot initiates every connection;
+    # no inbound access is required or allowed).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - protocol: TCP
+          port: 443
+    # Optional LAN-hosted LLM servers (Ollama 11434, LM Studio 1234,
+    # vLLM 8000) — only reachable if config.yaml points a provider there.
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.0/24
+      ports:
+        - protocol: TCP
+          port: 11434
+        - protocol: TCP
+          port: 1234
+        - protocol: TCP
+          port: 8000
