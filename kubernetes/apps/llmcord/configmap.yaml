@@ -620,10 +620,72 @@ data:
         return pages
 
 
+    _MOD_ROLE_NAME_PATTERNS = ("mod", "mods", "moderator", "moderators", "administrator", "admin", "staff", "helper", "helpers")
+
+
+    def _vault_mod_role_ids():
+        ids = set()
+        try:
+            lines = (Path(VAULT_DIR) / "mod-roles.txt").read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return ids
+        for line in lines:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                try:
+                    ids.add(int(line.split()[0]))
+                except (ValueError, IndexError):
+                    pass
+        return ids
+
+
+    def _member_is_moderator(member, cfg=None) -> bool:
+        if member is None:
+            return False
+        cfg = cfg or {}
+        # Explicit bot admins (config permissions.users.admin_ids) count as mods.
+        admin_ids = set()
+        for raw in (((cfg.get("permissions") or {}).get("users") or {}).get("admin_ids") or []):
+            try:
+                admin_ids.add(int(raw))
+            except (TypeError, ValueError):
+                pass
+        if getattr(member, "id", None) in admin_ids:
+            return True
+        mod_ids = set()
+        for raw in (cfg.get("mod_role_ids") or []):
+            try:
+                mod_ids.add(int(raw))
+            except (TypeError, ValueError):
+                pass
+        mod_ids |= _vault_mod_role_ids()
+        extra_names = {str(x).strip().lower() for x in (cfg.get("mod_role_names") or [])}
+        for role in (getattr(member, "roles", None) or ()):
+            if getattr(role, "id", None) in mod_ids:
+                return True
+            perms = getattr(role, "permissions", None)
+            if perms is not None and getattr(perms, "administrator", False):
+                return True
+            name = (getattr(role, "name", "") or "").strip().lower()
+            if name and (name in extra_names or name in _MOD_ROLE_NAME_PATTERNS):
+                return True
+            if name and any(tok in _MOD_ROLE_NAME_PATTERNS for tok in re.split(r"[^a-z0-9]+", name) if tok):
+                return True
+        return False
+
+
+    async def _interaction_is_moderator(interaction) -> bool:
+        # DMs have no roles and are 1:1 with the bot: allow there (operator use).
+        channel = getattr(interaction, "channel", None)
+        if channel is not None and getattr(channel, "type", None) == discord.ChannelType.private:
+            return True
+        cfg = await asyncio.to_thread(get_config)
+        return _member_is_moderator(getattr(interaction, "user", None), cfg)
+
+
     class LogPendingView(discord.ui.View):
-        def __init__(self, owner_id, channel_id, entries):
+        def __init__(self, channel_id, entries):
             super().__init__(timeout=300)
-            self.owner_id = owner_id
             self.channel_id = channel_id
             self.entries = entries or []
             self.pages = _log_pages(self.entries)
@@ -669,29 +731,20 @@ data:
                 embed.set_footer(text="0 pending chars")
             return embed
 
-        async def _check_owner(self, interaction):
-            if interaction.user.id == self.owner_id:
-                return True
-            await interaction.response.send_message("This log view belongs to another user.", ephemeral=True)
-            return False
-
         async def _on_prev(self, interaction):
-            if not await self._check_owner(interaction):
-                return
             self.page = max(0, self.page - 1)
             self._sync_buttons()
             await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _on_next(self, interaction):
-            if not await self._check_owner(interaction):
-                return
             self.page = min(len(self.pages) - 1, self.page + 1) if self.pages else 0
             self._sync_buttons()
             await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _on_push(self, interaction):
             global _last_push_at
-            if not await self._check_owner(interaction):
+            if not await _interaction_is_moderator(interaction):
+                await interaction.response.send_message("Only moderators can push pending logs to the vault.", ephemeral=True)
                 return
             if not self.pages:
                 return
@@ -726,7 +779,8 @@ data:
             await interaction.edit_original_response(embed=self.current_embed(status=status), view=self)
 
         async def _on_clear(self, interaction):
-            if not await self._check_owner(interaction):
+            if not await _interaction_is_moderator(interaction):
+                await interaction.response.send_message("Only moderators can clear pending logs.", ephemeral=True)
                 return
             cleared = await asyncio.to_thread(_clear_pending_logs, self.channel_id)
             self._refresh(await asyncio.to_thread(_pending_log_entries, self.channel_id))
@@ -854,8 +908,8 @@ data:
             return
 
         entries = await asyncio.to_thread(_pending_log_entries, channel_id)
-        view = LogPendingView(owner_id=interaction.user.id, channel_id=channel_id, entries=entries)
-        await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=True)
+        view = LogPendingView(channel_id=channel_id, entries=entries)
+        await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=False)
         try:
             view.message = await interaction.original_response()
         except Exception:
@@ -1326,6 +1380,14 @@ data:
       openrouter/nousresearch/hermes-4-405b:
 
       openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition:
+
+    # /log Push/Clear authorization. A member counts as a moderator if they
+    # are in permissions.users.admin_ids above, hold any role listed here
+    # (by ID in mod_role_ids or /vault/mod-roles.txt, by name in
+    # mod_role_names), hold a role with the Administrator permission, or
+    # hold a role named mod/moderator(s)/admin/administrator/staff/helper(s).
+    mod_role_ids: [1582112392337297499]
+    mod_role_names: []
 
     system_prompt: |
       You are the impartial Game Master (GM) for a realistic Nation

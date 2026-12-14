@@ -139,19 +139,22 @@ Hand-writing story files is optional. The bot gathers context itself:
   that emoji, `!sticker <name>` sends that sticker. Only assets from
   guilds the bot is a member of are usable.
 
-- **`/log` viewer** — slash command (listen channel or DM; replies
-  are ephemeral to the invoker) showing *exactly* the log bytes still
-  pending distillation: the portion of each `/vault/logs/*.md` file
-  past the summarizer's recorded offset in
-  `/vault/.summarize-state.json`. In a guild channel it scopes to
-  that chat; in a DM it shows all chats. Pages of ~1,500 chars are
-  navigated with **◀ Prev / Next ▶** buttons (5-minute view timeout).
-  **⬆ Push to vault** runs the same summarizer job as `/push` and
-  refreshes the view; **🗑 Clear pending** discards only the pending
-  suffix for the scope — files are truncated to their distilled
-  offset (or deleted if nothing was distilled yet), already-distilled
-  history is kept, and **Discord server messages are never deleted**
-  (the bot only ever writes vault files).
+- **`/log` viewer** — slash command (listen channel or DM) showing
+  *exactly* the log bytes still pending distillation: the portion of
+  each `/vault/logs/*.md` file past the summarizer's recorded offset
+  in `/vault/.summarize-state.json`. The reply is **public** (everyone
+  in the channel sees it and can page through it with **◀ Prev /
+  Next ▶**, 5-minute view timeout). In a guild channel it scopes to
+  that chat; in a DM it shows all chats. **⬆ Push to vault** (same
+  summarizer job as `/push`, then refreshes) and **🗑 Clear pending**
+  (discards only the pending suffix — truncate to the distilled
+  offset or delete the file if nothing was distilled yet; distilled
+  history kept; **Discord server messages are never deleted**) are
+  **moderators only**: bot admins (`permissions.users.admin_ids`),
+  role `1582112392337297499` (`mod_role_ids` in `config.yaml`, or
+  hot-reloaded `/vault/mod-roles.txt`), Administrator-permission
+  roles, mod-named roles, or DM conversations. Non-mods clicking
+  Push/Clear get an ephemeral denial; navigation stays open to all.
 
 Files live on the `llmcord-vault` PVC (NFS, covered by the Restic media
 backup). Nothing here exposes a new service: logging is outbound-only
