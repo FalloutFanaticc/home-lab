@@ -29,6 +29,18 @@ spec:
         app: prometheus
     spec:
       serviceAccountName: prometheus
+      # Pinned to control: monitoring ingress NetPolicies only allow
+      # traefik/intra-namespace sources, so NodePort access (used by
+      # scripts/verify-cluster.sh) only works with same-node delivery;
+      # a rollout once floated Prometheus to server3 and broke it.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchFields:
+                  - key: metadata.name
+                    operator: In
+                    values: ["control"]
       securityContext:
         fsGroup: 1000
       containers:
