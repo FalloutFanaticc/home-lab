@@ -72,8 +72,7 @@ IN ACCEPT -source 192.168.0.28 -p tcp -dport 5405:5412 -log nolog
 IN ACCEPT -source 192.168.0.35 -p tcp -dport 5405:5412 -log nolog
 IN ACCEPT -source 192.168.0.74 -p tcp -dport 5405:5412 -log nolog
 # Proxmox live migration data channel: peer ephemeral TCP (negotiated
-# per migration; API initiation rides on 8006 above). steamdeck has no
-# guests yet — included for cluster completeness.
+# per migration; API initiation rides on 8006 above).
 IN ACCEPT -source 192.168.0.28 -p tcp -dport 32768:60999 -log nolog
 IN ACCEPT -source 192.168.0.35 -p tcp -dport 32768:60999 -log nolog
 IN ACCEPT -source 192.168.0.74 -p tcp -dport 32768:60999 -log nolog
@@ -82,8 +81,8 @@ IN ACCEPT -source 192.168.0.74 -p tcp -dport 32768:60999 -log nolog
 IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 9100 -log nolog
 IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 8080 -log nolog
 # NFS server (pve only actually listens; rules harmless on grayson and
-# steamdeck): rpcbind + nfsd + PINNED mountd/statd — pinning is a
-# pre-activation prerequisite (see README), ports are ephemeral until then.
+# steamdeck): rpcbind + nfsd + PINNED mountd/statd (32767/32766 via
+# systemd drop-ins on pve, applied 2026-12-13 — hosts/pve/nfs-*-pinned-port.conf).
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 111 -log nolog
 IN ACCEPT -source 192.168.0.67 -p tcp -dport 111 -log nolog
 IN ACCEPT -source 192.168.0.68 -p tcp -dport 111 -log nolog

@@ -1,9 +1,11 @@
 # Proxmox host firewall — Phase 2 preparation (NOT ENABLED)
 
-Status: **draft for review.** Nothing in this directory is applied.
-Cluster firewall is currently disabled (`datacenter.cfg` has no
-`firewall:` key, `pve-firewall` service active but inert), guest
-firewalls are mostly off, and host INPUT policy is ACCEPT.
+Status: **activation in progress (2026-12-13)** — prerequisites below are
+done; hosts are enabled one at a time (grayson → pve → steamdeck) by
+adding `firewall: 1` to `datacenter.cfg` (pmxcfs-replicated) and
+restarting `pve-firewall` on that node only, each with a rollback timer
+(see Activation). Until a node's service is restarted it is unaffected
+even though the config file is cluster-wide.
 
 Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
 steamdeck 192.168.0.74 (joined after the initial audit; peer rules in
@@ -31,38 +33,42 @@ bridged traffic do **not** traverse host INPUT; HOST-firewall-only
 enablement leaves guest forwarding untouched **provided guest NIC
 firewall flags stay 0** (see activation step 2).
 
-## Required pre-activation changes (none applied yet)
+## Required pre-activation changes
 
-1. **Pin NFS ports on pve:** set `RPCMOUNTDOPTS="--port 32767"` and
-   `STATDOPTS="--port 32766"` in `/etc/default/nfs-kernel-server`,
-   restart `nfs-server` (brief mountd restart; established kernel NFS
-   mounts survive, new mounts retry). Verify with `ss` + a fresh mount.
-   Until pinned, the draft’s 32766:32767 rules do not cover mountd/statd.
-2. **Guest firewall flags:** VMs 121, 123, 106, 998 currently have
-   `firewall=1` on net0 (106 also net1). If the cluster firewall is
-   enabled, PVE guest default policies would suddenly apply to them
-   (default DROP inbound) and break K3s/NFS/API flows. Before enabling:
-   `qm set <vm> -net0 <same>,firewall=0` for every guest (live-applied,
-   no restart), CTs already have no flag. Guest protection then rests on
-   guest OS firewalls (NixOS guests ✓) + the new host rules — documented
-   trade-off for review.
+1. **Pin NFS ports on pve — DONE 2026-12-13.** Debian's
+   `nfs-mountd`/`rpc-statd` units ignore `/etc/default/*OPTS`, so ports
+   are pinned via systemd drop-ins (`hosts/pve/nfs-pinned-port.conf` +
+   `nfs-statd-pinned-port.conf` → mountd 32767, statd 32766, tcp+udp).
+   Verified: `rpcinfo -p`, `ss`, fresh mount from server3 (.68).
+2. **Guest firewall flags — DONE 2026-12-13.** `firewall=0` set live on
+   VM 121 net0, VM 123 net0, VM 998 net0, VM 106 net0+net1; VM 124 set
+   explicitly too; VM 118 and all CTs already had no flag. Guest
+   protection rests on guest OS firewalls (NixOS guests ✓) + host rules.
 
-## Activation order (proposed, one host at a time)
+## Activation order (one host at a time: grayson → pve → steamdeck)
 
-1. Pin NFS ports on pve; verify mounts + `showmount`.
-2. Set `firewall=0` on guest NICs listed above (121, 123, 106, 998).
-3. Install shared `host.fw` → `/etc/pve/firewall/host.fw` on grayson
-   (pmxcfs replicates it cluster-wide; confirm the copy on pve).
-4. Enable: add `firewall: 1` to `/etc/pve/datacenter.cfg`, run
-   `systemctl restart pve-firewall` on grayson. **Hold an SSH session
-   open during this step.**
-5. Verify from workstation + peer: new SSH session, PVE UI login,
-   `pvecm status` quorum, PBS listing, NFS fresh mount, cluster health
-   (`scripts/verify-cluster.sh`, Jellyfin int+ext).
-6. Repeat verify from pve side; if anything fails, rollback (below)
-   before proceeding. Only then consider the change “done” on grayson;
-   pve uses the same replicated files (no second install needed beyond
-   service restart there).
+Prereqs: prerequisites above verified; `host.fw` from this directory
+installed at `/etc/pve/firewall/host.fw` (pmxcfs replicates; confirm on
+all three nodes). Per node:
+
+1. Arm the rollback timer on the target node (auto-rollback unless the
+   OK marker appears within 240s):
+
+   ```bash
+   rm -f /root/fw-ok
+   nohup bash -c 'sleep 240; [ -f /root/fw-ok ] || { sed -i "/^firewall:/d" /etc/pve/datacenter.cfg; systemctl restart pve-firewall; }' >/var/log/fw-rollback.log 2>&1 &
+   ```
+
+2. Add `firewall: 1` to `/etc/pve/datacenter.cfg` (once, cluster-wide
+   file; other nodes unaffected until their own service restart), then
+   `systemctl restart pve-firewall` on the target node. Keep the
+   enabling SSH session open.
+3. Verify from the workstation with **new** connections: SSH to target,
+   `https://<target>:8006` reachable, peer SSH, `pvecm status` quorum,
+   `pvesm list pbss`, NFS fresh mount (pve step), VM/CT reachability,
+   and `scripts/verify-cluster.sh` + Jellyfin int/ext.
+4. On pass: `touch /root/fw-ok` on the target (disarms the timer;
+   remove the marker before the next host).
 
 ## Rollback procedure
 

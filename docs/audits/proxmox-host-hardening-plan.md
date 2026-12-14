@@ -1,8 +1,10 @@
 # Proxmox Host Hardening — Proposed Implementation Plan
 
-**Status: Phase 1 (SSH) IMPLEMENTED + VERIFIED on grayson then pve
-(2026-12-13). Phase 2 (firewall) PREPARED, not enabled — draft rulesets
-in `hosts/firewall/` awaiting review. Phases 3–6 proposed.** Companion to
+**Status: Phase 1 (SSH) IMPLEMENTED + VERIFIED on grayson, pve, and
+steamdeck (2026-12-13). Phase 2 (firewall) ACTIVATION in progress since
+2026-12-13 (grayson → pve → steamdeck, per-node rollback timers;
+prerequisites NFS pinning + guest `firewall=0` done). Phases 3–6
+proposed.** Companion to
 `proxmox-host-security-audit.md` (evidence + findings H1–H3, M1–M7, L*).
 Every phase is independently verifiable and revertible; apply in order,
 one host at a time (grayson first — it holds control plane + PBS +
@@ -101,6 +103,7 @@ activation order: `hosts/firewall/README.md`. Rule-by-rule verdicts:
 | API 6443 from podCIDR/.66/.67/peers/.38 | pods (node-IP endpoint), kubelets, workstation kubectl | **Added in review** — was missing; without it pods lose API |
 | Kubelet 10250 from .66/.28/.35 | apiserver→kubelets (exec/logs/metrics) | **Added in review** |
 | Flannel VXLAN 8472/udp peer↔peer | pod overlay node↔node | **Added in review** |
+| Embedded etcd 2379:2380 from .66/.67/.68 | 3-server HA peer/client (added 2026-12-13 with server3) | Keep — member IPs only |
 | Corosync 5405:5412 udp+tcp peer | cluster quorum (knet) | Keep (was UDP-only; TCP added for knet fallback) |
 | Migration ephemeral TCP 32768:60999 peer | live-migration data channel | Keep — broad range but peer-scoped; unavoidable (negotiated ports) |
 | Scrapes 9100/8080 from podCIDR | Prometheus→node-exporter/cAdvisor hostNetwork DaemonSets | **Added in review** — was missing; would have blinded monitoring |
@@ -113,15 +116,16 @@ Missing/overly-broad analysis:
 - PBS traffic (host→CT100 .25:8007, guest-bridged) and guest↔guest LAN flows do not traverse host INPUT and are unaffected by the host ruleset.
 - Outbound stays ACCEPT (updates/PBS/registries); no egress rules drafted.
 
-**Required changes before activation (none applied):**
-1. Pin mountd/statd ports on pve (`RPCMOUNTDOPTS=--port 32767`,
-   `STATDOPTS=--port 32766`, restart nfs-server) — today they are
-   ephemeral, so the draft’s NFS allows would not cover them.
-2. Set `firewall=0` on guest NICs with `firewall=1` (VMs 121/123/106/998)
-   or explicitly accept per-guest default policies — otherwise enabling
-   the cluster firewall suddenly applies default guest DROP policies.
+**Required changes before activation:**
+1. ~~Pin mountd/statd ports on pve~~ **DONE 2026-12-13** via systemd
+   drop-ins (Debian units ignore `/etc/default/*OPTS`):
+   `hosts/pve/nfs-pinned-port.conf` (32767) + `nfs-statd-pinned-port.conf`
+   (32766); verified with rpcinfo/ss/fresh mount.
+2. ~~Set `firewall=0` on guest NICs with `firewall=1`~~ **DONE
+   2026-12-13** for VMs 121/123/998 net0, 106 net0+net1, and explicitly
+   124 net0 (118 + all CTs already had no flag).
 3. Confirm `pve-firewall` service behavior on first enable with a held
-   SSH session (per README activation order).
+   SSH session + 240s auto-rollback timer (per README activation order).
 
 **Rollback:** remove `firewall: 1` from `/etc/pve/datacenter.cfg` +
 `systemctl restart pve-firewall` (seconds; no guest restarts).
