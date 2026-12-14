@@ -51,15 +51,26 @@ echo "  home WAN (via this host)/unverified, tunnel exit: $VPNE"
 echo "== Prometheus =="
 NP=$(kubectl -n monitoring get svc prometheus -o jsonpath='{.spec.ports[0].nodePort}' 2>/dev/null)
 BASE="http://192.168.0.66:$NP"
+# Prometheus API access: NodePort on .66 only works with same-node pod
+# delivery (monitoring ingress NetPolicies), so fall back to querying
+# via pod exec when the NodePort path is refused (e.g. run from LAN).
+prom_api() {
+  local out
+  out=$(curl -s --max-time 10 "$BASE$1" 2>/dev/null)
+  if [ -z "$out" ]; then
+    out=$(kubectl -n monitoring exec deploy/prometheus -- wget -q -T 10 -O - "http://localhost:9090$1" 2>/dev/null)
+  fi
+  printf '%s' "$out"
+}
 if [ -n "$NP" ]; then
-  RULES=$(curl -s --max-time 15 "$BASE/api/v1/rules" 2>/dev/null | grep -oE '"name":"[A-Za-z0-9]+"' | sort -u | wc -l)
+  RULES=$(prom_api "/api/v1/rules" | grep -oE '"name":"[A-Za-z0-9]+"' | sort -u | wc -l)
   echo "  rules loaded: $RULES"
   [ "$RULES" -ge 17 ] && pass "prometheus rules loaded (>=17)" || fail "too few prometheus rules ($RULES)"
-  FIRING=$(curl -s --max-time 15 "$BASE/api/v1/rules" 2>/dev/null | grep -oE '"state":"firing","name":"[A-Za-z0-9]+"' | sort -u)
+  FIRING=$(prom_api "/api/v1/rules" | grep -oE '"state":"firing","name":"[A-Za-z0-9]+"' | sort -u)
   if [ -z "$FIRING" ]; then pass "no firing alerts"; else echo "$FIRING"; fail "alerts firing (above)"; fi
-  BB=$(curl -s --max-time 15 "$BASE/api/v1/query?query=up%7Bjob%3D%22blackbox-cert%22%7D" 2>/dev/null | grep -oE '"value":\[[0-9.]+,"1"\]' | head -1)
+  BB=$(prom_api "/api/v1/query?query=up%7Bjob%3D%22blackbox-cert%22%7D" | grep -oE '"value":\[[0-9.]+,"1"\]' | head -1)
   [ -n "$BB" ] && pass "blackbox cert probe up" || warn "blackbox-cert not up (check scrape)"
-  CERTDAYS=$(curl -s --max-time 15 "$BASE/api/v1/query?query=%28probe_ssl_earliest_cert_expiry-time%28%29%29%2F86400" 2>/dev/null | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
+  CERTDAYS=$(prom_api "/api/v1/query?query=%28probe_ssl_earliest_cert_expiry-time%28%29%29%2F86400" | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
   echo "  cert days left: ${CERTDAYS:-unknown}"
   awk "BEGIN{exit !($CERTDAYS > 14)}" 2>/dev/null && pass "cert >14d validity" || warn "cert expiry within 14d or unknown — check ACME"
 else
@@ -75,13 +86,13 @@ if [ -n "$NP" ]; then
     set -- $q
     LABEL="$2"
     ENC="$3"
-    V=$(curl -s --max-time 15 "$BASE/api/v1/query?query=$ENC" 2>/dev/null | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
+    V=$(prom_api "/api/v1/query?query=$ENC" | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
     echo "  $LABEL age_s=${V:-MISSING}"
     [ -n "$V" ] && awk "BEGIN{exit !($V < 129600)}" && pass "backup fresh: $LABEL" || fail "backup stale/missing: $LABEL"
   done
   # VM 124 (server3) is required-fresh only once the node exists.
   if kubectl get node server3 >/dev/null 2>&1; then
-    V=$(curl -s --max-time 15 "$BASE/api/v1/query?query=backup_age_seconds%7Bsource%3D%22pbs%22%2Cvmid%3D%22124%22%7D" 2>/dev/null | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
+    V=$(prom_api "/api/v1/query?query=backup_age_seconds%7Bsource%3D%22pbs%22%2Cvmid%3D%22124%22%7D" | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
     echo "  pbs124 age_s=${V:-MISSING}"
     [ -n "$V" ] && awk "BEGIN{exit !($V < 129600)}" && pass "backup fresh: pbs124" || fail "backup stale/missing: pbs124"
   fi
