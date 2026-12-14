@@ -112,15 +112,17 @@ type fetchResult struct {
 // ---------- model ----------
 
 type model struct {
-	cfg     Config
-	pve     *pveClient
-	k8s     *k8sClient
-	snap    snapshot
-	page    int // 0 overview, 1 nodes, 2 guests, 3 k8s, 4 errors
-	scroll  int
-	help    bool
-	w, h    int
-	started time.Time
+	cfg       Config
+	pve       *pveClient
+	k8s       *k8sClient
+	snap      snapshot
+	page      int // 0 overview, 1 nodes, 2 guests, 3 k8s, 4 errors
+	scroll    int
+	help      bool
+	w, h      int
+	started   time.Time
+	fetching  bool // guard: never run concurrent fetches (tick pile-up)
+	fetchFrom time.Time
 }
 
 var pageNames = []string{"Overview", "Nodes", "Guests", "Kubernetes", "Errors"}
@@ -161,6 +163,17 @@ func (m model) Init() tea.Cmd {
 	return tea.Batch(m.fetchCmd(), tickCmd())
 }
 
+// startFetch marks a fetch in-flight and returns its Cmd. The caller
+// must use the returned model (bubbletea Update is value-receiver).
+func (m model) startFetch() (model, tea.Cmd) {
+	if m.fetching {
+		return m, nil
+	}
+	m.fetching = true
+	m.fetchFrom = time.Now()
+	return m, m.fetchCmd()
+}
+
 func (m *model) applyFetch(r fetchResult) {
 	if r.pve != nil {
 		m.snap.pve = r.pve
@@ -186,12 +199,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 	case tickMsg:
-		// poll cadence: refetch when poll boundary crossed
-		if time.Since(m.snap.pveAt) >= time.Duration(m.cfg.PollSeconds)*time.Second && time.Since(m.snap.k8sAt) >= time.Duration(m.cfg.PollSeconds)*time.Second {
-			return m, tea.Batch(m.fetchCmd(), tickCmd())
+		// poll cadence: refetch when due and no fetch already running.
+		// (Without the guard, a slow fetch triggers a new fetch every
+		// tick — pile-up observed 2026-12-13: 100% CPU, 1.4G RSS.)
+		poll := time.Duration(m.cfg.PollSeconds) * time.Second
+		due := (!m.snap.pveAt.IsZero() && time.Since(m.snap.pveAt) >= poll) ||
+			(m.snap.pveAt.IsZero() && time.Since(m.started) > poll)
+		if due && !m.fetching {
+			m2, cmd := m.startFetch()
+			return m2, tea.Batch(cmd, tickCmd())
 		}
 		return m, tickCmd()
 	case fetchResult:
+		m.fetching = false
 		m.applyFetch(msg)
 		return m, tickCmd()
 	case tea.KeyMsg:
@@ -208,7 +228,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.page = int(msg.String()[0] - '1')
 			m.scroll = 0
 		case "r":
-			return m, m.fetchCmd()
+			m2, cmd := m.startFetch()
+			return m2, cmd
 		case "?":
 			m.help = !m.help
 		case "up", "k":
@@ -235,7 +256,9 @@ func (m model) View() string {
 	if m.w == 0 {
 		m.w, m.h = 160, 50
 	}
-	return renderFrame(m.snap, m.page, m.scroll, m.help, m.w, m.h, time.Now())
+	// Render one line short of the terminal height: writing a full
+	// h-line frame scrolls the VT by one line (header lost).
+	return renderFrame(m.snap, m.page, m.scroll, m.help, m.w, m.h-1, time.Now())
 }
 
 // ---------- rendering ----------
@@ -250,6 +273,28 @@ const (
 	cCyan  = "\033[36m"
 	cWhite = "\033[37m"
 )
+
+// Charset: the Linux VT console font may lack box-drawing/block glyphs,
+// so on TERM=linux we fall back to a pure-ASCII set. Detected in main.
+var (
+	chDash  = "─"
+	chOK    = "✓"
+	chFail  = "✗"
+	chPart  = "◐"
+	chDown  = "▼"
+	chUp    = "▲"
+	chSpark = []rune("▁▂▃▄▅▆▇█")
+)
+
+func setASCIICharset() {
+	chDash = "-"
+	chOK = "OK"
+	chFail = "X"
+	chPart = "~"
+	chDown = "v"
+	chUp = "^"
+	chSpark = []rune(" .:-=+*#%@")
+}
 
 func pad(s string, w int) string {
 	// pad/truncate by rune count ignoring ANSI is approximate; our
@@ -301,7 +346,7 @@ func spark(vals []float64, cells int) string {
 			mx = v
 		}
 	}
-	blocks := []rune("▁▂▃▄▅▆▇█")
+	blocks := chSpark
 	var b strings.Builder
 	b.WriteString(strings.Repeat(" ", cells-len(tail)))
 	for _, v := range tail {
@@ -371,7 +416,7 @@ func srcStatus(name string, at time.Time, errStr string) string {
 	if at.IsZero() {
 		return fmt.Sprintf("%s%s …%s", cDim, name, cReset)
 	}
-	return fmt.Sprintf("%s%s %s ✓%s", cGreen, name, at.Format("15:04:05"), cReset)
+	return fmt.Sprintf("%s%s %s %s%s", cGreen, name, at.Format("15:04:05"), chOK, cReset)
 }
 
 func fluxSummary(k *K8sData) string {
@@ -381,9 +426,9 @@ func fluxSummary(k *K8sData) string {
 	parts := []string{}
 	for _, f := range k.FluxKustom {
 		if f.Ready == "True" {
-			parts = append(parts, f.Name+" ✓")
+			parts = append(parts, f.Name+" "+chOK)
 		} else {
-			parts = append(parts, f.Name+" ✗")
+			parts = append(parts, f.Name+" "+chFail)
 		}
 	}
 	if len(parts) == 0 {
@@ -401,7 +446,7 @@ func renderFrame(s snapT, page, scroll int, help bool, w, h int, now time.Time) 
 	}
 	var lines []string
 	// header
-	left := " HOMELAB DASHBOARD · steamdeck"
+	left := " HOMELAB DASHBOARD | steamdeck"
 	lines = append(lines, cBold+fit(left, w-8)+now.Format("15:04:05")+cReset)
 	lines = append(lines, srcStatus("PVE", s.pveAt, firstNonEmpty(s.pveErr, staleErr(s.pveAt)))+"   "+
 		srcStatus("K8s", s.k8sAt, firstNonEmpty(s.k8sErr, staleErr(s.k8sAt)))+
@@ -416,7 +461,7 @@ func renderFrame(s snapT, page, scroll int, help bool, w, h int, now time.Time) 
 		}
 	}
 	lines = append(lines, " "+tabs)
-	lines = append(lines, strings.Repeat("─", w))
+	lines = append(lines, strings.Repeat(chDash, w))
 
 	var body []string
 	switch page {
@@ -453,11 +498,11 @@ func renderFrame(s snapT, page, scroll int, help bool, w, h int, now time.Time) 
 		lines = append(lines, "")
 	}
 	if help {
-		lines = append(lines, cCyan+"Tab/←→ page · ↑↓/jk scroll · r refresh · q quit (service restarts) · Ctrl+Alt+F2 shell"+cReset)
+		lines = append(lines, cCyan+"Tab/arrows page | up/down scroll | r refresh | q quit (service restarts) | Ctrl+Alt+F2 shell"+cReset)
 	} else {
-		lines = append(lines, cDim+"Tab page · r refresh · F2..F6 shell login · etcd shown UNVERIFIED unless directly checked"+cReset)
+		lines = append(lines, cDim+"Tab page | r refresh | F2..F6 shell login | etcd shown UNVERIFIED unless directly checked"+cReset)
 	}
-	return strings.Join(lines, "\n") + "\n"
+	return strings.Join(lines, "\n")
 }
 
 type snapT = snapshot
@@ -477,7 +522,7 @@ func staleErr(at time.Time) string {
 }
 
 func section(title string, w int) string {
-	return cBold + "── " + title + " " + strings.Repeat("─", max(0, w-len(title)-5)) + cReset
+	return cBold + chDash + chDash + " " + title + " " + strings.Repeat(chDash, max(0, w-len(title)-5)) + cReset
 }
 
 func pageOverview(s snapshot, w int, now time.Time) []string {
@@ -488,7 +533,7 @@ func pageOverview(s snapshot, w int, now time.Time) []string {
 	if pve != nil {
 		q := cRed + "NOT QUORATE" + cReset
 		if pve.Quorate {
-			q = cGreen + "QUORATE ✓" + cReset
+			q = cGreen + "QUORATE " + chOK + cReset
 		}
 		quorum = fmt.Sprintf("PVE quorum: %s (%d nodes)", q, pve.NodeCount)
 	}
@@ -504,7 +549,7 @@ func pageOverview(s snapshot, w int, now time.Time) []string {
 		}
 	}
 	out = append(out, fmt.Sprintf(" %-28s %-44s Flux: %s", quorum,
-		fmt.Sprintf("K8s servers: %d/%d Ready · etcd members(label): %d · "+cYel+"UNVERIFIED"+cReset, k8sReady, lenOf(k8s), k8sEtcd),
+		fmt.Sprintf("K8s servers: %d/%d Ready | etcd members(label): %d | "+cYel+"UNVERIFIED"+cReset, k8sReady, lenOf(k8s), k8sEtcd),
 		fluxSummary(k8s)))
 	out = append(out, section("NODES (Proxmox)", w))
 	if pve == nil {
@@ -520,8 +565,8 @@ func pageOverview(s snapshot, w int, now time.Time) []string {
 			rrd := pve.RRD[n.Name]
 			netSpark := spark(rrd.NetIn, 12)
 			rateIn, rateOut := lastAvg(rrd.NetIn), lastAvg(rrd.NetOut)
-			out = append(out, fmt.Sprintf(" %-10s %-7s cpu %3.0f%% %s mem %3.0f%% %s disk %3.0f%% up %-6s net▼%-8s▲%-8s %s",
-				n.Name, st, n.CPU*100, bar(n.CPU, 8), memFrac*100, bar(memFrac, 8), diskFrac*100, fmtUptime(n.Uptime), fmtRate(rateIn), fmtRate(rateOut), netSpark))
+			out = append(out, fmt.Sprintf(" %-10s %-7s cpu %3.0f%% %s mem %3.0f%% %s disk %3.0f%% up %-6s net%s%-8s%s%-8s %s",
+				n.Name, st, n.CPU*100, bar(n.CPU, 8), memFrac*100, bar(memFrac, 8), diskFrac*100, fmtUptime(n.Uptime), chDown, fmtRate(rateIn), chUp, fmtRate(rateOut), netSpark))
 		}
 	}
 	out = append(out, section("GUESTS", w))
@@ -549,7 +594,7 @@ func pageOverview(s snapshot, w int, now time.Time) []string {
 				stopped = append(stopped, label)
 			}
 		}
-		out = append(out, fmt.Sprintf("  VM %d/%d running · CT %d/%d running", vmRun, vmTot, ctRun, ctTot))
+		out = append(out, fmt.Sprintf("  VM %d/%d running | CT %d/%d running", vmRun, vmTot, ctRun, ctTot))
 		if len(stopped) > 0 {
 			out = append(out, "  "+cDim+"stopped:"+cReset+" "+trunc(strings.Join(stopped, ", "), w-12))
 		}
@@ -558,12 +603,12 @@ func pageOverview(s snapshot, w int, now time.Time) []string {
 	if k8s == nil {
 		out = append(out, "  "+cRed+"no data"+cReset)
 	} else {
-		out = append(out, fmt.Sprintf("  pods %d total · %d bad · deployments %d (%d not ready)", k8s.PodTotal, len(k8s.BadPods), k8s.DeployTotal, len(k8s.DeployStale)))
+		out = append(out, fmt.Sprintf("  pods %d total | %d bad | deployments %d (%d not ready)", k8s.PodTotal, len(k8s.BadPods), k8s.DeployTotal, len(k8s.DeployStale)))
 		for _, b := range k8s.BadPods[:min(3, len(k8s.BadPods))] {
-			out = append(out, "   "+cRed+"✗ "+b.Namespace+"/"+b.Name+" "+b.Phase+" "+b.Reason+" ("+strconv.Itoa(int(b.Restarts))+" restarts)"+cReset)
+			out = append(out, "   "+cRed+chFail+" "+b.Namespace+"/"+b.Name+" "+b.Phase+" "+b.Reason+" ("+strconv.Itoa(int(b.Restarts))+" restarts)"+cReset)
 		}
 		for _, d := range k8s.DeployStale[:min(3, len(k8s.DeployStale))] {
-			out = append(out, "   "+cYel+"◐ "+d.Namespace+"/"+d.Name+" "+strconv.Itoa(int(d.Ready))+"/"+strconv.Itoa(int(d.Desired))+" ready"+cReset)
+			out = append(out, "   "+cYel+chPart+" "+d.Namespace+"/"+d.Name+" "+strconv.Itoa(int(d.Ready))+"/"+strconv.Itoa(int(d.Desired))+" ready"+cReset)
 		}
 		for _, e := range k8s.WarningEvents[:min(3, len(k8s.WarningEvents))] {
 			out = append(out, "   "+cDim+fmt.Sprintf("[%s] %s %s: %s", e.Namespace, e.Reason, e.Object, trunc(e.Message, 60))+cReset)
@@ -611,7 +656,7 @@ func errorLines(s snapshot, n int) []string {
 	var out []string
 	if s.pve != nil {
 		for _, t := range s.pve.BadTasks[:min(3, len(s.pve.BadTasks))] {
-			out = append(out, "  "+cRed+fmt.Sprintf("[pve %s] %s %s (%s ago)", t.Node, t.Type, t.Status, ageStr(time.Unix(t.Start, 0), true))+cReset)
+			out = append(out, "  "+cRed+fmt.Sprintf("[pve %s] %s %s (%s)", t.Node, t.Type, t.Status, ageStr(time.Unix(t.Start, 0), true))+cReset)
 		}
 	}
 	if s.k8s != nil {
@@ -724,9 +769,9 @@ func pageK8s(s snapshot, w int) []string {
 
 func fluxMark(ready string) string {
 	if ready == "True" {
-		return cGreen + "True✓" + cReset
+		return cGreen + "True" + chOK + cReset
 	}
-	return cRed + ready + "✗" + cReset
+	return cRed + ready + chFail + cReset
 }
 
 func pageErrors(s snapshot, w int) []string {
@@ -773,6 +818,9 @@ func main() {
 	)
 	flag.Parse()
 
+	if os.Getenv("TERM") == "linux" {
+		setASCIICharset()
+	}
 	fileCfg := loadConfigFile(*configPath)
 	cfg := Config{
 		PVEURLs:     splitList(firstNonEmpty(fileCfg["pve_urls"], "https://192.168.0.28:8006,https://192.168.0.35:8006,https://192.168.0.74:8006")),
@@ -818,7 +866,7 @@ func main() {
 	if *once {
 		res := fetchSync(pveC, k8sC)
 		m.applyFetch(res)
-		fmt.Print(renderFrame(m.snap, 0, 0, false, *onceW, *onceH, time.Now()))
+		fmt.Println(renderFrame(m.snap, 0, 0, false, *onceW, *onceH, time.Now()))
 		return
 	}
 	prog := tea.NewProgram(m, tea.WithAltScreen())

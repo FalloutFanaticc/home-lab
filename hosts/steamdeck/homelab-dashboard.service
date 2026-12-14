@@ -1,0 +1,37 @@
+# Homelab dashboard on tty1 (Steam Deck built-in display).
+# Installed at /etc/systemd/system/homelab-dashboard.service on steamdeck.
+# The service owns /dev/tty1 directly (getty@tty1 must be disabled);
+# tty2-tty6 remain normal getty logins. Nothing Requires this unit, so
+# PVE boot/operation never depends on it. Tokens via systemd credentials
+# (LoadCredential sources are root-only files in /etc/homelab-dashboard/).
+[Unit]
+Description=Homelab dashboard (tty1)
+After=basic.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+User=dash
+Group=dash
+SupplementaryGroups=systemd-journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+LoadCredential=pve_token:/etc/homelab-dashboard/pve-token
+LoadCredential=k8s_token:/etc/homelab-dashboard/k8s-token
+LoadCredential=cluster_ca:/etc/homelab-dashboard/cluster-ca.pem
+LoadCredential=k8s_ca:/etc/homelab-dashboard/k8s-ca.pem
+ExecStart=/usr/local/lib/homelab-dashboard/dashboard --config /etc/homelab-dashboard/dashboard.conf
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
