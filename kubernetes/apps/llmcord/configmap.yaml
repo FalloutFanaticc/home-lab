@@ -509,6 +509,245 @@ data:
             return True
         return bool(is_final_edit and not is_refusal_text(total_text))
 
+
+    # --- /log: pending vault logs viewer (homelab patch) ---
+    # "Pending" = log bytes past the summarizer offset in
+    # /vault/.summarize-state.json (same offsets vault_summarize.py uses).
+    # Clear discards only that pending suffix of the scope's log files
+    # (truncate to the distilled offset, or delete the file if nothing was
+    # distilled yet); Discord server messages are never touched.
+
+
+    def _summarize_state_path():
+        return Path(VAULT_DIR) / ".summarize-state.json"
+
+
+    def _load_summarize_state():
+        try:
+            data = json.loads(_summarize_state_path().read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+
+    def _save_summarize_state(state):
+        try:
+            _summarize_state_path().write_text(json.dumps(state), encoding="utf-8")
+        except OSError:
+            logging.exception("failed to save summarize state")
+
+
+    def _log_files_for_scope(channel_id=None):
+        paths = sorted((Path(VAULT_DIR) / "logs").glob("*.md"))
+        if channel_id is None:
+            return paths
+        suffix = f"-{channel_id}.md"
+        return [path for path in paths if path.name.endswith(suffix)]
+
+
+    def _pending_log_entries(channel_id=None):
+        state = _load_summarize_state()
+        entries = []
+        for path in _log_files_for_scope(channel_id):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue
+            try:
+                offset = int(state.get(str(path), 0) or 0)
+            except (TypeError, ValueError):
+                offset = 0
+            if offset > size:
+                offset = 0
+            if size <= offset:
+                continue
+            with path.open("rb") as f:
+                f.seek(offset)
+                pending = f.read().decode("utf-8", "replace")
+            entries.append(dict(path=str(path), name=path.name, offset=offset, size=size, pending=pending))
+        return entries
+
+
+    def _clear_pending_logs(channel_id=None):
+        state = _load_summarize_state()
+        changed = False
+        cleared = []
+        for path in _log_files_for_scope(channel_id):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue
+            try:
+                offset = int(state.get(str(path), 0) or 0)
+            except (TypeError, ValueError):
+                offset = 0
+            if offset > size:
+                offset = 0
+            removed = size - offset
+            if removed <= 0:
+                continue
+            try:
+                if offset == 0:
+                    path.unlink()
+                    if str(path) in state:
+                        state.pop(str(path), None)
+                        changed = True
+                else:
+                    with path.open("r+b") as f:
+                        f.truncate(offset)
+            except OSError:
+                logging.exception(f"failed to clear pending logs in {path}")
+                continue
+            cleared.append((path.name, removed))
+        if changed:
+            _save_summarize_state(state)
+        return cleared
+
+
+    def _log_pages(entries, page_chars=1500):
+        pages = []
+        for entry in entries or []:
+            text = entry.get("pending", "")
+            start = 0
+            while start < len(text):
+                end = min(len(text), start + page_chars)
+                if end < len(text):
+                    nl = text.rfind("\n", start, end)
+                    if nl > start + page_chars // 2:
+                        end = nl + 1
+                pages.append((entry, text[start:end]))
+                start = end
+        return pages
+
+
+    class LogPendingView(discord.ui.View):
+        def __init__(self, owner_id, channel_id, entries):
+            super().__init__(timeout=300)
+            self.owner_id = owner_id
+            self.channel_id = channel_id
+            self.entries = entries or []
+            self.pages = _log_pages(self.entries)
+            self.page = 0
+            self.message = None
+            self.prev_button = discord.ui.Button(label="◀ Prev", style=discord.ButtonStyle.secondary)
+            self.prev_button.callback = self._on_prev
+            self.next_button = discord.ui.Button(label="Next ▶", style=discord.ButtonStyle.secondary)
+            self.next_button.callback = self._on_next
+            self.push_button = discord.ui.Button(label="⬆ Push to vault", style=discord.ButtonStyle.success)
+            self.push_button.callback = self._on_push
+            self.clear_button = discord.ui.Button(label="🗑 Clear pending", style=discord.ButtonStyle.danger)
+            self.clear_button.callback = self._on_clear
+            for button in (self.prev_button, self.next_button, self.push_button, self.clear_button):
+                self.add_item(button)
+            self._sync_buttons()
+
+        def _sync_buttons(self):
+            has_pages = bool(self.pages)
+            self.prev_button.disabled = not has_pages or self.page <= 0
+            self.next_button.disabled = not has_pages or self.page >= len(self.pages) - 1
+            self.push_button.disabled = not has_pages
+            self.clear_button.disabled = not has_pages
+
+        def _refresh(self, entries):
+            self.entries = entries or []
+            self.pages = _log_pages(self.entries)
+            if self.page >= len(self.pages):
+                self.page = 0
+            self._sync_buttons()
+
+        def current_embed(self, status=None):
+            total_pending = sum(len(e.get("pending", "")) for e in self.entries)
+            embed = discord.Embed(title="📥 Vault logs pending distillation", color=discord.Color.blurple())
+            prefix = f"{status}\n\n" if status else ""
+            if self.pages:
+                entry, chunk = self.pages[self.page]
+                safe_chunk = chunk.replace("```", "``\u200b`")
+                embed.description = prefix + f"```\n{safe_chunk}\n```"
+                embed.set_footer(text=f"Page {self.page + 1}/{len(self.pages)} • {entry.get('name')} • bytes {entry.get('offset')}–{entry.get('size')} • {total_pending} pending chars in {len(self.entries)} file(s)")
+            else:
+                embed.description = prefix + "✅ Nothing is pending distillation right now."
+                embed.set_footer(text="0 pending chars")
+            return embed
+
+        async def _check_owner(self, interaction):
+            if interaction.user.id == self.owner_id:
+                return True
+            await interaction.response.send_message("This log view belongs to another user.", ephemeral=True)
+            return False
+
+        async def _on_prev(self, interaction):
+            if not await self._check_owner(interaction):
+                return
+            self.page = max(0, self.page - 1)
+            self._sync_buttons()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        async def _on_next(self, interaction):
+            if not await self._check_owner(interaction):
+                return
+            self.page = min(len(self.pages) - 1, self.page + 1) if self.pages else 0
+            self._sync_buttons()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        async def _on_push(self, interaction):
+            global _last_push_at
+            if not await self._check_owner(interaction):
+                return
+            if not self.pages:
+                return
+            await interaction.response.defer_update()
+            now = time.monotonic()
+            if now - _last_push_at < 60:
+                await interaction.edit_original_response(embed=self.current_embed(status="⏳ Push cooldown — a push already ran within the last minute."), view=self)
+                return
+            _last_push_at = now
+            try:
+                result = await asyncio.to_thread(_trigger_summarizer_job)
+            except Exception:
+                _last_push_at = 0.0
+                logging.exception("/log Push button failed to trigger summarizer")
+                await interaction.edit_original_response(embed=self.current_embed(status="⚠️ Push failed to start the summarizer job — see bot logs (kubectl -n llmcord logs deploy/llmcord)."), view=self)
+                return
+            job_name = result.get("job") or "?"
+            status_code = result.get("status")
+            if status_code == "already-running":
+                status = f"⏳ Summarizer already running (`{job_name}`) — no duplicate job started."
+            elif status_code == "complete" and result.get("new_lore"):
+                status = f"✅ Pushed with job `{job_name}` — new lore distilled into the vault."
+            elif status_code == "complete":
+                status = f"✅ Pushed with job `{job_name}` — job finished, no new durable facts added."
+            elif status_code == "failed":
+                status = f"❌ Summarizer job `{job_name}` failed — check `kubectl -n llmcord logs job/{job_name}`. Pending logs are unchanged."
+            else:
+                status = f"⌛ Summarizer job `{job_name}` is still running — check `kubectl -n llmcord get jobs` in a bit."
+            self._refresh(await asyncio.to_thread(_pending_log_entries, self.channel_id))
+            self.page = 0
+            self._sync_buttons()
+            await interaction.edit_original_response(embed=self.current_embed(status=status), view=self)
+
+        async def _on_clear(self, interaction):
+            if not await self._check_owner(interaction):
+                return
+            cleared = await asyncio.to_thread(_clear_pending_logs, self.channel_id)
+            self._refresh(await asyncio.to_thread(_pending_log_entries, self.channel_id))
+            self.page = 0
+            self._sync_buttons()
+            if cleared:
+                removed_total = sum(n for _name, n in cleared)
+                status = f"🗑 Cleared {removed_total} pending chars from {len(cleared)} log file(s). Already-distilled history kept; Discord server messages untouched."
+            else:
+                status = "Nothing was pending, so nothing was cleared."
+            await interaction.response.edit_message(embed=self.current_embed(status=status), view=self)
+
+        async def on_timeout(self):
+            for item in self.children:
+                item.disabled = True
+            if self.message is not None:
+                try:
+                    await self.message.edit(view=self)
+                except Exception:
+                    pass
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -604,6 +843,23 @@ data:
         else:
             text = f"⌛ The summarizer job `{job_name}` is still running; check `kubectl -n llmcord get jobs` in a bit."
         await interaction.followup.send(text)
+
+
+    @discord_bot.tree.command(name="log", description="Show vault logs pending distillation (paginated; Push/Clear buttons)")
+    async def log_command(interaction: discord.Interaction) -> None:
+        is_dm = interaction.channel is not None and interaction.channel.type == discord.ChannelType.private
+        channel_id = None if is_dm else (interaction.channel.id if interaction.channel is not None else None)
+        if not is_dm and channel_id not in load_listen_channels():
+            await interaction.response.send_message("Use /log in the vault (listen) channel or in a DM with the bot.", ephemeral=True)
+            return
+
+        entries = await asyncio.to_thread(_pending_log_entries, channel_id)
+        view = LogPendingView(owner_id=interaction.user.id, channel_id=channel_id, entries=entries)
+        await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=True)
+        try:
+            view.message = await interaction.original_response()
+        except Exception:
+            pass
 
 
     @discord_bot.event

@@ -139,6 +139,20 @@ Hand-writing story files is optional. The bot gathers context itself:
   that emoji, `!sticker <name>` sends that sticker. Only assets from
   guilds the bot is a member of are usable.
 
+- **`/log` viewer** — slash command (listen channel or DM; replies
+  are ephemeral to the invoker) showing *exactly* the log bytes still
+  pending distillation: the portion of each `/vault/logs/*.md` file
+  past the summarizer's recorded offset in
+  `/vault/.summarize-state.json`. In a guild channel it scopes to
+  that chat; in a DM it shows all chats. Pages of ~1,500 chars are
+  navigated with **◀ Prev / Next ▶** buttons (5-minute view timeout).
+  **⬆ Push to vault** runs the same summarizer job as `/push` and
+  refreshes the view; **🗑 Clear pending** discards only the pending
+  suffix for the scope — files are truncated to their distilled
+  offset (or deleted if nothing was distilled yet), already-distilled
+  history is kept, and **Discord server messages are never deleted**
+  (the bot only ever writes vault files).
+
 Files live on the `llmcord-vault` PVC (NFS, covered by the Restic media
 backup). Nothing here exposes a new service: logging is outbound-only
 Discord Gateway traffic the bot already receives.
