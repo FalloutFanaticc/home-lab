@@ -21,7 +21,9 @@
     ];
   };
   networking.defaultGateway = "192.168.0.1";
-  networking.nameservers = [ "192.168.0.1" ];
+  # Mirror prod guests' DNS (router 192.168.0.1 does not answer DNS
+  # queries from this host; DHCP guests get .42 + 1.1.1.1).
+  networking.nameservers = [ "192.168.0.42" "1.1.1.1" ];
 
   # Third HA server (2026-12-13): VM 124 on the steamdeck Proxmox host
   # (192.168.0.74), joining control's embedded-etcd cluster. The join
