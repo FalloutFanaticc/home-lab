@@ -70,7 +70,7 @@ data:
     def _vault_signature(story_dir):
         sig = []
         try:
-            for path in sorted(Path(story_dir).glob("*.md")):
+            for path in sorted(list(Path(story_dir).glob("*.md")) + list(Path(story_dir).glob("*.txt"))):
                 st = path.stat()
                 sig.append((str(path), st.st_mtime_ns, st.st_size))
         except OSError:
@@ -129,15 +129,16 @@ data:
         return ids
 
 
-    def append_vault_passive(new_msg) -> None:
+    def append_vault_passive(new_msg, attachments=None) -> None:
         try:
             log_dir = Path(VAULT_DIR) / "logs"
             log_dir.mkdir(parents=True, exist_ok=True)
             now = datetime.now().astimezone()
             channel_id = getattr(new_msg.channel, "id", "unknown")
             path = log_dir / f"{now:%Y-%m-%d}-{channel_id}.md"
+            att_line = f"\nAttachments: {', '.join(attachments)}\n" if attachments else ""
             entry = (f"\n\n## {now:%Y-%m-%d %H:%M:%S %Z} \u2014 {new_msg.author} (id {new_msg.author.id})\n\n"
-                     f"User: {new_msg.content}\n")
+                     f"User: {new_msg.content}\n{att_line}")
             with path.open("a", encoding="utf-8") as f:
                 f.write(entry)
         except Exception:
@@ -160,15 +161,66 @@ data:
             logging.exception("vault note append failed")
 
 
-    def append_vault_log(new_msg, response_text: str) -> None:
+    def _safe_filename(name: str) -> str:
+        base = Path(name).name
+        cleaned = "".join(c if c.isalnum() or c in "._-" else "_" for c in base).strip("._")
+        return cleaned[:120] or "file"
+
+
+    async def save_vault_attachments(new_msg) -> list:
+        """Persist message attachments into the vault.
+
+        Markdown/text files land in story/ (canon: the story loader picks
+        them up on the next message). Everything else lands in
+        attachments/. Returns vault-relative paths saved. Failures are
+        logged and skipped — attachments must never break the bot.
+        """
+        saved = []
+        if not getattr(new_msg, "attachments", None):
+            return saved
+        channel_id = getattr(new_msg.channel, "id", "unknown")
+        stamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+        for att in new_msg.attachments:
+            try:
+                if getattr(att, "size", 0) and att.size > 10_000_000:
+                    logging.warning(f"vault: skipping oversized attachment {att.filename} ({att.size} bytes)")
+                    continue
+                data = await att.read()
+            except Exception:
+                logging.exception(f"vault: failed to read attachment {getattr(att, 'filename', '?')}")
+                continue
+            fname = _safe_filename(getattr(att, "filename", "file") or "file")
+            is_text = fname.lower().endswith((".md", ".markdown", ".txt"))
+            folder_name = "story" if is_text else "attachments"
+            dest_name = f"{channel_id}-{fname}" if is_text else f"{channel_id}-{stamp}-{fname}"
+            folder = Path(VAULT_DIR) / folder_name
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                dest = folder / dest_name
+                counter = 2
+                while dest.exists():
+                    stem, suffix = Path(dest_name).stem, Path(dest_name).suffix
+                    dest = folder / f"{stem}-{counter}{suffix}"
+                    counter += 1
+                dest.write_bytes(data)
+                rel = f"{folder_name}/{dest.name}"
+                saved.append(rel)
+                logging.info(f"vault: saved attachment {fname} -> {rel} ({len(data)} bytes)")
+            except Exception:
+                logging.exception(f"vault: failed to save attachment {fname}")
+        return saved
+
+
+    def append_vault_log(new_msg, response_text: str, attachments=None) -> None:
         try:
             log_dir = Path(VAULT_DIR) / "logs"
             log_dir.mkdir(parents=True, exist_ok=True)
             now = datetime.now().astimezone()
             channel_id = getattr(new_msg.channel, "id", "unknown")
             path = log_dir / f"{now:%Y-%m-%d}-{channel_id}.md"
+            att_line = f"\nAttachments: {', '.join(attachments)}\n" if attachments else ""
             entry = (f"\n\n## {now:%Y-%m-%d %H:%M:%S %Z} \u2014 {new_msg.author} (id {new_msg.author.id})\n\n"
-                     f"User: {new_msg.content}\n\nBot: {response_text}\n")
+                     f"User: {new_msg.content}\n{att_line}\nBot: {response_text}\n")
             with path.open("a", encoding="utf-8") as f:
                 f.write(entry)
         except Exception:
@@ -257,15 +309,17 @@ data:
         in_vault_channel = (not is_dm) and new_msg.channel.id in load_listen_channels()
 
         if note_text and (is_dm or in_vault_channel):
+            saved_note_atts = await save_vault_attachments(new_msg)
             append_vault_note(new_msg, note_text)
             try:
-                await new_msg.reply("Saved to vault story/facts.md")
+                suffix = f" (+ {len(saved_note_atts)} file(s) saved to vault)" if saved_note_atts else ""
+                await new_msg.reply(f"Saved to vault story/facts.md{suffix}")
             except Exception:
                 pass
             return
 
         if in_vault_channel and discord_bot.user not in new_msg.mentions:
-            append_vault_passive(new_msg)
+            append_vault_passive(new_msg, await save_vault_attachments(new_msg))
             return
 
         if not is_dm and discord_bot.user not in new_msg.mentions:
@@ -296,6 +350,8 @@ data:
 
         if is_bad_user or is_bad_channel:
             return
+
+        saved_attachments = await save_vault_attachments(new_msg)
 
         provider_slash_model = curr_model
         provider, model = provider_slash_model.split("/", 1)
@@ -490,7 +546,7 @@ data:
             msg_nodes[response_msg.id].lock.release()
 
         if response_contents:
-            append_vault_log(new_msg, "".join(response_contents))
+            append_vault_log(new_msg, "".join(response_contents), saved_attachments)
 
         # Delete oldest MsgNodes (lowest message IDs) from the cache
         if (num_nodes := len(msg_nodes)) > MAX_MESSAGE_NODES:

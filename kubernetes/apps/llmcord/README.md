@@ -64,6 +64,16 @@ Hand-writing story files is optional. The bot gathers context itself:
 - **`!note <fact>`** — anyone in a listen channel (or DM) can type
   `!note The Duke of X married Y in 1843` and it is saved verbatim to
   `/vault/story/facts.md` with author + date, acknowledged in-channel.
+- **Attachments** — files attached to a message in a listen channel
+  (passive or `@mention`-triggered), in a `!note` message, or in a DM
+  to the bot are saved into the vault automatically (10 MB cap per
+  file): `.md`/`.markdown`/`.txt` uploads land in `/vault/story/`
+  (prefixed with the channel ID) and are picked up as canon on the
+  bot's next message — no restart and no manual upload needed. All
+  other files (images, PDFs, …) land in `/vault/attachments/` with a
+  timestamped name, and the vault log entry for that message records
+  `Attachments: story/…, attachments/…` so the bot knows what arrived.
+  Attachments outside listen channels/DMs are not saved.
 - **Daily distillation** — CronJob `llmcord-vault-summarizer` (04:00)
   sends only *new* log text since its last run to a cheap model
   (OpenRouter `gpt-4o-mini`, pennies/month at RP volume) and appends
