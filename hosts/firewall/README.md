@@ -1,18 +1,35 @@
-# Proxmox host firewall — Phase 2 preparation (NOT ENABLED)
+# Proxmox host firewall — Phase 2 (IMPLEMENTED 2026-12-13)
 
-Status: **activation in progress (2026-12-13)** — prerequisites below are
-done; hosts are enabled one at a time (grayson → pve → steamdeck) by
-adding `firewall: 1` to `datacenter.cfg` (pmxcfs-replicated) and
-restarting `pve-firewall` on that node only, each with a rollback timer
-(see Activation). Until a node's service is restarted it is unaffected
-even though the config file is cluster-wide.
+Status: **active on all three hosts** (verified: new SSH/API sessions,
+quorum 3/3, PBS, NFS fresh mounts, `scripts/verify-cluster.sh` PASS,
+Jellyfin int/ext Healthy).
 
-Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
-steamdeck 192.168.0.74 (joined after the initial audit; peer rules in
-`host.fw` include it). The shared `host.fw` replicates to all three
-nodes via pmxcfs. Steamdeck additionally runs on battery-backed mobile
-hardware — verify sleep/hibernate targets are masked before relying on
-it for guests.
+File model on PVE 9.3 (learned the hard way — the original draft put
+everything in `/etc/pve/firewall/host.fw` + `datacenter.cfg firewall: 1`,
+both wrong for 9.3):
+
+- **`/etc/pve/firewall/cluster.fw`** (this repo: `cluster.fw`) —
+  pmxcfs-replicated master switch + default policies
+  (`enable: 1`, `policy_in: DROP`, `policy_out: ACCEPT`). Datacenter.cfg
+  has no `firewall` key in 9.3 (schema rejects it).
+- **`/etc/pve/nodes/<nodename>/host.fw`** (this repo: `host.fw`) —
+  node-local host rules ([OPTIONS] accepts `enable: 1` only; policies
+  live in cluster.fw). Installed per node; changing the file makes
+  `pve-firewall` reload that node automatically (observed
+  2026-12-13: installing cluster.fw alone immediately DROPped input on
+  pve/steamdeck, which broke NFS mounts until their host.fw landed).
+
+Known deviation: PVE auto-adds the LAN /24 to the built-in `management`
+ipset and RETURNs 22/8006/3128/VNC/60000-60050 from ipset sources after
+our rules — i.e. those authenticated mgmt ports remain LAN-reachable
+(key/ticket auth still required; SSH is key-only since Phase 1). All
+other ports follow `host.fw` strictly (verified DROP). Overriding the
+management ipset is not supported cleanly (code unconditionally pushes
+the detected localnet), so this is accepted and documented.
+
+Cluster nodes: grayson 192.168.0.28, pve 192.168.0.35,
+steamdeck 192.168.0.74. Steamdeck sleep/hibernate targets are masked
+(`hosts/steamdeck/`), verified before it took VM 124.
 
 ## Listener inventory (verified 2026-12-13)
 
@@ -22,8 +39,8 @@ it for guests.
 | PVE API 8006 | * | * | pveproxy |
 | SPICE proxy 3128 | * | * | ticket-auth |
 | rpcbind 111 | 0.0.0.0+:: | 0.0.0.0+:: | grayson has no NFS server role |
-| NFS 2049 + mountd/statd | — | 0.0.0.0+:: **ephemeral ports** | exports restricted to .66/.67 at mountd layer |
-| Corosync | UDP 5405 (bound iface IP) | UDP 5405 | knet 5405–5412 peer-only in draft |
+| NFS 2049 + mountd/statd | — | 2049 + **pinned** 32766/32767 | exports restricted to .66/.67/.68 at mountd layer |
+| Corosync | UDP 5405 (bound iface IP) | UDP 5405 | knet 5405–5412 peer-only in host.fw |
 | Postfix 25, pvedaemon 85, chronyd 323 | 127.0.0.1 | 127.0.0.1 | loopback only ✓ |
 
 No existing iptables/nftables custom rules on either host (3-line
@@ -45,38 +62,43 @@ firewall flags stay 0** (see activation step 2).
    explicitly too; VM 118 and all CTs already had no flag. Guest
    protection rests on guest OS firewalls (NixOS guests ✓) + host rules.
 
-## Activation order (one host at a time: grayson → pve → steamdeck)
+## Activation procedure (used 2026-12-13, grayson → pve → steamdeck)
 
-Prereqs: prerequisites above verified; `host.fw` from this directory
-installed at `/etc/pve/firewall/host.fw` (pmxcfs replicates; confirm on
-all three nodes). Per node:
+Per node, with exactly **one** rollback timer (multiple concurrent
+timers + premature marker deletion caused a spurious auto-rollback
+during the first grayson attempt — arm one, touch the marker, and only
+delete it after confirming the timer PID has exited):
 
-1. Arm the rollback timer on the target node (auto-rollback unless the
-   OK marker appears within 240s):
+1. Install `cluster.fw` (replicated; do this first — it enables DROP
+   policy cluster-wide immediately, so install each node's `host.fw`
+   promptly after) and arm the timer on the target node:
 
    ```bash
    rm -f /root/fw-ok
-   nohup bash -c 'sleep 240; [ -f /root/fw-ok ] || { sed -i "/^firewall:/d" /etc/pve/datacenter.cfg; systemctl restart pve-firewall; }' >/var/log/fw-rollback.log 2>&1 &
+   nohup bash -c 'sleep 240; [ -f /root/fw-ok ] || { rm -f /etc/pve/nodes/$(hostname)/host.fw; systemctl restart pve-firewall; }' >/var/log/fw-rollback.log 2>&1 &
    ```
 
-2. Add `firewall: 1` to `/etc/pve/datacenter.cfg` (once, cluster-wide
-   file; other nodes unaffected until their own service restart), then
-   `systemctl restart pve-firewall` on the target node. Keep the
-   enabling SSH session open.
-3. Verify from the workstation with **new** connections: SSH to target,
-   `https://<target>:8006` reachable, peer SSH, `pvecm status` quorum,
-   `pvesm list pbss`, NFS fresh mount (pve step), VM/CT reachability,
-   and `scripts/verify-cluster.sh` + Jellyfin int/ext.
-4. On pass: `touch /root/fw-ok` on the target (disarms the timer;
-   remove the marker before the next host).
+2. Install `host.fw` → `/etc/pve/nodes/<nodename>/host.fw` on the target
+   (daemon auto-applies on pmxcfs change; `systemctl restart
+   pve-firewall` also fine). Keep the enabling SSH session open.
+3. Verify from the workstation with **new** connections: SSH,
+   `https://<target>:8006`, peer SSH, `pvecm status` quorum,
+   `pvesm list pbss`, NFS fresh mount, negative probe (non-listed
+   source/port DROP), `scripts/verify-cluster.sh`, Jellyfin int/ext.
+4. `touch /root/fw-ok`; confirm timer PID exited after expiry before
+   deleting the marker or moving to the next host.
 
 ## Rollback procedure
 
 ```bash
-# On either host (pmxcfs propagates datacenter.cfg):
-sed -i '/^firewall:/d' /etc/pve/datacenter.cfg
-systemctl restart pve-firewall
-# Optional: rm /etc/pve/firewall/host.fw to return to stock state.
+# Per-node off (target node):
+rm /etc/pve/nodes/<nodename>/host.fw
+systemctl restart pve-firewall   # only if auto-reload does not fire
+
+# Global off (any node; cluster.fw is replicated):
+sed -i 's/^enable: 1/enable: 0/' /etc/pve/firewall/cluster.fw
+systemctl restart pve-firewall   # repeat on each node
+# or: mv /etc/pve/firewall/cluster.fw /root/cluster.fw.off
 ```
 
 Host INPUT returns to ACCEPT within seconds; no guest restarts involved.

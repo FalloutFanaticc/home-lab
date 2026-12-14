@@ -1,0 +1,13 @@
+# INSTALLED 2026-12-13 at /etc/pve/firewall/cluster.fw (pmxcfs-replicated,
+# identical on grayson/pve/steamdeck). This is the cluster firewall master
+# switch + default policies on PVE 9.3 (datacenter.cfg `firewall: 1` is
+# invalid schema there). Host rules live in per-node host.fw (see host.fw
+# in this directory). nftables backend left at default (off/iptables);
+# note `nftables: 0` is rejected by the 9.3 parser, so it is omitted.
+# Rollback (global): set enable: 0 here (or move this file aside), then
+# restart pve-firewall on each node. Per-node rollback: remove that
+# node's host.fw and restart pve-firewall there.
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT

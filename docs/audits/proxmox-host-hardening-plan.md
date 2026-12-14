@@ -1,10 +1,10 @@
 # Proxmox Host Hardening — Proposed Implementation Plan
 
 **Status: Phase 1 (SSH) IMPLEMENTED + VERIFIED on grayson, pve, and
-steamdeck (2026-12-13). Phase 2 (firewall) ACTIVATION in progress since
-2026-12-13 (grayson → pve → steamdeck, per-node rollback timers;
-prerequisites NFS pinning + guest `firewall=0` done). Phases 3–6
-proposed.** Companion to
+steamdeck (2026-12-13). Phase 2 (firewall) IMPLEMENTED + VERIFIED on all
+three hosts (2026-12-13; `cluster.fw` master switch + per-node
+`host.fw` — see `hosts/firewall/README.md` for the PVE 9.3 file model
+and the management-ipset deviation). Phases 3–6 proposed.** Companion to
 `proxmox-host-security-audit.md` (evidence + findings H1–H3, M1–M7, L*).
 Every phase is independently verifiable and revertible; apply in order,
 one host at a time (grayson first — it holds control plane + PBS +
@@ -88,7 +88,7 @@ PBS prune job still scheduled. Rollback: `firewall: 0` in datacenter.cfg
   source). Alert on SSH failure bursts (Prometheus `node_systemd_unit_state`
   or Loki query → Alertmanager rule).
 
-## Phase 2 review (2026-12-13, prepared — NOT enabled)
+## Phase 2 review (2026-12-13, implemented same day)
 
 Draft ruleset: `hosts/firewall/host.fw` (single shared file — `/etc/pve/firewall`
 is pmxcfs-replicated, so per-host drafts were merged). Inventory and
@@ -127,14 +127,18 @@ Missing/overly-broad analysis:
 3. Confirm `pve-firewall` service behavior on first enable with a held
    SSH session + 240s auto-rollback timer (per README activation order).
 
-**Rollback:** remove `firewall: 1` from `/etc/pve/datacenter.cfg` +
+**Rollback:** remove the node's `host.fw` (per-node) or set
+`enable: 0` in `/etc/pve/firewall/cluster.fw` (global), then
 `systemctl restart pve-firewall` (seconds; no guest restarts).
+Note: PVE 9.3 has no datacenter.cfg `firewall:` key (schema rejects
+it) — cluster.fw `[OPTIONS] enable` is the master switch, discovered
+during activation when the first attempt silently applied nothing.
 
 ## Verification matrix (every phase)
 `scripts/verify-cluster.sh` PASS · Jellyfin int+ext Healthy · Flux True ·
 PBS backup completed post-change · `sshd -T` expected values · new SSH
 session with key (and password auth rejected) · PVE UI login from
-workstation · cluster quorum 2/2 · host MemAvailable sane.
+workstation · cluster quorum 3/3 · host MemAvailable sane.
 
 ## Explicitly out of scope
 No VLANs, no Proxmox networking/bridge changes, no guest restarts except

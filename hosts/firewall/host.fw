@@ -1,15 +1,13 @@
-# DRAFT — NOT APPLIED. Shared cluster host firewall for pve + grayson + steamdeck.
-# Target: /etc/pve/firewall/host.fw (pmxcfs-replicated, same on all nodes)
-# Enablement also requires `firewall: 1` in datacenter.cfg — see README.md
-# in this directory for the activation order and rollback procedure.
-# Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
-# steamdeck 192.168.0.74. K8s nodes: control .66, worker .67,
-# server3 .68 (VM 124 on steamdeck, third etcd member).
+# INSTALLED 2026-12-13 on all three nodes at
+# /etc/pve/nodes/<nodename>/host.fw (node-local, NOT replicated — install
+# per node). Companion: cluster.fw in this directory (replicated master
+# switch + policies at /etc/pve/firewall/cluster.fw). PVE 9.3 notes:
+# host.fw [OPTIONS] accepts enable/log levels only (policy_in/out are
+# cluster-level options in cluster.fw); datacenter.cfg has no firewall key.
+# Cluster nodes: grayson 192.168.0.28, pve 192.168.0.35, steamdeck 192.168.0.74.
+# K8s nodes: control .66, worker .67, server3 .68 (VM 124, etcd member).
 [OPTIONS]
-policy_in: DROP
-policy_out: ACCEPT
-log_level_in: nolog
-log_level_out: nolog
+enable: 1
 
 [RULES]
 # Loopback (host services on 127.0.0.1: pvedaemon 85, postfix 25)
