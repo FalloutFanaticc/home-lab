@@ -5,6 +5,13 @@ Cluster firewall is currently disabled (`datacenter.cfg` has no
 `firewall:` key, `pve-firewall` service active but inert), guest
 firewalls are mostly off, and host INPUT policy is ACCEPT.
 
+Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
+steamdeck 192.168.0.74 (joined after the initial audit; peer rules in
+`host.fw` include it). The shared `host.fw` replicates to all three
+nodes via pmxcfs. Steamdeck additionally runs on battery-backed mobile
+hardware — verify sleep/hibernate targets are masked before relying on
+it for guests.
+
 ## Listener inventory (verified 2026-12-13)
 
 | Service | grayson (.28) | pve (.35) | Notes |

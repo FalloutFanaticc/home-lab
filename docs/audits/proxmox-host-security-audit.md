@@ -1,8 +1,9 @@
 # Proxmox Host Security Audit (2026-12-13, read-only)
 
-Hosts audited: `pve` (192.168.0.35) and `proxmoxgrayson` (192.168.0.28) —
-the complete 2-node cluster (`pvecm status`: Nodes 2). No other Proxmox
-hosts exist in the infrastructure configuration. Method: read-only SSH
+Hosts audited: `pve` (192.168.0.35) and `proxmoxgrayson` (192.168.0.28),
+plus `steamdeck` (192.168.0.74), which joined the cluster on 2026-12-13
+after the initial audit (now a 3-node cluster, quorum 3/3). No other
+Proxmox hosts exist in the infrastructure configuration. Method: read-only SSH
 inspection (sshd effective config, listeners, PVE users/ACLs/tokens,
 firewall state, guest configs, storage, package state, journals).
 **No configuration was modified during this audit.** Secrets (key
@@ -88,6 +89,23 @@ listener binds without source restriction beyond the LAN itself.
 - Updates: **296 upgradable (92 security)** — the larger backlog;
   proxmox-ve meta-package one minor behind pve (9.1.0 vs 9.2.0;
   pve-manager identical 9.1.1).
+
+### steamdeck (192.168.0.74, added 2026-12-13)
+- Steam Deck hardware running Proxmox VE 9.3.1 (pve-manager 9.3.1, kernel
+  7.0.14-30-pve — newer than the 9.1.1/6.17 cluster; mixed-version cluster,
+  tolerated by PVE for management, align during patch phase). Uptime 24m
+  at audit; on AC power (battery 74%).
+- Posture mirrors a stock install: SSH root+password enabled (same H1),
+  rpcbind/API/SPICE listeners, no fail2ban/unattended-upgrades, INPUT
+  ACCEPT, only 28 upgradable packages (fresh install).
+- Root authorized_keys (11 lines) includes the same key set as the other
+  hosts (copied inventory) — including the stale `drill-extract` key also
+  lingering on grayson (M2 applies).
+- Storage: local-lvm 148G on internal NVMe (0% used, no guests yet),
+  pbss shared ✓. No guests configured yet.
+- For Phase 2: peer rules in the shared `host.fw` draft now include
+  .74 (corosync/migration/SSH/API); its battery-backed, mobile-hardware
+  nature makes sleep/hibernate masking worth verifying at activation.
 
 ## Prioritized findings
 
