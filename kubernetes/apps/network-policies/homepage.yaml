@@ -104,6 +104,20 @@ spec:
       ports:
         - protocol: TCP
           port: 80
+    # Traefik web entrypoint on the three K3s node IPs (HTTP-only
+    # *.home.lab widgets like radarr/sonarr resolve to .66/.67). Added
+    # 2026-12-14: ECONNREFUSED to node:80 after the HA rollout left
+    # Homepage widgets broken. No HTTPS widget route exists.
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.66/32
+        - ipBlock:
+            cidr: 192.168.0.67/32
+        - ipBlock:
+            cidr: 192.168.0.68/32
+      ports:
+        - protocol: TCP
+          port: 80
     # Service on .34:8787 (port was missing from the old /24 rule)
     - to:
         - ipBlock:

@@ -1,0 +1,22 @@
+# Controller keybindings for the homelab kiosk.
+# Reads the Steam Deck controller evdev interface and injects key combos
+# for tab switching, VT switching and the on-screen keyboard. Root is
+# needed only to open /dev/uinput; this is not a login session and does
+# not expose any network service or credential.
+[Unit]
+Description=Steam Deck controller keybindings
+After=homelab-control-center.service
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/python3 -u /usr/local/lib/homelab-dashboard/controller_keys.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

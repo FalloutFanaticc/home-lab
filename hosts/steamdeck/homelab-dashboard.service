@@ -1,11 +1,12 @@
-# Homelab dashboard on tty1 (Steam Deck built-in display).
+# Error/log TUI on tty2 (Steam Deck built-in display).
 # Installed at /etc/systemd/system/homelab-dashboard.service on steamdeck.
-# The service owns /dev/tty1 directly (getty@tty1 must be disabled);
-# tty2-tty6 remain normal getty logins. Nothing Requires this unit, so
-# PVE boot/operation never depends on it. Tokens via systemd credentials
-# (LoadCredential sources are root-only files in /etc/homelab-dashboard/).
+# The browser control center owns /dev/tty1 (cage + Chromium); this
+# service owns /dev/tty2 (Ctrl+Alt+F2), and getty@tty3 is the normal
+# Proxmox shell. Nothing Requires this unit, so PVE boot/operation
+# never depends on it. Tokens via systemd credentials (root-only files
+# in /etc/homelab-dashboard/).
 [Unit]
-Description=Homelab dashboard (tty1)
+Description=Homelab error/log TUI (tty2)
 After=basic.target
 StartLimitIntervalSec=60
 StartLimitBurst=10
@@ -14,7 +15,7 @@ StartLimitBurst=10
 User=dash
 Group=dash
 SupplementaryGroups=systemd-journal
-TTYPath=/dev/tty1
+TTYPath=/dev/tty2
 TTYReset=yes
 TTYVHangup=yes
 StandardInput=tty

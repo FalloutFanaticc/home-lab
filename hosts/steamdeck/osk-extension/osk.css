@@ -1,0 +1,21 @@
+.osk-toggle {
+  position: fixed; right: 12px; bottom: 12px; z-index: 2147483646;
+  width: 64px; height: 64px; border-radius: 14px;
+  background: #1e3446; color: #e5e9f0; border: 2px solid #88c0d0;
+  font-size: 34px; line-height: 1; touch-action: manipulation;
+}
+.osk-panel {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483645;
+  background: rgba(12, 18, 24, .96); color: #e5e9f0;
+  padding: 8px 6px 90px; border-top: 3px solid #88c0d0;
+  font-family: ui-monospace, monospace; touch-action: manipulation;
+}
+.osk-row { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
+.osk-key {
+  min-width: 76px; height: 62px; padding: 0 10px;
+  background: #2c3e50; color: #f0f4f8; border: 1px solid #4c6274;
+  border-radius: 8px; font-size: 24px; font-family: inherit;
+  touch-action: manipulation; user-select: none;
+}
+.osk-key:active { background: #4c6274; }
+.osk-key.osk-wide { min-width: 120px; font-size: 20px; }
