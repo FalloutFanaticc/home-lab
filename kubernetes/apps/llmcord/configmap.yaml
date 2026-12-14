@@ -416,14 +416,18 @@ data:
         base_url: http://localhost:8000/v1
 
     models:
-      openai/gpt-5.5:
-        reasoning_effort: high
-        verbosity: medium
+      # Default model (first entry) uses the operator's OpenRouter key
+      # from the llmcord-secrets Secret (OPENROUTER_API_KEY).
+      openrouter/openai/gpt-4o-mini:
 
       openrouter/~anthropic/claude-opus-latest:
         tools:
           - type: openrouter:web_search
           - type: openrouter:web_fetch
+
+      openai/gpt-5.5:
+        reasoning_effort: high
+        verbosity: medium
 
       ollama/llama4:
 
