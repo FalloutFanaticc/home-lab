@@ -35,6 +35,9 @@ spec:
             - /bin/sh
             - -c
             - pip install --no-cache-dir --target /tmp/pylibs -r /app/requirements.txt && PYTHONPATH=/tmp/pylibs HOME=/tmp exec python /app/llmcord.py
+          env:
+            - name: LLMCORD_VAULT
+              value: /vault
           envFrom:
             # Created manually by the operator (never in Git):
             #   kubectl -n llmcord create secret generic llmcord-secrets \
@@ -64,7 +67,12 @@ spec:
             - name: app
               mountPath: /app
               readOnly: true
+            - name: vault
+              mountPath: /vault
       volumes:
         - name: app
           configMap:
             name: llmcord-app
+        - name: vault
+          persistentVolumeClaim:
+            claimName: llmcord-vault

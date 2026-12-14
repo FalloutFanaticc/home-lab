@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llmcord-vault
+  namespace: llmcord
+  labels:
+    app.kubernetes.io/name: llmcord
+    app.kubernetes.io/part-of: personal
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-kubernetes
+  resources:
+    requests:
+      storage: 2Gi
