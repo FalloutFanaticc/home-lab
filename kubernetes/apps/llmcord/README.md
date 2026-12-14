@@ -130,7 +130,12 @@ Hand-writing story files is optional. The bot gathers context itself:
   - `delete` — matching lines are physically removed from the vault
     story and log files (cannot be undone; paraphrases already
     distilled elsewhere may remain — rescind those wordings too).
-  Registry: `/vault/rescinded.json`. Notes stay in the single
+  Registry: `/vault/rescinded.json`. Statement text is capped at
+  300 chars so pasting help/docs that start with `!rescind …` can't
+  execute accidentally. To *update* a fact: `!note` the new wording,
+  then `!rescind delete <old wording>` (newer `facts.md` lines
+  supersede older conflicting ones in context, but deleting the old
+  line is cleanest). Notes stay in the single
   append-only `story/facts.md` by design (one loader header,
   precise line-level rescind/delete); file uploads stay separate.
 - **Attachments** — files attached to a message in a listen channel

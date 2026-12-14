@@ -962,6 +962,8 @@ data:
         needle = parts[1].strip()
         if mode not in ("exclude", "delete", "chat") or not needle:
             return usage
+        if len(needle) > 300:
+            return f"Statement too long ({len(needle)} chars, max 300) — quote just the statement wording to rescind, not a whole passage or table."
         data = _load_rescinded()
         if verb == "unrescind":
             if mode == "delete":
@@ -1365,7 +1367,9 @@ data:
                 "conversation. Prefer them over any assumption. Do not contradict them or invent "
                 "details that conflict with them; if a detail is not in the vault, say so rather "
                 "than guessing. Files whose names start with 00- are human-authored canon "
-                "and win any conflict with auto-distilled files (a-distilled-lore.md)."
+                "and win any conflict with auto-distilled files (a-distilled-lore.md). "
+                "Within facts.md, entries are chronological: when two entries conflict, "
+                "the later (newer) entry supersedes the earlier one."
             )
             system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
 
