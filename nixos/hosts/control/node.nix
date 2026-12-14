@@ -5,15 +5,24 @@
 
   networking.hostName = "control";
 
-  # Kubernetes Secrets encryption at rest (K3s secrets-encrypt).
-  # Enabled via: k3s secrets-encrypt enable -> this flag + rebuild ->
-  # rotate-keys -> restart. The generated key material lives in
-  # /var/lib/rancher/k3s/server/cred/encryption-config.json on this
-  # VM's disk (covered by PBS backups of VM 121). SOPS in Git is a
-  # separate layer (secrets at rest in the repo), this encrypts the
-  # cluster's stored Secrets in the datastore.
-  environment.etc."rancher/k3s/config.yaml.d/50-secrets-encryption.yaml".text = ''
-    secrets-encryption: true
+  # Kubernetes Secrets encryption at rest: the drop-in now lives in
+  # nixos/modules/common.nix (all three HA servers must match). Key
+  # material lives in /var/lib/rancher/k3s/server/cred/ on this VM's
+  # disk (PBS-backed) and syncs to joining servers — never in Git.
+  #
+  # HA conversion (2026-12-13): clusterInit=true migrates this node's
+  # embedded SQLite datastore to embedded etcd on the next k3s restart
+  # (supported K3s procedure; worker + server3 then join as servers).
+  # Once an etcd datastore exists on disk the flag is a no-op.
+  services.k3s.clusterInit = true;
+
+  # Embedded etcd peer/client traffic from the other two servers only
+  # (2379 client, 2380 peer). LAN-wide openings are avoided.
+  networking.firewall.extraCommands = ''
+    iptables -I INPUT 1 -p tcp -s 192.168.0.67/32 --dport 2379 -j ACCEPT
+    iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 2379 -j ACCEPT
+    iptables -I INPUT 1 -p tcp -s 192.168.0.67/32 --dport 2380 -j ACCEPT
+    iptables -I INPUT 1 -p tcp -s 192.168.0.68/32 --dport 2380 -j ACCEPT
   '';
 
   networking.firewall.allowedTCPPorts = [

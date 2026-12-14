@@ -13,9 +13,11 @@ fail() { echo "FAIL  $*"; FAIL=1; }
 echo "== Nodes =="
 NODES=$(kubectl get nodes --no-headers 2>/dev/null | awk '{print $2}' | sort | uniq -c)
 echo "$NODES"
+TOTAL=$(kubectl get nodes --no-headers 2>/dev/null | wc -l)
+READY=$(kubectl get nodes --no-headers 2>/dev/null | grep -c Ready || true)
 kubectl get nodes --no-headers 2>/dev/null | grep -q "Ready" \
-  && [ "$(kubectl get nodes --no-headers 2>/dev/null | grep -c Ready)" = "2" ] \
-  && pass "both nodes Ready" || fail "node(s) not Ready"
+  && [ "$READY" = "$TOTAL" ] && [ "$TOTAL" = "3" ] \
+  && pass "all 3 HA server nodes Ready" || fail "node(s) not Ready or count != 3 (total=$TOTAL ready=$READY)"
 
 echo "== Flux =="
 for k in apps infrastructure flux-system; do
@@ -77,12 +79,18 @@ if [ -n "$NP" ]; then
     echo "  $LABEL age_s=${V:-MISSING}"
     [ -n "$V" ] && awk "BEGIN{exit !($V < 129600)}" && pass "backup fresh: $LABEL" || fail "backup stale/missing: $LABEL"
   done
+  # VM 124 (server3) is required-fresh only once the node exists.
+  if kubectl get node server3 >/dev/null 2>&1; then
+    V=$(curl -s --max-time 15 "$BASE/api/v1/query?query=backup_age_seconds%7Bsource%3D%22pbs%22%2Cvmid%3D%22124%22%7D" 2>/dev/null | grep -oE '"value":\[[^]]*\]' | head -1 | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1)
+    echo "  pbs124 age_s=${V:-MISSING}"
+    [ -n "$V" ] && awk "BEGIN{exit !($V < 129600)}" && pass "backup fresh: pbs124" || fail "backup stale/missing: pbs124"
+  fi
 fi
 
 echo "== PBS volumes (optional, needs SSH to grayson) =="
 if ssh -o BatchMode=yes -o ConnectTimeout=5 root@192.168.0.28 \
-    'pvesm list pbss' 2>/dev/null | grep -E "vm/(121|123)/" >/dev/null; then
-  pass "PBS has vm/121 and vm/123 backups"
+    'pvesm list pbss' 2>/dev/null | grep -E "vm/(121|123|124)/" >/dev/null; then
+  pass "PBS has vm/121, vm/123 and vm/124 backups"
 else
   warn "could not verify PBS volumes (SSH to grayson failed or missing)"
 fi
