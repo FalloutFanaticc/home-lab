@@ -80,7 +80,16 @@ Hand-writing story files is optional. The bot gathers context itself:
   durable facts to `/vault/story/a-distilled-lore.md`. Human files
   named `00-*.md` are canon and win conflicts; the distilled file is
   auto-generated and can err — spot-check it occasionally.
-  Manual run: `kubectl -n llmcord create job --from=cronjob/llmcord-vault-summarizer run-now`.
+  Manual run: `kubectl -n llmcord create job --from=cronjob/llmcord-vault-summarizer run-now`,
+  or the Discord **`/push`** slash command (in the listen channel or a
+  DM): it creates a `vault-push-*` Job from the same CronJob template
+  via the Kubernetes API using the bot pod's scoped ServiceAccount
+  (Role `llmcord-push`: get the CronJob, create/get/list Jobs in the
+  `llmcord` namespace only; egress to the three API servers on 6443 in
+  `apps/network-policies/llmcord.yaml`), polls it while deferring the
+  interaction, and replies with the outcome — new lore distilled, no
+  new facts, already running, or failed (with the `kubectl logs` hint).
+  A 60 s in-bot cooldown and an active-job check prevent duplicates.
 - **Authored canon** — drop your own `.md` files into `/vault/story/`
   any time (edit over NFS at the PVC path shown by
   `kubectl -n llmcord get pv`); the bot reloads them per message.

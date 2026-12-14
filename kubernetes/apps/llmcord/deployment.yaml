@@ -19,7 +19,11 @@ spec:
       labels:
         app.kubernetes.io/name: llmcord
     spec:
-      automountServiceAccountToken: false
+      # Token is required by the Discord /push command to create a
+      # summarizer Job via the K8s API; the Role is namespace-scoped
+      # to llmcord jobs/cronjob-read only (see rbac.yaml).
+      automountServiceAccountToken: true
+      serviceAccountName: llmcord
       dnsPolicy: ClusterFirst
       securityContext:
         seccompProfile:

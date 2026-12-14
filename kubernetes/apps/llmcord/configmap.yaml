@@ -376,6 +376,112 @@ data:
             logging.exception(f"failed to send sticker(s): {labels}")
             return []
 
+
+    # --- /push: trigger the vault summarizer CronJob (homelab patch) ---
+    # Uses the pod ServiceAccount token (scoped Role in the llmcord namespace:
+    # get cronjobs, create/get/list jobs) to create a Job from the daily
+    # CronJob's jobTemplate, then polls it. Stdlib only — no extra deps.
+    import json
+    import ssl
+    import time
+    import urllib.error
+    import urllib.request
+
+    _K8S_API_BASES = ["https://192.168.0.66:6443", "https://192.168.0.67:6443", "https://192.168.0.68:6443", "https://kubernetes.default.svc"]
+    _last_push_at = 0.0
+
+
+    def _k8s_namespace():
+        try:
+            return Path("/var/run/secrets/kubernetes.io/serviceaccount/namespace").read_text().strip() or "llmcord"
+        except OSError:
+            return "llmcord"
+
+
+    def _k8s_call(method, path, body=None):
+        token = Path("/var/run/secrets/kubernetes.io/serviceaccount/token").read_text().strip()
+        ctx = ssl.create_default_context(cafile="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
+        data = json.dumps(body).encode() if body is not None else None
+        headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        bases = []
+        override = os.environ.get("LLMCORD_K8S_API", "").strip().rstrip("/")
+        if override:
+            bases.append(override)
+        bases.extend(b for b in _K8S_API_BASES if b not in bases)
+        last_exc = None
+        for base in bases:
+            req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=10, context=ctx) as resp:
+                    return json.loads(resp.read().decode("utf-8") or "{}")
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = e.read().decode("utf-8", "replace")[:300]
+                except Exception:
+                    pass
+                raise RuntimeError(f"K8s API {method} {path} -> HTTP {e.code}: {detail}") from e
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                last_exc = e
+                continue
+        raise RuntimeError(f"K8s API {method} {path} unreachable on all endpoints: {last_exc}")
+
+
+    def _distilled_stamp():
+        try:
+            st = (Path(VAULT_DIR) / "story" / "a-distilled-lore.md").stat()
+            return (st.st_size, st.st_mtime_ns)
+        except OSError:
+            return None
+
+
+    def _trigger_summarizer_job():
+        # Synchronous (urllib + sleep polling); call via asyncio.to_thread.
+        ns = _k8s_namespace()
+        before = _distilled_stamp()
+        jobs = _k8s_call("GET", f"/apis/batch/v1/namespaces/{ns}/jobs?limit=50").get("items", []) or []
+        for job in jobs:
+            name = (job.get("metadata") or {}).get("name", "")
+            active = (job.get("status") or {}).get("active") or 0
+            if active and (name.startswith("vault-push-") or name.startswith("llmcord-vault-summarizer-")):
+                return {"status": "already-running", "job": name, "new_lore": False}
+        cronjob = _k8s_call("GET", f"/apis/batch/v1/namespaces/{ns}/cronjobs/llmcord-vault-summarizer")
+        job_spec = (((cronjob.get("spec") or {}).get("jobTemplate") or {}).get("spec") or {})
+        if not job_spec.get("template"):
+            raise RuntimeError("CronJob llmcord-vault-summarizer has no jobTemplate.spec.template")
+        body = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {
+                "generateName": "vault-push-",
+                "namespace": ns,
+                "labels": {
+                    "app.kubernetes.io/name": "llmcord",
+                    "app.kubernetes.io/part-of": "personal",
+                    "llmcord-push": "manual",
+                },
+            },
+            "spec": job_spec,
+        }
+        created = _k8s_call("POST", f"/apis/batch/v1/namespaces/{ns}/jobs", body)
+        job_name = (created.get("metadata") or {}).get("name", "")
+        logging.info(f"/push: created summarizer job {job_name}")
+        deadline = time.monotonic() + 150
+        while time.monotonic() < deadline:
+            job = _k8s_call("GET", f"/apis/batch/v1/namespaces/{ns}/jobs/{job_name}")
+            conditions = (job.get("status") or {}).get("conditions") or []
+            for cond in conditions:
+                if cond.get("status") != "True":
+                    continue
+                if cond.get("type") == "Complete":
+                    return {"status": "complete", "job": job_name, "new_lore": _distilled_stamp() != before}
+                if cond.get("type") == "Failed":
+                    return {"status": "failed", "job": job_name, "new_lore": _distilled_stamp() != before}
+            time.sleep(5)
+        return {"status": "timeout", "job": job_name, "new_lore": _distilled_stamp() != before}
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -432,6 +538,45 @@ data:
         choices += [Choice(name=f"○ {model}", value=model) for model in config["models"] if model != curr_model and curr_str.lower() in model.lower()]
 
         return choices[:25]
+
+
+    @discord_bot.tree.command(name="push", description="Run the vault summarizer CronJob now to distill new logs into lore")
+    async def push_command(interaction: discord.Interaction) -> None:
+        global _last_push_at
+
+        is_dm = interaction.channel is not None and interaction.channel.type == discord.ChannelType.private
+        if not is_dm and (interaction.channel is None or interaction.channel.id not in load_listen_channels()):
+            await interaction.response.send_message("Use /push in the vault (listen) channel or in a DM with the bot.", ephemeral=True)
+            return
+
+        now = time.monotonic()
+        if now - _last_push_at < 60:
+            await interaction.response.send_message("Already pushed just now — wait a minute before running /push again.", ephemeral=True)
+            return
+        _last_push_at = now
+
+        await interaction.response.defer(ephemeral=False)
+        try:
+            result = await asyncio.to_thread(_trigger_summarizer_job)
+        except Exception:
+            _last_push_at = 0.0
+            logging.exception("/push failed to trigger summarizer CronJob")
+            await interaction.followup.send("⚠️ /push failed to start the summarizer job. Check the bot logs (kubectl -n llmcord logs deploy/llmcord).")
+            return
+
+        job_name = result.get("job") or "?"
+        status = result.get("status")
+        if status == "already-running":
+            text = f"⏳ The summarizer is already running (`{job_name}`) — no duplicate job started."
+        elif status == "complete" and result.get("new_lore"):
+            text = f"✅ Pushed: ran the summarizer job `{job_name}` — new lore was distilled into the vault (`story/a-distilled-lore.md`)."
+        elif status == "complete":
+            text = f"✅ Pushed: ran the summarizer job `{job_name}` — no new durable facts since the last distillation."
+        elif status == "failed":
+            text = f"❌ The summarizer job `{job_name}` failed. Check its logs: `kubectl -n llmcord logs job/{job_name}`."
+        else:
+            text = f"⌛ The summarizer job `{job_name}` is still running; check `kubectl -n llmcord get jobs` in a bit."
+        await interaction.followup.send(text)
 
 
     @discord_bot.event

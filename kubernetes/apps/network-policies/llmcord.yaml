@@ -39,6 +39,19 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+    # Kubernetes API on the three HA members — only for the Discord
+    # /push command (Pod SA Role can create/poll summarizer Jobs in
+    # the llmcord namespace; see apps/llmcord/rbac.yaml).
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.66/32
+        - ipBlock:
+            cidr: 192.168.0.67/32
+        - ipBlock:
+            cidr: 192.168.0.68/32
+      ports:
+        - protocol: TCP
+          port: 6443
     # Optional LAN-hosted LLM servers (Ollama 11434, LM Studio 1234,
     # vLLM 8000) — only reachable if config.yaml points a provider there.
     - to:
