@@ -69,7 +69,12 @@ on OpenRouter chat models. Mitigations, in order:
    bot retries once non-streaming with an explicit rescue instruction
    and replaces the refusal in place (original kept if the retry also
    refuses). Watch for `refusal detected` / `refusal rescue succeeded`
-   in the pod logs.
+   in the pod logs. Streamed replies are additionally **buffered**
+   before first display (hold until >700 chars accumulated or finished
+   non-refusal), so a buffered refusal is never shown at all — the
+   rescue adjudication is the first visible reply, with the typing
+   indicator covering the brief delay. If both attempts refuse, the
+   buffered original is displayed rather than silence.
 3. **Fallback models** switchable with `/model`:
    `openrouter/nousresearch/hermes-4-405b` (low-refusal, $1/$3 per 1M)
    and `openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition`
