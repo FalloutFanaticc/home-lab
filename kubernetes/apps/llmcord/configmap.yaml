@@ -17,6 +17,7 @@ data:
     from datetime import datetime
     import logging
     import os
+    from pathlib import Path
     from typing import Any, Literal, Optional
 
     import discord
@@ -56,6 +57,66 @@ data:
 
 
     config = get_config()
+
+    # --- Homelab vault patch (local divergence from upstream) ---
+    # Story canon lives in Markdown files under $LLMCORD_VAULT/story and is
+    # reloaded (mtime-cached) into the system prompt on every message.
+    # Every exchange is appended to $LLMCORD_VAULT/logs/<date>-<channel>.md.
+    # Vault absence/failure must never break the bot.
+    VAULT_DIR = os.environ.get("LLMCORD_VAULT", "/vault")
+    _story_cache = {"sig": None, "text": ""}
+
+
+    def _vault_signature(story_dir):
+        sig = []
+        try:
+            for path in sorted(Path(story_dir).glob("*.md")):
+                st = path.stat()
+                sig.append((str(path), st.st_mtime_ns, st.st_size))
+        except OSError:
+            pass
+        return tuple(sig)
+
+
+    def load_story_context() -> str:
+        story_dir = Path(VAULT_DIR) / "story"
+        sig = _vault_signature(story_dir)
+        if sig == _story_cache["sig"]:
+            return _story_cache["text"]
+        parts = []
+        total = 0
+        for name, _mtime, _size in sig:
+            try:
+                text = Path(name).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            header = f"\n\n## From vault file: {Path(name).name}\n"
+            budget = 100000 - total - len(header)
+            if budget <= 0:
+                break
+            parts.append(header + text[:budget])
+            total += len(header) + len(text[:budget])
+        combined = "".join(parts).strip()
+        _story_cache.update(sig=sig, text=combined)
+        if combined:
+            logging.info(f"vault story context loaded: {len(combined)} chars from {len(sig)} file(s)")
+        return combined
+
+
+    def append_vault_log(new_msg, response_text: str) -> None:
+        try:
+            log_dir = Path(VAULT_DIR) / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            now = datetime.now().astimezone()
+            channel_id = getattr(new_msg.channel, "id", "unknown")
+            path = log_dir / f"{now:%Y-%m-%d}-{channel_id}.md"
+            entry = (f"\n\n## {now:%Y-%m-%d %H:%M:%S %Z} \u2014 {new_msg.author} (id {new_msg.author.id})\n\n"
+                     f"User: {new_msg.content}\n\nBot: {response_text}\n")
+            with path.open("a", encoding="utf-8") as f:
+                f.write(entry)
+        except Exception:
+            logging.exception("vault log append failed")
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -256,11 +317,20 @@ data:
 
         logging.info(f"Message received (user ID: {new_msg.author.id}, attachments: {len(new_msg.attachments)}, conversation length: {len(messages)}):\n{new_msg.content}")
 
-        if system_prompt := config.get("system_prompt"):
-            now = datetime.now().astimezone()
+        system_prompt = config.get("system_prompt") or ""
+        now = datetime.now().astimezone()
+        system_prompt = system_prompt.replace("{date}", now.strftime("%B %d %Y")).replace("{time}", now.strftime("%H:%M:%S %Z%z")).strip()
 
-            system_prompt = system_prompt.replace("{date}", now.strftime("%B %d %Y")).replace("{time}", now.strftime("%H:%M:%S %Z%z")).strip()
+        if story_context := load_story_context():
+            vault_header = (
+                "The following vault files are the canonical story/source-of-truth for this "
+                "conversation. Prefer them over any assumption. Do not contradict them or invent "
+                "details that conflict with them; if a detail is not in the vault, say so rather "
+                "than guessing."
+            )
+            system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
 
+        if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
 
         # Generate and send response message(s) (can be multiple if response is long)
@@ -338,6 +408,9 @@ data:
         for response_msg in response_msgs:
             msg_nodes[response_msg.id].text = "".join(response_contents)
             msg_nodes[response_msg.id].lock.release()
+
+        if response_contents:
+            append_vault_log(new_msg, "".join(response_contents))
 
         # Delete oldest MsgNodes (lowest message IDs) from the cache
         if (num_nodes := len(msg_nodes)) > MAX_MESSAGE_NODES:
