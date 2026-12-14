@@ -385,7 +385,7 @@ data:
           ]
         },
         {
-          "id": 13,
+          "id": 12,
           "type": "row",
           "title": "Kubernetes",
           "collapsed": true,
@@ -450,10 +450,10 @@ data:
             {
               "id": 8,
               "type": "table",
-              "title": "Workloads: desired vs ready",
+              "title": "Workloads: desired vs ready (+jobs)",
               "gridPos": {
                 "h": 8,
-                "w": 12,
+                "w": 24,
                 "x": 0,
                 "y": 29
               },
@@ -494,6 +494,24 @@ data:
                   "instant": true,
                   "range": false,
                   "format": "table"
+                },
+                {
+                  "expr": "kube_job_status_failed",
+                  "refId": "A",
+                  "datasource": "Prometheus",
+                  "legendFormat": "job failed {{namespace}}/{{job_name}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table"
+                },
+                {
+                  "expr": "kube_job_status_succeeded",
+                  "refId": "A",
+                  "datasource": "Prometheus",
+                  "legendFormat": "job succeeded {{namespace}}/{{job_name}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table"
                 }
               ],
               "fieldConfig": {
@@ -507,46 +525,6 @@ data:
             },
             {
               "id": 9,
-              "type": "table",
-              "title": "Jobs: failed / succeeded",
-              "gridPos": {
-                "h": 8,
-                "w": 12,
-                "x": 12,
-                "y": 29
-              },
-              "datasource": "Prometheus",
-              "targets": [
-                {
-                  "expr": "kube_job_status_failed",
-                  "refId": "A",
-                  "datasource": "Prometheus",
-                  "legendFormat": "failed {{namespace}}/{{job_name}}",
-                  "instant": true,
-                  "range": false,
-                  "format": "table"
-                },
-                {
-                  "expr": "kube_job_status_succeeded",
-                  "refId": "A",
-                  "datasource": "Prometheus",
-                  "legendFormat": "succeeded {{namespace}}/{{job_name}}",
-                  "instant": true,
-                  "range": false,
-                  "format": "table"
-                }
-              ],
-              "fieldConfig": {
-                "defaults": {
-                  "noValue": "No data"
-                },
-                "overrides": []
-              },
-              "options": {},
-              "maxDataPoints": 200
-            },
-            {
-              "id": 10,
               "type": "table",
               "title": "Pod health: phases, waiting, restarts",
               "gridPos": {
@@ -596,7 +574,7 @@ data:
               "description": "CrashLoopBackOff/ImagePullBackOff appear as waiting rows when present"
             },
             {
-              "id": 11,
+              "id": 10,
               "type": "timeseries",
               "title": "Namespace CPU & memory",
               "gridPos": {
@@ -648,7 +626,7 @@ data:
               "maxDataPoints": 200
             },
             {
-              "id": 12,
+              "id": 11,
               "type": "timeseries",
               "title": "Flux status",
               "gridPos": {
@@ -689,7 +667,7 @@ data:
           ]
         },
         {
-          "id": 18,
+          "id": 17,
           "type": "row",
           "title": "Proxmox VE",
           "collapsed": true,
@@ -701,7 +679,7 @@ data:
           },
           "panels": [
             {
-              "id": 14,
+              "id": 13,
               "type": "table",
               "title": "Hosts: availability, CPU, memory, rootfs",
               "gridPos": {
@@ -760,7 +738,7 @@ data:
               "description": "instance IPs for K8s nodes: .66=.28 grayson, .67=.35 pve, .68=.74 steamdeck"
             },
             {
-              "id": 15,
+              "id": 14,
               "type": "table",
               "title": "Guests by host",
               "gridPos": {
@@ -810,7 +788,7 @@ data:
               "description": "Guest presence from pve_guest_info; cpu/mem rows join by guest id"
             },
             {
-              "id": 16,
+              "id": 15,
               "type": "table",
               "title": "Storage pools: capacity & utilization",
               "gridPos": {
@@ -860,7 +838,7 @@ data:
               "maxDataPoints": 200
             },
             {
-              "id": 17,
+              "id": 16,
               "type": "stat",
               "title": "Cluster & exporter status",
               "gridPos": {
@@ -912,7 +890,7 @@ data:
           ]
         },
         {
-          "id": 22,
+          "id": 21,
           "type": "row",
           "title": "CrowdSec Security",
           "collapsed": true,
@@ -924,7 +902,7 @@ data:
           },
           "panels": [
             {
-              "id": 19,
+              "id": 18,
               "type": "stat",
               "title": "Security overview",
               "gridPos": {
@@ -983,7 +961,7 @@ data:
               "maxDataPoints": 200
             },
             {
-              "id": 20,
+              "id": 19,
               "type": "bargauge",
               "title": "Scenario breakdown",
               "gridPos": {
@@ -1024,7 +1002,7 @@ data:
               "maxDataPoints": 200
             },
             {
-              "id": 21,
+              "id": 20,
               "type": "timeseries",
               "title": "Activity & errors",
               "gridPos": {
@@ -1081,7 +1059,7 @@ data:
           ]
         },
         {
-          "id": 26,
+          "id": 25,
           "type": "row",
           "title": "Storage & Backups",
           "collapsed": true,
@@ -1093,7 +1071,7 @@ data:
           },
           "panels": [
             {
-              "id": 23,
+              "id": 22,
               "type": "timeseries",
               "title": "Filesystem & NFS",
               "gridPos": {
@@ -1145,7 +1123,7 @@ data:
               "maxDataPoints": 200
             },
             {
-              "id": 24,
+              "id": 23,
               "type": "table",
               "title": "Backups: freshness & integrity",
               "gridPos": {
@@ -1204,7 +1182,7 @@ data:
               "description": "Freshness does not prove restorability \u2014 use restore-test rows"
             },
             {
-              "id": 25,
+              "id": 24,
               "type": "table",
               "title": "PVC & backup storage capacity",
               "gridPos": {
@@ -1274,7 +1252,7 @@ data:
           ]
         },
         {
-          "id": 29,
+          "id": 28,
           "type": "row",
           "title": "Logs & Troubleshooting",
           "collapsed": true,
@@ -1286,7 +1264,7 @@ data:
           },
           "panels": [
             {
-              "id": 27,
+              "id": 26,
               "type": "logs",
               "title": "Recent errors (all workloads)",
               "gridPos": {
@@ -1318,7 +1296,7 @@ data:
               "description": "Bounded by job + instance variable; use time range to narrow"
             },
             {
-              "id": 28,
+              "id": 27,
               "type": "logs",
               "title": "Filtered log explorer",
               "gridPos": {
@@ -1352,7 +1330,7 @@ data:
           ]
         },
         {
-          "id": 33,
+          "id": 32,
           "type": "row",
           "title": "Monitoring & Alerts",
           "collapsed": true,
@@ -1364,7 +1342,7 @@ data:
           },
           "panels": [
             {
-              "id": 30,
+              "id": 29,
               "type": "table",
               "title": "Alerts summary",
               "gridPos": {
@@ -1404,7 +1382,7 @@ data:
               "maxDataPoints": 200
             },
             {
-              "id": 31,
+              "id": 30,
               "type": "timeseries",
               "title": "Target availability & failures",
               "gridPos": {
@@ -1443,7 +1421,7 @@ data:
               "description": "Targets down list is empty when healthy via Overview"
             },
             {
-              "id": 32,
+              "id": 31,
               "type": "stat",
               "title": "Monitoring components",
               "gridPos": {
