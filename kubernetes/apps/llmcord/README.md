@@ -84,6 +84,17 @@ Hand-writing story files is optional. The bot gathers context itself:
 - **Authored canon** — drop your own `.md` files into `/vault/story/`
   any time (edit over NFS at the PVC path shown by
   `kubectl -n llmcord get pv`); the bot reloads them per message.
+- **Custom emojis & stickers** — the bot inventories the server's
+  custom emojis/stickers (gateway cache, logged at startup) and lists
+  them in its prompt, so the GM can use them: replies written with
+  `:name:` shortcodes (or `[[emoji:name]]`) are rewritten to real
+  `<:name:id>` markup before sending, and a `[[sticker:Exact Name]]`
+  token in a reply is stripped and sent as a follow-up sticker message
+  (max 3/reply; failures are logged and never break the text reply).
+  Users can also drive this directly in a listen channel or DM:
+  `!emojis` / `!stickers` list what's available, `!emoji <name>` sends
+  that emoji, `!sticker <name>` sends that sticker. Only assets from
+  guilds the bot is a member of are usable.
 
 Files live on the `llmcord-vault` PVC (NFS, covered by the Restic media
 backup). Nothing here exposes a new service: logging is outbound-only

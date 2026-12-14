@@ -226,6 +226,156 @@ data:
         except Exception:
             logging.exception("vault log append failed")
 
+
+    # --- Custom emoji/sticker support (homelab patch) ---
+    # Server custom emojis are translated from :name: shortcodes (or
+    # [[emoji:name]] directives) into <:name:id> markup before sending.
+    # Stickers cannot be sent as text, so the model emits [[sticker:Name]]
+    # directives; they are stripped from the reply and sent as follow-up
+    # sticker messages. Failures are logged and never break the reply.
+    import re
+
+    _STICKER_RE = re.compile(r"\[\[\s*sticker\s*:\s*([^\]]+?)\s*\]\]", re.IGNORECASE)
+    _EMOJI_DIRECTIVE_RE = re.compile(r"\[\[\s*emoji\s*:\s*([A-Za-z0-9_]+)\s*\]\]", re.IGNORECASE)
+    _EMOJI_SHORTCODE_RE = re.compile(r"(?<![\w<:]):([A-Za-z0-9_]{2,32}):(?![\w>])")
+
+
+    def _asset_guilds(guild=None, guilds=None):
+        if guild is not None:
+            return [guild]
+        if guilds is not None:
+            return list(guilds)
+        try:
+            return list(discord_bot.guilds)
+        except Exception:
+            return []
+
+
+    def collect_server_assets(guild=None, guilds=None):
+        # Returns (emoji_by_exact_name, sticker_by_lowercased_name).
+        # First guild wins on duplicate emoji names.
+        emojis = {}
+        stickers = {}
+        for g in _asset_guilds(guild, guilds):
+            for e in (getattr(g, "emojis", None) or ()):
+                name = getattr(e, "name", "") or ""
+                if name and name not in emojis:
+                    emojis[name] = e
+            for s in (getattr(g, "stickers", None) or ()):
+                name = getattr(s, "name", "") or ""
+                if name and name.lower() not in stickers:
+                    stickers[name.lower()] = s
+        return emojis, stickers
+
+
+    def _find_emoji(emoji_by_name, wanted):
+        if not wanted:
+            return None
+        wanted = wanted.strip().strip(":")
+        if wanted in emoji_by_name:
+            return emoji_by_name[wanted]
+        for name, emoji in emoji_by_name.items():
+            if name.lower() == wanted.lower():
+                return emoji
+        return None
+
+
+    def find_sticker(sticker_by_lower, wanted):
+        if not wanted:
+            return None
+        needle = wanted.strip().strip(":").lower()
+        if not needle:
+            return None
+        if needle in sticker_by_lower:
+            return sticker_by_lower[needle]
+        candidates = []
+        for sticker in sticker_by_lower.values():
+            haystack = " ".join(str(getattr(sticker, a, "") or "") for a in ("name", "tags", "description")).lower()
+            if needle in haystack:
+                candidates.append(sticker)
+        return candidates[0] if len(candidates) == 1 else None
+
+
+    def translate_custom_emojis(text, emoji_by_name):
+        if not text or not emoji_by_name:
+            return text
+
+        def directive_sub(m):
+            emoji = _find_emoji(emoji_by_name, m.group(1))
+            return str(emoji) if emoji is not None else m.group(0)
+
+        def shortcode_sub(m):
+            emoji = _find_emoji(emoji_by_name, m.group(1))
+            return str(emoji) if emoji is not None else m.group(0)
+
+        text = _EMOJI_DIRECTIVE_RE.sub(directive_sub, text)
+        return _EMOJI_SHORTCODE_RE.sub(shortcode_sub, text)
+
+
+    def extract_sticker_names(text):
+        names = []
+        seen = set()
+        for m in _STICKER_RE.finditer(text or ""):
+            name = m.group(1).strip()
+            if name and name.lower() not in seen:
+                seen.add(name.lower())
+                names.append(name)
+        return names[:3]
+
+
+    def strip_sticker_directives(text):
+        if not text:
+            return text
+        cleaned = _STICKER_RE.sub("", text)
+        cleaned = "\n".join(line.rstrip() for line in cleaned.splitlines())
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        return cleaned.strip()
+
+
+    def clean_response_text(text, emoji_by_name):
+        return translate_custom_emojis(strip_sticker_directives(text), emoji_by_name)
+
+
+    def build_custom_assets_context(guild=None, guilds=None):
+        emojis, stickers = collect_server_assets(guild=guild, guilds=guilds)
+        if not emojis and not stickers:
+            return ""
+        parts = []
+        if emojis:
+            listing = ", ".join(":" + getattr(e, "name", "") + ":" for e in emojis.values())
+            parts.append("Server custom emojis you may use by writing them as :name: (they render as that custom emoji): " + listing)
+        if stickers:
+            listing = ", ".join(getattr(s, "name", "") for s in stickers.values())
+            parts.append("Server stickers you may send by including [[sticker:Exact Name]] in your reply (the token is removed and the sticker is sent as a follow-up message; at most 3 per reply): " + listing)
+        header = ("Custom emoji/sticker usage: use custom emojis and stickers sparingly and only when they fit the tone "
+                  "of the conversation or the user asks for one. Never invent emoji or sticker names that are not listed here.")
+        return header + "\n" + "\n".join(parts)
+
+
+    async def send_stickers_by_name(channel, names, guild=None, guilds=None, reply_to=None):
+        if not names:
+            return []
+        _, sticker_by_lower = collect_server_assets(guild=guild, guilds=guilds)
+        objs = []
+        labels = []
+        for name in list(names)[:3]:
+            sticker = find_sticker(sticker_by_lower, name)
+            if sticker is not None and sticker not in objs:
+                objs.append(sticker)
+                labels.append(getattr(sticker, "name", str(name)))
+        if not objs:
+            return []
+        try:
+            if reply_to is not None:
+                await reply_to.reply(stickers=objs)
+            else:
+                await channel.send(stickers=objs)
+            logging.info(f"sent sticker(s): {labels}")
+            return labels
+        except Exception:
+            logging.exception(f"failed to send sticker(s): {labels}")
+            return []
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -289,6 +439,12 @@ data:
         if client_id := config.get("client_id"):
             logging.info(f"\n\nBOT INVITE URL:\nhttps://discord.com/oauth2/authorize?client_id={client_id}&permissions=412317191168&scope=bot\n")
 
+        try:
+            _asset_emojis, _asset_stickers = collect_server_assets()
+            logging.info(f"custom assets available: {len(_asset_emojis)} emoji(s), {len(_asset_stickers)} sticker(s) across {len(discord_bot.guilds)} guild(s)")
+        except Exception:
+            logging.exception("custom asset inventory failed")
+
         await discord_bot.tree.sync()
 
 
@@ -316,6 +472,36 @@ data:
                 await new_msg.reply(f"Saved to vault story/facts.md{suffix}")
             except Exception:
                 pass
+            return
+
+        _cmd_parts = new_msg.content.strip().split(None, 1)
+        _cmd_word = _cmd_parts[0].lower() if _cmd_parts else ""
+        _cmd_arg = _cmd_parts[1].strip() if len(_cmd_parts) > 1 else ""
+        if _cmd_word in ("!emoji", "!emojis", "!sticker", "!stickers") and (is_dm or in_vault_channel):
+            _asset_guild = getattr(new_msg, "guild", None)
+            _emoji_by_name, _sticker_by_lower = collect_server_assets(guild=_asset_guild)
+            try:
+                if _cmd_word == "!emojis":
+                    _listing = ", ".join(str(e) for e in _emoji_by_name.values()) or "No custom emojis are available in this server."
+                    _listing = (_listing if len(_listing) <= 1900 else _listing[:1900] + " ...")
+                    await new_msg.reply(_listing)
+                elif _cmd_word == "!stickers":
+                    _listing = ", ".join(getattr(s, "name", "") for s in _sticker_by_lower.values()) or "No custom stickers are available in this server."
+                    _listing = (_listing if len(_listing) <= 1900 else _listing[:1900] + " ...")
+                    await new_msg.reply(f"Stickers: {_listing}")
+                elif _cmd_word == "!emoji":
+                    _emoji = _find_emoji(_emoji_by_name, _cmd_arg)
+                    await new_msg.reply(str(_emoji) if _emoji is not None else f"I don't have a custom emoji named '{_cmd_arg}'. Try !emojis")
+                else:
+                    _sent = await send_stickers_by_name(new_msg.channel, [_cmd_arg], guild=_asset_guild, reply_to=new_msg)
+                    if not _sent:
+                        await new_msg.reply(f"I couldn't send a sticker named '{_cmd_arg}'. Try !stickers")
+            except Exception:
+                logging.exception("custom asset command failed")
+                try:
+                    await new_msg.reply("Sorry, that custom emoji/sticker command failed.")
+                except Exception:
+                    pass
             return
 
         if in_vault_channel and discord_bot.user not in new_msg.mentions:
@@ -466,6 +652,9 @@ data:
             )
             system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
 
+        if assets_context := build_custom_assets_context(guild=getattr(new_msg, "guild", None)):
+            system_prompt = (system_prompt + "\n\n" + assets_context).strip()
+
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
 
@@ -481,6 +670,9 @@ data:
         else:
             max_message_length = 4096 - len(STREAMING_INDICATOR)
             embed = discord.Embed.from_dict(dict(fields=[dict(name=warning, value="", inline=False) for warning in sorted(user_warnings)]))
+
+        response_guild = getattr(new_msg, "guild", None)
+        response_emoji_by_name, _response_stickers = collect_server_assets(guild=response_guild)
 
         async def reply_helper(**reply_kwargs) -> None:
             reply_target = new_msg if not response_msgs else response_msgs[-1]
@@ -523,7 +715,8 @@ data:
                         is_good_finish = finish_reason != None and finish_reason.lower() in ("stop", "end_turn")
 
                         if start_next_msg or ready_to_edit or is_final_edit:
-                            embed.description = response_contents[-1] if is_final_edit else (response_contents[-1] + STREAMING_INDICATOR)
+                            _cleaned_current = clean_response_text(response_contents[-1], response_emoji_by_name)
+                            embed.description = _cleaned_current if is_final_edit else (_cleaned_current + STREAMING_INDICATOR)
                             embed.color = EMBED_COLOR_COMPLETE if msg_split_incoming or is_good_finish else EMBED_COLOR_INCOMPLETE
 
                             if start_next_msg:
@@ -536,17 +729,23 @@ data:
 
                 if use_plain_responses:
                     for content in response_contents:
-                        await reply_helper(view=LayoutView().add_item(TextDisplay(content=content)))
+                        await reply_helper(view=LayoutView().add_item(TextDisplay(content=clean_response_text(content, response_emoji_by_name))))
 
         except Exception:
             logging.exception("Error while generating response")
 
+        sticker_names = extract_sticker_names("".join(response_contents))
+        cleaned_response_contents = [clean_response_text(c, response_emoji_by_name) for c in response_contents]
+
         for response_msg in response_msgs:
-            msg_nodes[response_msg.id].text = "".join(response_contents)
+            msg_nodes[response_msg.id].text = "".join(cleaned_response_contents)
             msg_nodes[response_msg.id].lock.release()
 
-        if response_contents:
-            append_vault_log(new_msg, "".join(response_contents), saved_attachments)
+        if cleaned_response_contents:
+            append_vault_log(new_msg, "".join(cleaned_response_contents), saved_attachments)
+
+        if sticker_names:
+            await send_stickers_by_name(new_msg.channel, sticker_names, guild=response_guild, reply_to=(response_msgs[-1] if response_msgs else new_msg))
 
         # Delete oldest MsgNodes (lowest message IDs) from the cache
         if (num_nodes := len(msg_nodes)) > MAX_MESSAGE_NODES:
