@@ -619,7 +619,7 @@ data:
                 "overrides": [
                   {
                     "matcher": {
-                      "id": "byRegex",
+                      "id": "byRegexp",
                       "options": "mem .*"
                     },
                     "properties": [
@@ -1116,7 +1116,7 @@ data:
                 "overrides": [
                   {
                     "matcher": {
-                      "id": "byRegex",
+                      "id": "byRegexp",
                       "options": "nfs rpc/s .*"
                     },
                     "properties": [
