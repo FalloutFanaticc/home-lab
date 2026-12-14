@@ -3,5 +3,7 @@
 # are mapped in the panel's native 800x1280 portrait coordinates while
 # the compositor presents a landscape 1280x800 output.
 #
-# Matrix: x' = 1 - y, y' = x  (90° counter-clockwise in normalised coords)
-ACTION=="add|change", KERNEL=="event*", ATTRS{name}=="FTS3528:00 2808:1015", ENV{LIBINPUT_CALIBRATION_MATRIX}="0 -1 1 1 0 0"
+# Matrix: x' = y, y' = 1 - x  (90° clockwise in normalised coords).
+# The previous matrix produced a 180° inverted result (bottom-left tap
+# clicked top-right); this is the opposite rotation.
+ACTION=="add|change", KERNEL=="event*", ATTRS{name}=="FTS3528:00 2808:1015", ENV{LIBINPUT_CALIBRATION_MATRIX}="0 1 0 -1 0 1"
