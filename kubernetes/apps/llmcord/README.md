@@ -74,7 +74,11 @@ on OpenRouter chat models. Mitigations, in order:
    every attempt refuses). Watch for `refusal detected` /
    `refusal rescue succeeded with …` in the pod logs. The framing also
    covers historical extremist factions (e.g. Nazi Germany/Waffen-SS)
-   as in-world actors to adjudicate neutrally. Streamed replies are
+   as in-world actors to adjudicate neutrally, and insults directed
+   at the GM persona (ignore them, stay in-character — no therapist
+   tone). Image-bearing histories are retried text-only for the
+   text-only fallback models (they 404 on image input), with images
+   replaced by a placeholder. Streamed replies are
    additionally **buffered**
    before first display (hold until >700 chars accumulated or finished
    non-refusal), so a buffered refusal is never shown at all — the
