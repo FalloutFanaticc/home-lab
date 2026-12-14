@@ -76,7 +76,10 @@ on OpenRouter chat models. Mitigations, in order:
    covers historical extremist factions (e.g. Nazi Germany/Waffen-SS)
    as in-world actors to adjudicate neutrally, and insults directed
    at the GM persona (ignore them, stay in-character — no therapist
-   tone). Image-bearing histories are retried text-only for the
+   tone), and always give concrete numbers/estimates when asked
+   (never decline statistics for fictional scenarios). The refusal
+   detector also catches soft refusals (“I'm unable to provide…”).
+   Image-bearing histories are retried text-only for the
    text-only fallback models (they 404 on image input), with images
    replaced by a placeholder. Streamed replies are
    additionally **buffered**
