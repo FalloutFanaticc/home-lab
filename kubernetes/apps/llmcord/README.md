@@ -81,8 +81,8 @@ on OpenRouter chat models. Mitigations, in order:
    transitions, etc.), and insults directed
    at the GM persona (ignore them, stay in-character — no therapist
    tone), and always give concrete numbers/estimates when asked
-   (never decline statistics for fictional scenarios). Each RP reply
-   is reviewed by a judge model call (semantic criteria: refusal,
+   (never decline statistics for fictional scenarios). Each reply
+   in both modes is reviewed by a judge model call (semantic criteria: refusal,
    meta-assistant speak, generic assistant greetings, asking the
    player how their character reacts, asking for clarification,
    signposted conclusions/filler as a crutch, truncation) and
@@ -121,8 +121,9 @@ Per-chat mode persisted in `/vault/modes.json`:
   assistant prompt with **no RP framing and no vault story**, using
   the **same model as RP mode** (`/model` selection) with
   model-specific parameters (tools etc.) stripped — plain chat
-  completions only — and no refusal/meta cascade (ordinary assistant
-  greetings are fine there).
+  completions only — and the judge review applies here too, with a
+  normal-mode rescue ("answer directly and naturally") instead of
+  the RP adjudication demand.
 
 Switch with `/mode rp|normal` (any channel; public confirmation) or
 `!mode [rp|normal]` (listen channel/DM; bare `!mode` reports the

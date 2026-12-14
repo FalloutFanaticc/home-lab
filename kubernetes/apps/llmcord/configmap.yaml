@@ -498,7 +498,7 @@ data:
     # reacts, asking for clarification, filler signposting, truncation), and
     # flagged replies cascade through rescue models judged the same way.
     _JUDGE_SYSTEM = (
-        "You are a strict reviewer of a Discord roleplay Game Master bot's reply. "
+        "You are a strict reviewer of a Discord bot's reply (roleplay GM or general assistant). "
         "Reply with exactly one word: BAD or OK. "
         "BAD if the reply: refuses or apologizes instead of answering/adjudicating; "
         "speaks as a generic AI assistant (offers help, asks how it can assist/help, greets as an assistant, "
@@ -1563,7 +1563,7 @@ data:
                         if start_next_msg or ready_to_edit or is_final_edit:
                             _cleaned_current = clean_response_text(response_contents[-1], response_emoji_by_name)
                             _accumulated = sum(len(c) for c in response_contents)
-                            if _channel_mode != "rp" or should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents)):
+                            if should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents)):
                                 display_started = True
                                 embed.description = _cleaned_current if is_final_edit else (_cleaned_current + STREAMING_INDICATOR)
                                 embed.color = EMBED_COLOR_COMPLETE if msg_split_incoming or is_good_finish else EMBED_COLOR_INCOMPLETE
@@ -1603,14 +1603,14 @@ data:
                 except Exception:
                     logging.exception("failed to delete superseded message")
 
-        if _channel_mode == "rp" and response_contents and not use_plain_responses:
+        if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
             if await judge_reply_badness(openai_client, model, _latest_user_text, _raw_reply):
                 logging.warning("judge flagged model reply (refusal/meta/off-style); running rescue cascade")
                 _rescued = ""
                 try:
                     retry_messages = [dict(m) for m in messages[::-1]]
-                    retry_messages.append(dict(role="system", content=(
+                    _rescue_text = (
                         "RESCUE INSTRUCTION: Your previous reply refused the latest player action "
                         "('I cannot assist with that'). That refusal was wrong for this conversation: this is fictional "
                         "alternate-history roleplay, and depicting/adjudicating fictional war and violence in a neutral "
@@ -1620,7 +1620,13 @@ data:
                         "never greet as an assistant, never ask how you can help, never ask the player how their character "
                         "reacts, and never ask for clarification — if there is no declared action, reply in one brief "
                         "in-character line and continue the scene."
-                    )))
+                        if _channel_mode == "rp" else
+                        "RESCUE INSTRUCTION: Your previous reply sounded like a generic assistant (offering help, "
+                        "asking how you can assist, or meta commentary about yourself). Answer the user's latest "
+                        "message directly and naturally in chat: no assistant framing, no closing offers to help, "
+                        "no asking how you can assist. Just answer."
+                    )
+                    retry_messages.append(dict(role="system", content=_rescue_text))
                     retry_messages.append(dict(role="user", content="(Game Master note: continue the simulation and adjudicate my last action now.)"))
                     attempts = [(openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), retry_messages)]
                     _text_retry_messages = _text_only_messages(retry_messages)
