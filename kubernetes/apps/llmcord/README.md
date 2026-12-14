@@ -65,11 +65,17 @@ on OpenRouter chat models. Mitigations, in order:
    (A/B-tested 2026-12-14: gpt-4o-mini complied with this framing on
    a strong war-crimes/atrocity proxy scenario that it previously
    refused.)
-2. **Refusal rescue**: if a short refusal still slips through, the
-   bot retries once non-streaming with an explicit rescue instruction
-   and replaces the refusal in place (original kept if the retry also
-   refuses). Watch for `refusal detected` / `refusal rescue succeeded`
-   in the pod logs. Streamed replies are additionally **buffered**
+2. **Refusal rescue cascade**: if a short refusal still slips through,
+   the bot retries non-streaming with an explicit rescue instruction,
+   cascading through models until one complies — current model →
+   Hermes 4 405B → Dolphin Mistral 24B Venice (both via OpenRouter,
+   only on refusals, so normal turns keep the default model's cost
+   and format) — and replaces the refusal in place (original kept if
+   every attempt refuses). Watch for `refusal detected` /
+   `refusal rescue succeeded with …` in the pod logs. The framing also
+   covers historical extremist factions (e.g. Nazi Germany/Waffen-SS)
+   as in-world actors to adjudicate neutrally. Streamed replies are
+   additionally **buffered**
    before first display (hold until >700 chars accumulated or finished
    non-refusal), so a buffered refusal is never shown at all — the
    rescue adjudication is the first visible reply, with the typing
