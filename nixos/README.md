@@ -4,13 +4,14 @@ NixOS is the guest-operating-system layer for the VMs running under Proxmox. The
 
 ## Hosts
 
-- `hosts/control/`: NixOS VM at `192.168.0.66`, running the K3s server/control plane.
-- `hosts/worker/`: NixOS VM at `192.168.0.67`, joined as a K3s agent.
-- `modules/common.nix`: shared guest configuration.
+- `hosts/control/`: NixOS VM 121 (grayson) at `192.168.0.66`, K3s server (embedded etcd member; first server).
+- `hosts/worker/`: NixOS VM 123 (pve) at `192.168.0.67`, K3s server (embedded etcd member; converted from agent 2026-12-13).
+- `hosts/server3/`: NixOS VM 124 (steamdeck) at `192.168.0.68`, K3s server (embedded etcd member; fresh-built 2026-12-13).
+- `modules/common.nix`: shared guest configuration (incl. HA-critical `secrets-encryption` + `tls-san` drop-ins).
 
 These RFC1918 addresses and host roles are visible in this public repository. They are not public Internet addresses.
 
-Both nodes are active cluster members. This is a single-control-plane K3s cluster, not an HA deployment.
+All three nodes are active K3s servers with embedded etcd (HA, quorum 2/3). Any single server loss is tolerated; see `docs/runbooks/dr-rebuild.md` for datastore conversion, etcd snapshot/restore notes, and the fresh-build procedure.
 
 ## Configuration changes
 

@@ -19,8 +19,8 @@ Persistent data remains on the existing NFS-backed PVCs: Prometheus 10Gi, Grafan
 
 Prometheus scrapes:
 - Itself, Alertmanager, Loki, and Alloy.
-- Proxmox hosts `192.168.0.35` and `192.168.0.28` through pve-exporter.
-- K3s nodes `192.168.0.66:8080` and `192.168.0.67:8080` through the cAdvisor DaemonSet.
+- Proxmox hosts `192.168.0.35`, `192.168.0.28`, and `192.168.0.74` (steamdeck, since 2026-12-13) through pve-exporter.
+- K3s nodes `192.168.0.66:8080`, `192.168.0.67:8080`, and `192.168.0.68:8080` through the cAdvisor DaemonSet. Prometheus is pinned to `control` (monitoring ingress NetPolicies only allow traefik/intra-namespace sources; NodePort access needs same-node delivery) — guest firewalls allow :9100/:8080 scrapes peer-to-peer regardless of placement.
 - Legacy Docker-host cAdvisor endpoints `192.168.0.20:8080` and `192.168.0.34:8080`.
 - CrowdSec LAPI at `192.168.0.27:6060`.
 

@@ -10,7 +10,7 @@ This directory contains the Kubernetes resources reconciled by Flux in the `home
 
 ## Current cluster
 
-The cluster consists of `control` (`192.168.0.66`, K3s server) and `worker` (`192.168.0.67`, K3s agent). It is not highly available because it has a single control-plane node. These RFC1918 addresses are operational values and are publicly visible in this repository.
+The cluster consists of three K3s servers with embedded etcd (HA since 2026-12-13): `control` (`192.168.0.66`, VM 121 on grayson), `worker` (`192.168.0.67`, VM 123 on pve), and `server3` (`192.168.0.68`, VM 124 on steamdeck). Any single member loss is tolerated. These RFC1918 addresses are operational values and are publicly visible in this repository.
 
 Flux tracks `FalloutFanaticc/home-lab` on `main` over anonymous HTTPS. A merge to `main` may be applied automatically; inspect Flux reconciliation status after every deployment-related change.
 

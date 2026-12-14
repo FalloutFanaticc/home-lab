@@ -2,14 +2,29 @@
 
 Companion runbooks: `pbs-recovery.md` (backup systems), `flux-bootstrap-recovery.md` (Flux itself), `public-edge.md` (public traffic). Automation: `scripts/bootstrap-flux.sh`, `scripts/verify-cluster.sh`, `scripts/restore-restic.sh`, plus the hypervisor timers in `hosts/pve/`.
 
-**Tested vs documented.** PBS restore-to-boot is *tested* (VM 121 and 123, 2026-12-12/13: restore → boot → guest-agent ping → destroy clone). Fresh VM creation from a NixOS build is *documented but not executed end-to-end* (no spare capacity to rehearse it) — treat the first real rebuild as a drill and expect to debug small items (image filename, token copy). Flux bootstrap is scripted and dry-run tested; the script was not run against a from-scratch cluster.
+**Tested vs documented.** PBS restore-to-boot is *tested* (VM 121 and 123, 2026-12-12/13: restore → boot → guest-agent ping → destroy clone). Fresh VM creation from a NixOS build is *tested end-to-end twice* (VM 998 drill and VM 124 server3, 2026-12-13: ISO + `nixos-install` → boot → cluster join). Flux bootstrap is scripted and dry-run tested; the script was not run against a from-scratch cluster.
+
+## HA topology (since 2026-12-13) — embedded etcd, 3 servers
+
+| K3s node | VM | Proxmox host | Node IP | Role |
+|---|---|---|---|---|
+| control | 121 | grayson (.28) | 192.168.0.66 | server, etcd member (first server) |
+| worker | 123 | pve (.35) | 192.168.0.67 | server, etcd member (ex-agent) |
+| server3 | 124 | steamdeck (.74) | 192.168.0.68 (static) | server, etcd member (fresh-built) |
+
+- **Datastore conversion (done 2026-12-13):** control was converted SQLite → embedded etcd with the supported procedure (`services.k3s.clusterInit = true` + rebuild/restart; `state.db.migrated` marker). Pre-conversion backups taken first: fresh PBS vzdumps of 121+123 and a cold tar of control's `db/` + server token + `cred/encryption-config.json` relayed to grayson `/root/k3s-pre-etcd-backup-20261213-1730/` (sha256-verified). server3 joined second, worker converted agent→server last. `secrets-encryption` (AES-CBC, `reencrypt_finished`) and `tls-san` (all three IPs/hostnames) live in `nixos/modules/common.nix` so all members match; the encryption key syncs to joining servers automatically.
+- **Backups:** PBS nightly job now covers VM 124 as well (all three VMs); `backup-watchdog` pushes `backup_age_seconds{vmid="124"}`. K3s scheduled etcd snapshots run every 12h (retention 5) per member under `/var/lib/rancher/k3s/server/db/snapshots/`; on-demand: `k3s etcd-snapshot save` in any server guest. **Restore warning (K3s docs): the snapshot is only usable with the same server token** (`/var/lib/rancher/k3s/server/token`) — PBS disk restore remains the preferred full-node recovery because it carries token + encryption config + snapshots together. Etcd-snapshot restore (`k3s etcd-snapshot restore`) is for total-cluster loss when PBS is unavailable.
+- **Failure behaviour (verified 2026-12-13):** stopping k3s on server3 → node NotReady at ~50s, API on control/worker unaffected, Flux stays True; restart rejoins cleanly. Quorum is 2/3.
+- **server3 fresh-build specifics (differences from the VM 998 drill):** custom minimal ISO built from the repo's nixpkgs with SSH pubkey (unsigned → VM EFI disk uses `pre-enrolled-keys=0`; Secure Boot off only matters for this VM), install via SSH-driven `nixos-install`, real hardware config from in-guest `nixos-generate-config` (by-UUID; the by-label stub fails in initrd — do not reuse labels), static `192.168.0.68` in NixOS, DNS must be `192.168.0.42` + `1.1.1.1` (router .1 doesn't answer DNS for this host), `.68` added to pve NFS exports before first boot, token relayed guest-to-guest via ephemeral keypair (never printed). VM shape: 2 sockets × 2 cores, 4096 MiB (`balloon: 4096` = no shrink), 32G virtio-scsi, q35 + OVMF, `onboot=1`.
 
 ## Scenario A — one VM lost, hypervisors + PBS healthy (preferred path)
 
 Fastest and safest: restore from PBS (preserves disks, tokens, cluster state, secrets exactly).
 
 ```bash
-# VM 123 (worker) lives on pve (192.168.0.35); VM 121 (control) on grayson (192.168.0.28)
+# VM 123 (worker) lives on pve (192.168.0.35); VM 121 (control) on grayson (192.168.0.28);
+# VM 124 (server3) on steamdeck (192.168.0.74). With 3 etcd members, losing one VM
+# does not lose quorum — restore it at leisure; losing two requires PBS/snapshot restore.
 pvesm list pbss | grep vm/123/            # pick latest
 qmrestore pbss:backup/vm/123/<latest> 123 --storage local-lvm
 qm start 123
@@ -30,17 +45,17 @@ ls -l result/   # qcow2 disk image + run script (verify the .qcow2 filename)
 
 Create the VM on the target hypervisor with the production shape (values from the live configs, 2026-12-13):
 
-| Setting | VM 121 control (grayson) | VM 123 worker (pve) |
-|---|---|---|
-| cores / sockets | 2 / 2 | 2 / 2 |
-| memory | 8080 | 8080 |
-| machine / bios | (pc/i440fx default is fine; live VM uses ovmf) | `machine: q35`, `bios: ovmf` |
-| cpu | `x86-64-v2-AES` | `x86-64-v2-AES` |
-| disk | 32G virtio-scsi (`scsi0`, iothread=1) | 44G virtio-scsi (`scsi0`, iothread=1) |
-| efi | `efidisk0` 4M ms-cert2023 pre-enrolled | same |
-| nic | virtio, vmbr0, firewall=1, **keep the original MAC** | virtio, vmbr0, firewall=1, keep original MAC |
-| agent | `agent: enabled=1` | `agent: enabled=1` |
-| passthrough | — | `hostpci0: 0000:00:02.0,pcie=1` (Intel iGPU, VAAPI) |
+| Setting | VM 121 control (grayson) | VM 123 worker (pve) | VM 124 server3 (steamdeck) |
+|---|---|---|---|
+| cores / sockets | 2 / 2 | 2 / 2 | 2 / 2 |
+| memory | 8080 | 8080 | 4096 (`balloon: 4096`) |
+| machine / bios | (pc/i440fx default is fine; live VM uses ovmf) | `machine: q35`, `bios: ovmf` | `machine: q35`, `bios: ovmf` |
+| cpu | `x86-64-v2-AES` | `x86-64-v2-AES` | `x86-64-v2-AES` |
+| disk | 32G virtio-scsi (`scsi0`, iothread=1) | 44G virtio-scsi (`scsi0`, iothread=1) | 32G virtio-scsi (`scsi0`, iothread=1) |
+| efi | `efidisk0` 4M ms-cert2023 pre-enrolled | same | `efidisk0` 4M `pre-enrolled-keys=0` (custom ISO is unsigned; Secure Boot off for this VM) |
+| nic | virtio, vmbr0, firewall=1, **keep the original MAC** | virtio, vmbr0, firewall=1, keep original MAC | virtio, vmbr0, firewall=1 (MAC BC:24:11:40:50:DE), static .68 in NixOS |
+| agent | `agent: enabled=1` | `agent: enabled=1` | `agent: enabled=1` |
+| passthrough | — | `hostpci0: 0000:00:02.0,pcie=1` (Intel iGPU, VAAPI) | — |
 
 ```bash
 qm create 123 --name nix-apps-k8s --cores 2 --sockets 2 --memory 8080 --cpu x86-64-v2-AES \
@@ -86,6 +101,7 @@ Order matters; do not parallelize blindly:
 - **Fresh-build test: PASS (2026-12-13).** Built VM 998 (pve, 4 GiB, no balloon) from the NixOS ISO + `nixos-install` using only this Git repo (partitioning mirror prod hardware-config: ESP + swap + btrfs @/@home/@nix; generated hardware-configuration injected). Boot → fresh single-node K3s Ready in ~1 min. Flux bootstrap (vendored gotk + SOPS age key from operator-placed file, contents never printed) reconciled infrastructure + apps at HEAD. Jellyfin config restored from a PBS-backup extraction (selective tar of the config PV from a disposable clone, transferred via hypervisor relay) → `Healthy`, ServerId identical to prod, wizard-completed. Clean-path timing ≈ 15–20 min boot→verified app (excluding image build/download). **nixos-generators images hang pre-console on this QEMU/PVE combination** (across GRUB/systemd-boot, scsi/virtio-blk, q35/i440fx, CPU models, 4/8 GiB — kernel loads then HLTs with no console output; prod initrd is 27MB classic vs generators ~140MB UKI): do not use generators for rebuilds here; ISO + nixos-install is the proven path.
   Manual steps the test exposed (all must be in the procedure): (1) operator places SOPS age key file; bootstrap creates `sops-age` with key name **`age.agekey`** (any other name silently fails decryption); (2) temporarily add the fresh/restored node IP to NFS exports on pve (recovery reusing `.66/.67` needs nothing); (3) control must land on `192.168.0.66` (DHCP reservation or static override post-install — fresh DHCP gave `.72`, which works for a test but worker `serverAddr` hardcodes `.66` in real rebuilds); (4) create the `duckdns-token` Secret in kube-system (ACME renewals); (5) create the CrowdSec bouncer key secret after LAPI first reconciles (`scripts/bootstrap-flux.sh --skip-bouncer` then manual); (6) two-node manifests pin some workloads to hostname `worker`/GPU — single-node test needed temporary patch + Flux suspend (in a real two-node rebuild this is a non-issue); (7) 4 GiB single node cannot fit the full stack simultaneously — for a real rebuild use two nodes ≥8 GiB as prod, or accept pod churn on one node.
   Git fixes landed from this test: security-audit + media Middlewares moved under apps ownership (fresh-bootstrap namespace deadlock), apps Kustomization gained the `crowdsec-bouncer` substitution (b8cca04, ee46571).
+- **HA conversion + server3 build: PASS (2026-12-13).** Control converted SQLite→etcd in place (`clusterInit`, cold-tar + PBS backups first), server3 fresh-built on steamdeck via custom SSH-enabled ISO (Secure Boot off for the unsigned image; in-guest `nixos-generate-config` by-UUID — by-label root fails in initrd), worker converted agent→server. All three `control-plane,etcd` Ready; secrets-encryption hashes match on all members; Flux True throughout each step. New-node lessons folded into the HA section above: static DNS must use `192.168.0.42` (router doesn't answer for new hosts), `.68` NFS export added pre-boot, guest firewalls need peer-scrape ports (9100 LAN-wide + cAdvisor :8080 from all peer IPs) or floating Prometheus scrapes die, Prometheus pinned to control (monitoring ingress allows only traefik/intra-namespace). **Failure sim:** `systemctl stop k3s` on server3 → NotReady ≈50s, API via .66/.67 and Flux unaffected, restart rejoins cleanly, Jellyfin Healthy throughout. `scripts/verify-cluster.sh` PASS (3 nodes Ready, pbs124 fresh).
 - **Balloon incident (2026-12-13):** a 3072MiB balloon *floor* on VM 123 starved the guest under pressure (Jellyfin OOMKilled, kubelet death). Floors are back to `balloon: 8080` (= no shrink possible). Do not set low balloon minimums on these VMs.
 - **Containerd orphan cleanup (Alloy incident):** after host crashes, orphaned containerd-shim trees can survive with stale container IDs, holding ports/DB locks (`address already in use`, `lock DB directory`, missing snapshot dirs). Correct fix: identify shims whose `-id` is absent from `ctr -n k8s.io containers ls -q` and kill those shim trees only, then delete the affected pods. **Do not wipe the snapshotter directory alone** — that leaves content/snapshot inconsistency (`missing parent bucket`) breaking every recreated container; if a full containerd reset is ever required, wipe content + snapshots together and let kubelet re-pull.
 
