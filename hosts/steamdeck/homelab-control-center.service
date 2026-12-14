@@ -1,10 +1,10 @@
-# Homelab Control Center on tty1: cage (tiny wlroots Wayland compositor)
-# running Chromium in four tabs. No desktop, no window manager, no X11
-# session, no root login. Errors TUI lives on tty2, shell on tty3.
-# This unit is NOT required by Proxmox boot; stopping/removing it leaves
-# the host and cluster unaffected.
+# Simple Grafana kiosk on tty1 (Steam Deck built-in display).
+# cage (tiny Wayland compositor) + Chromium in --kiosk mode with exactly
+# one URL: Grafana. No tabs, no TUI, no OSK, no controller daemon, no
+# root autologin. tty2/tty3 are normal Proxmox logins. Nothing Requires
+# this unit, so Proxmox boot/operation never depends on it.
 [Unit]
-Description=Homelab Control Center (cage + chromium on tty1)
+Description=Grafana kiosk (tty1)
 After=basic.target
 StartLimitIntervalSec=60
 StartLimitBurst=10
@@ -12,7 +12,7 @@ StartLimitBurst=10
 [Service]
 User=kiosk
 Group=kiosk
-SupplementaryGroups=video input render audio
+SupplementaryGroups=video input render
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
@@ -23,31 +23,20 @@ Environment=XDG_RUNTIME_DIR=/run/kiosk
 RuntimeDirectory=kiosk
 RuntimeDirectoryMode=0700
 ReadWritePaths=/var/lib/kiosk /run/kiosk
-# -s is required: it lets the kernel handle Ctrl+Alt+F1/F2/F3 VT switches.
-# -d suppresses client-side decorations; Chromium keeps its tab strip for
-# touch selection and Ctrl+1..4 switching. No --ignore-certificate-errors:
-# the Proxmox CA is imported into this account's NSS database. The
-# unpacked OSK extension is loaded from /etc (root-owned); it contains
-# no credentials.
-# The Deck panel is natively 800x1280 portrait; rotate 270° to a
-# landscape 1280x800 usable area. Applied after every (re)start so a
-# crash does not leave the browser upside down.
+# -s keeps kernel VT switching (Ctrl+Alt+F2/F3) working.
+# Rotate the portrait panel 270deg to a landscape 1280x800 area after
+# Chromium has settled, so a crash restart stays upright.
 ExecStartPost=/usr/bin/bash -c 'sleep 12; for i in $(seq 1 20); do /usr/bin/wlr-randr --output eDP-1 --transform 270 >/dev/null 2>&1 && break; sleep 1; done'
 ExecStart=/usr/bin/cage -s -d -- /usr/bin/chromium \
   --ozone-platform=wayland \
+  --kiosk \
   --no-first-run --no-default-browser-check --disable-search-engine-choice-screen \
-  --disable-session-crashed-bubble --hide-crash-restore-bubble \
   --disable-background-networking --disable-component-update --disable-sync \
-  --disable-default-apps --disable-breakpad \
-  --disable-extensions-except=/etc/homelab-control-center/osk-extension \
-  --load-extension=/etc/homelab-control-center/osk-extension \
+  --disable-default-apps --disable-extensions --disable-breakpad \
   --disable-features=Translate,MediaRouter,OptimizationHints \
   --window-size=1280,800 --window-position=0,0 \
   --enable-logging=stderr --v=0 \
-  https://127.0.0.1:8006 \
-  http://grafana.home.lab \
-  http://homepage.home.lab \
-  file:///etc/homelab-control-center/errors.html
+  http://grafana.home.lab/
 Restart=always
 RestartSec=3
 NoNewPrivileges=yes

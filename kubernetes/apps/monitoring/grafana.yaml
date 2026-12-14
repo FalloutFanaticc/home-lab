@@ -51,6 +51,12 @@ spec:
                 secretKeyRef:
                   name: grafana-admin
                   key: admin-password
+            # Read-only auto-login for the steamdeck Grafana kiosk:
+            # no password is stored in the browser or in a script.
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: Viewer
             - name: GF_ANALYTICS_REPORTING_ENABLED
               value: "false"
             - name: GF_ANALYTICS_CHECK_FOR_UPDATES
