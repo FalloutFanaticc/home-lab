@@ -117,17 +117,16 @@ Per-chat mode persisted in `/vault/modes.json`:
   rules, and the deterministic name-answer shortcut.
 - **Normal mode** (default everywhere else, incl. DMs): a general
   assistant prompt with **no RP framing and no vault story**, using
-  the tool-capable model from config
-  (`openrouter/~anthropic/claude-opus-latest` with `web_search` /
-  `web_fetch` tools), and no refusal/meta cascade (ordinary assistant
+  the **same model as RP mode** (`/model` selection) with
+  model-specific parameters (tools etc.) stripped — plain chat
+  completions only — and no refusal/meta cascade (ordinary assistant
   greetings are fine there).
 
 Switch with `/mode rp|normal` (any channel; public confirmation) or
 `!mode [rp|normal]` (listen channel/DM; bare `!mode` reports the
 current mode). Resolution: explicit `modes.json` entry, else `rp`
-for listen channels, else `normal`. `/model` still switches the RP
-model globally; normal mode always uses its configured tool model
-when present. Vault notes/files were cleared 2026-12-14 (archive:
+for listen channels, else `normal`. `/model` switches the model for
+both modes. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
 system-behaviour files remain (`00-rp-framing.md`,
 `00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,

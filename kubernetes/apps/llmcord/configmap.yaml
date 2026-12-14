@@ -1036,12 +1036,10 @@ data:
     # Per-chat mode persisted in /vault/modes.json. RP mode (default in
     # listen channels): GM prompt + vault story + framing/cascade. Normal
     # mode (default elsewhere incl. DMs): general assistant prompt, no RP
-    # vault story, tool-capable model, no refusal/meta cascade.
-    NORMAL_MODE_MODEL = "openrouter/~anthropic/claude-opus-latest"
+    # vault story, same model as RP with no tools/params, no cascade.
     NORMAL_SYSTEM_PROMPT = (
         "You are a helpful assistant in a Discord chat. Answer questions directly and concisely, "
-        "carry on normal conversation, and use your available tools (web search/fetch) when current or "
-        "external information would help. You are not a roleplay Game Master in this mode: there is no "
+        "carry on normal conversation. You are not a roleplay Game Master in this mode: there is no "
         "fictional scenario to adjudicate unless the user explicitly starts one in this conversation, "
         "and the RP story vault is not loaded here. If asked about RP vault/story canon, say normal "
         "mode doesn't load it and suggest switching this chat to RP mode with /mode rp."
@@ -1196,11 +1194,11 @@ data:
             pass
 
 
-    @discord_bot.tree.command(name="mode", description="Set this chat's mode: rp (GM + vault) or normal (general assistant with tools)")
+    @discord_bot.tree.command(name="mode", description="Set this chat's mode: rp (GM + vault) or normal (general assistant, same model, no tools)")
     async def mode_command(interaction: discord.Interaction, mode: Literal["rp", "normal"]) -> None:
         _set_channel_mode(interaction.channel.id, mode)
         _desc = ("RP mode: roleplay GM with vault story context." if mode == "rp"
-                 else "Normal mode: general assistant, tool-capable model, no RP vault context.")
+                 else "Normal mode: general assistant, same model, no tools, no RP vault context.")
         await interaction.response.send_message(f"Mode set to **{mode}** for this chat. {_desc}", ephemeral=False)
 
 
@@ -1280,7 +1278,7 @@ data:
                 if _mode_m.group(1):
                     _set_channel_mode(new_msg.channel.id, _mode_m.group(1))
                     _mdesc = ("RP mode: roleplay GM with vault story context." if _mode_m.group(1) == "rp"
-                              else "Normal mode: general assistant, tool-capable model, no RP vault context.")
+                              else "Normal mode: general assistant, same model, no tools, no RP vault context.")
                     await new_msg.reply(f"Mode set to **{_mode_m.group(1)}** for this chat. {_mdesc}")
                 else:
                     _cur_mode = _resolve_mode(new_msg.channel.id, in_vault_channel)
@@ -1364,8 +1362,6 @@ data:
         saved_attachments = await save_vault_attachments(new_msg)
 
         provider_slash_model = curr_model
-        if _channel_mode == "normal" and NORMAL_MODE_MODEL in config["models"]:
-            provider_slash_model = NORMAL_MODE_MODEL
         provider, model = provider_slash_model.split("/", 1)
 
         provider_config = config["providers"][provider]
@@ -1374,7 +1370,8 @@ data:
         api_key = provider_config.get("api_key", "sk-no-key-required")
         openai_client = AsyncOpenAI(base_url=base_url, api_key=api_key)
 
-        model_parameters = config["models"].get(provider_slash_model, None)
+        # Normal mode: same base model, but no model-specific params (no tools).
+        model_parameters = None if _channel_mode == "normal" else config["models"].get(provider_slash_model, None)
 
         extra_headers = provider_config.get("extra_headers")
         extra_query = provider_config.get("extra_query")
