@@ -30,6 +30,11 @@ spec:
     spec:
       securityContext:
         fsGroup: 1000
+        # Avoid recursive chown of the NFS-backed grafana.db volume on
+        # every start: the slow ownership change widened the window in
+        # which a replacement pod hit "database is locked" (2026-12-14
+        # crash-loop after rollout to server3).
+        fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: grafana
           image: grafana/grafana:12.1.0
