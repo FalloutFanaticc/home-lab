@@ -103,6 +103,63 @@ data:
         return combined
 
 
+    _listen_cache = {"sig": None, "ids": set()}
+
+
+    def load_listen_channels() -> set:
+        path = Path(VAULT_DIR) / "listen-channels.txt"
+        try:
+            sig = path.stat().st_mtime_ns
+        except OSError:
+            return set()
+        if sig == _listen_cache["sig"]:
+            return _listen_cache["ids"]
+        ids = set()
+        try:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    try:
+                        ids.add(int(line))
+                    except ValueError:
+                        pass
+        except OSError:
+            pass
+        _listen_cache.update(sig=sig, ids=ids)
+        return ids
+
+
+    def append_vault_passive(new_msg) -> None:
+        try:
+            log_dir = Path(VAULT_DIR) / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            now = datetime.now().astimezone()
+            channel_id = getattr(new_msg.channel, "id", "unknown")
+            path = log_dir / f"{now:%Y-%m-%d}-{channel_id}.md"
+            entry = (f"\n\n## {now:%Y-%m-%d %H:%M:%S %Z} \u2014 {new_msg.author} (id {new_msg.author.id})\n\n"
+                     f"User: {new_msg.content}\n")
+            with path.open("a", encoding="utf-8") as f:
+                f.write(entry)
+        except Exception:
+            logging.exception("vault passive log failed")
+
+
+    def append_vault_note(new_msg, note_text: str) -> None:
+        try:
+            story_dir = Path(VAULT_DIR) / "story"
+            story_dir.mkdir(parents=True, exist_ok=True)
+            facts = story_dir / "facts.md"
+            if not facts.exists():
+                facts.write_text("# Player-submitted facts (via !note)\n\n"
+                                 "Human-authored canon files (00-*) win any conflict with this file.\n",
+                                 encoding="utf-8")
+            now = datetime.now().astimezone()
+            with facts.open("a", encoding="utf-8") as f:
+                f.write(f"- [{now:%Y-%m-%d}] {new_msg.author}: {note_text}\n")
+        except Exception:
+            logging.exception("vault note append failed")
+
+
     def append_vault_log(new_msg, response_text: str) -> None:
         try:
             log_dir = Path(VAULT_DIR) / "logs"
@@ -189,7 +246,29 @@ data:
 
         is_dm = new_msg.channel.type == discord.ChannelType.private
 
-        if (not is_dm and discord_bot.user not in new_msg.mentions) or new_msg.author.bot:
+        # Vault passive listening + !note capture (homelab patch): bot
+        # authors are always ignored. !note saves a durable fact and is
+        # acknowledged; listen-channel messages are logged without a reply
+        # unless the bot is mentioned (normal flow below then applies).
+        if new_msg.author.bot:
+            return
+
+        note_text = new_msg.content.removeprefix("!note ").strip() if new_msg.content.startswith("!note ") else ""
+        in_vault_channel = (not is_dm) and new_msg.channel.id in load_listen_channels()
+
+        if note_text and (is_dm or in_vault_channel):
+            append_vault_note(new_msg, note_text)
+            try:
+                await new_msg.reply("Saved to vault story/facts.md")
+            except Exception:
+                pass
+            return
+
+        if in_vault_channel and discord_bot.user not in new_msg.mentions:
+            append_vault_passive(new_msg)
+            return
+
+        if not is_dm and discord_bot.user not in new_msg.mentions:
             return
 
         role_ids = set(role.id for role in getattr(new_msg.author, "roles", ()))
@@ -326,7 +405,8 @@ data:
                 "The following vault files are the canonical story/source-of-truth for this "
                 "conversation. Prefer them over any assumption. Do not contradict them or invent "
                 "details that conflict with them; if a detail is not in the vault, say so rather "
-                "than guessing."
+                "than guessing. Files whose names start with 00- are human-authored canon "
+                "and win any conflict with auto-distilled files (a-distilled-lore.md)."
             )
             system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
 
@@ -520,3 +600,126 @@ data:
     openai
     python-dotenv
     pyyaml
+  vault_summarize.py: |
+    #!/usr/bin/env python3
+    """Distill new vault log lines into durable story facts.
+
+    Reads incremental chunks of /vault/logs/*.md (tracked in
+    /vault/.summarize-state.json), asks a cheap chat model via OpenRouter
+    (OpenAI-compatible) to extract ONLY durable story facts, and appends
+    them to /vault/story/a-distilled-lore.md under a dated heading.
+
+    Runs as CronJob (daily). Human-authored story files named 00-* take
+    precedence; the distilled file is auto-generated and may err.
+    Costs: one small chat completion per run over new text only.
+    """
+    import json
+    import os
+    import sys
+    import urllib.request
+    import urllib.error
+    from pathlib import Path
+
+    VAULT = Path(os.environ.get("LLMCORD_VAULT", "/vault"))
+    LOGS = VAULT / "logs"
+    STORY = VAULT / "story"
+    STATE = VAULT / ".summarize-state.json"
+    DISTILLED = STORY / "a-distilled-lore.md"
+    MODEL = os.environ.get("SUMMARIZER_MODEL", "openai/gpt-4o-mini")
+    MAX_INPUT = 180000
+    MAX_OUTPUT_TOKENS = 1500
+
+    SYSTEM = """You extract durable story facts from roleplay chat logs for a
+    Nation Roleplay Game Master vault. Output ONLY Markdown bullets of NEW,
+    durable facts: characters (names, roles, traits, relationships), places,
+    organizations, historical events with dates/years, items, laws/treaties,
+    and established world rules. Ignore greetings, jokes, mechanics talk and
+    anything already implied to be transient. Do not invent anything not in
+    the text; mark uncertain items with '(unverified)'. If there are no new
+    durable facts, output exactly: NO_NEW_FACTS"""
+
+
+    def load_state():
+        try:
+            return json.loads(STATE.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+
+    def collect(state):
+        chunks = []
+        total = 0
+        new_state = dict(state)
+        for path in sorted(LOGS.glob("*.md")):
+            offset = int(state.get(str(path), 0))
+            size = path.stat().st_size
+            if offset > size:
+                offset = 0
+            if offset == size:
+                continue
+            with path.open("r", encoding="utf-8", errors="replace") as f:
+                f.seek(offset)
+                data = f.read()
+            new_state[str(path)] = size
+            if total + len(data) > MAX_INPUT:
+                data = data[: MAX_INPUT - total]
+                new_state[str(path)] = offset + len(data.encode("utf-8"))
+            chunks.append(f"\n\n## Log file: {path.name}\n{data}")
+            total += len(data)
+            if total >= MAX_INPUT:
+                break
+        return "".join(chunks), new_state
+
+
+    def main():
+        api_key = os.environ.get("OPENROUTER_API_KEY", "")
+        if not api_key:
+            print("OPENROUTER_API_KEY not set; skipping", file=sys.stderr)
+            return 0
+        state = load_state()
+        text, new_state = collect(state)
+        if not text.strip():
+            print("no new log text; nothing to distill")
+            return 0
+        body = {
+            "model": MODEL,
+            "messages": [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": "Distill durable story facts from these logs:\n" + text},
+            ],
+            "temperature": 0.2,
+            "max_tokens": MAX_OUTPUT_TOKENS,
+        }
+        req = urllib.request.Request(
+            "https://openrouter.ai/api/v1/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                resp = json.load(r)
+        except urllib.error.HTTPError as e:
+            print(f"provider HTTP {e.code}; state not advanced", file=sys.stderr)
+            return 1
+        content = resp["choices"][0]["message"]["content"].strip()
+        from datetime import datetime, timezone
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if content and content != "NO_NEW_FACTS":
+            STORY.mkdir(parents=True, exist_ok=True)
+            header = ""
+            if not DISTILLED.exists():
+                header = ("# Distilled lore (auto-generated)\n\n"
+                          "Generated daily from chat logs by the vault summarizer. "
+                          "Human-authored files (00-*) override this file on any conflict.\n")
+            with DISTILLED.open("a", encoding="utf-8") as f:
+                f.write(header + f"\n## Distilled {today}\n\n{content}\n")
+            print(f"appended distilled facts dated {today}")
+        else:
+            print("no new durable facts")
+        STATE.write_text(json.dumps(new_state), encoding="utf-8")
+        return 0
+
+
+    if __name__ == "__main__":
+        raise SystemExit(main())

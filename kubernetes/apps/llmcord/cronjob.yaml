@@ -1,0 +1,69 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: llmcord-vault-summarizer
+  namespace: llmcord
+  labels:
+    app.kubernetes.io/name: llmcord
+    app.kubernetes.io/part-of: personal
+spec:
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: llmcord
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: llmcord
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: summarizer
+              image: python:3.13-slim
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-c", "exec python3 /app/vault_summarize.py"]
+              env:
+                - name: LLMCORD_VAULT
+                  value: /vault
+                - name: SUMMARIZER_MODEL
+                  value: openai/gpt-4o-mini
+              envFrom:
+                - secretRef:
+                    name: llmcord-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+                runAsNonRoot: true
+                runAsUser: 65534
+                runAsGroup: 65534
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 250m
+                  memory: 256Mi
+              volumeMounts:
+                - name: app
+                  mountPath: /app
+                  readOnly: true
+                - name: vault
+                  mountPath: /vault
+          volumes:
+            - name: app
+              configMap:
+                name: llmcord-app
+            - name: vault
+              persistentVolumeClaim:
+                claimName: llmcord-vault

@@ -50,3 +50,31 @@ verify logs + do a first @mention test with you.
 Config changes: edit `configmap.yaml` in Git, push, then
 `kubectl -n llmcord rollout restart deploy/llmcord` (file watcher does
 not reliably see ConfigMap symlink swaps).
+
+## Gathering context automatically (vault)
+
+Hand-writing story files is optional. The bot gathers context itself:
+
+- **Passive channel logging** — put Discord channel IDs (one per line,
+  `#` comments allowed) in `/vault/listen-channels.txt` on the PVC
+  (enable Discord Developer Mode, right-click a channel → Copy Channel
+  ID). Every non-bot message in those channels is appended to
+  `/vault/logs/<date>-<channel-id>.md` with **zero LLM cost**; the bot
+  only replies when mentioned, as usual. No IDs = no passive logging.
+- **`!note <fact>`** — anyone in a listen channel (or DM) can type
+  `!note The Duke of X married Y in 1843` and it is saved verbatim to
+  `/vault/story/facts.md` with author + date, acknowledged in-channel.
+- **Daily distillation** — CronJob `llmcord-vault-summarizer` (04:00)
+  sends only *new* log text since its last run to a cheap model
+  (OpenRouter `gpt-4o-mini`, pennies/month at RP volume) and appends
+  durable facts to `/vault/story/a-distilled-lore.md`. Human files
+  named `00-*.md` are canon and win conflicts; the distilled file is
+  auto-generated and can err — spot-check it occasionally.
+  Manual run: `kubectl -n llmcord create job --from=cronjob/llmcord-vault-summarizer run-now`.
+- **Authored canon** — drop your own `.md` files into `/vault/story/`
+  any time (edit over NFS at the PVC path shown by
+  `kubectl -n llmcord get pv`); the bot reloads them per message.
+
+Files live on the `llmcord-vault` PVC (NFS, covered by the Restic media
+backup). Nothing here exposes a new service: logging is outbound-only
+Discord Gateway traffic the bot already receives.
