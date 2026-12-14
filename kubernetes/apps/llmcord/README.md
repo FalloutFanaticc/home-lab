@@ -86,7 +86,9 @@ on OpenRouter chat models. Mitigations, in order:
    and meta-assistant replies (“Could you provide more context…”,
    “I'm here to help…”, “How may I assist you…”, therapist tone,
    asking the player how their character reacts) so those cascade
-   too instead of breaking character.
+   too instead of breaking character. Name questions (“what is your
+   name”) bypass the LLM entirely and reply in-character from the
+   newest vault name note in `facts.md`.
    Image-bearing histories are retried text-only for the
    text-only fallback models (they 404 on image input), with images
    replaced by a placeholder. Streamed replies are

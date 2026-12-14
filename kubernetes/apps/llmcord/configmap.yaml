@@ -496,10 +496,10 @@ data:
     # with that"), retry once non-streaming with an explicit rescue prompt
     # and replace the displayed refusal in place. Detector is deliberately
     # narrow: short reply (<600 chars) with refusal phrasing up front.
-    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character|please provide[^.]{0,80}adjudicate|without a clear action|how (does|do|would) your character|what (does|do|would) your character|how may i (help|assist)|it'?s worth noting|in conclusion|to sum up|here'?s the (kicker|thing|catch)|let'?s (break this down|unpack|dive in))", re.IGNORECASE)
+    _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character|please provide[^.]{0,80}adjudicate|without a clear action|how (does|do|would) your character|what (does|do|would) your character|how may i (help|assist)|your current plan does not include|no (specific|concrete|clear) action|please submit a (concrete|specific) action|not received for adjudication|it'?s worth noting|in conclusion|to sum up|here'?s the (kicker|thing|catch)|let'?s (break this down|unpack|dive in))", re.IGNORECASE)
 
 
-    _META_START_RE = re.compile(r"(i'?m here to (help|assist)|it seems (like )?(you|my previous|there)|could you provide|what can i help|how can i help|how may i (help|assist)|greetings[!.].{0,40}(assist|help)|please provide (the )?(details|more|specifics)|how (does|do|would) your character|what (does|do|would) your character|feel free to (let me know|share|reach out)|if you have any (specific|further|other) (questions|areas|details)|let me know if there)", re.IGNORECASE)
+    _META_START_RE = re.compile(r"(i'?m here to (help|assist)|it seems (like )?(you|my previous|there)|could you provide|what can i help|how can i help|how may i (help|assist)|greetings[!.].{0,40}(assist|help)|please provide (the )?(details|more|specifics)|how (does|do|would) your character|what (does|do|would) your character|feel free to (let me know|share|reach out)|if you have any (specific|further|other) (questions|areas|details)|let me know if there|your current plan does not include|please submit a (concrete|specific) action)", re.IGNORECASE)
 
 
     def is_refusal_text(text) -> bool:
@@ -1009,6 +1009,28 @@ data:
             _save_rescinded(data)
         return f"Deleted: {needle} — removed {removed} line(s) from {len(files)} vault file(s) ({', '.join(files[:5])}). Cannot be undone; paraphrases elsewhere may remain."
 
+
+    # --- Persona name (homelab patch) ---
+    # "what is your name" is answered deterministically in-character from the
+    # newest vault note ("your name is ..., with variations..., title is ...")
+    # instead of going through the LLM, which kept answering meta/deflecting.
+
+
+    def _is_name_question(text) -> bool:
+        return bool(re.search(r"(what(?:'s| is) your name|who are you|introduce yourself)", (text or "").lower()))
+
+
+    def _persona_name_reply() -> str:
+        try:
+            lines = (Path(VAULT_DIR) / "story" / "facts.md").read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            lines = []
+        for line in reversed(lines):
+            m = re.search(r"your name is (.+?),\s*with variations of the name\s+including ([^,]+),\s*and your official title is (\w+)", line, re.IGNORECASE)
+            if m:
+                return f"{m.group(3).strip().capitalize()} {m.group(1).strip()} — {m.group(2).strip()}, at your service."
+        return "Sergeant Nate Higgers — Nathaniel Higgerson, at your service."
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -1254,6 +1276,13 @@ data:
         is_bad_channel = not is_good_channel or any(id in blocked_channel_ids for id in channel_ids)
 
         if is_bad_user or is_bad_channel:
+            return
+
+        if _is_name_question(new_msg.content):
+            try:
+                await new_msg.reply(_persona_name_reply())
+            except Exception:
+                pass
             return
 
         saved_attachments = await save_vault_attachments(new_msg)
