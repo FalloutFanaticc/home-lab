@@ -21,69 +21,3339 @@ data:
           foldersFromFilesStructure: false
   homelab.json: |
     {
-      "title": "Homelab Overview",
+      "title": "Homelab Operations Dashboard",
       "uid": "homelab-overview",
       "schemaVersion": 39,
-      "version": 1,
+      "version": 2,
       "refresh": "30s",
-      "time": {"from": "now-6h", "to": "now"},
-      "tags": ["homelab"],
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "timepicker": {},
+      "tags": [
+        "homelab",
+        "operations"
+      ],
+      "templating": {
+        "list": [
+          {
+            "name": "namespace",
+            "label": "Namespace",
+            "type": "query",
+            "datasource": "Prometheus",
+            "query": "label_values(kube_pod_info, namespace)",
+            "refresh": 1,
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".*",
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "node",
+            "label": "K8s node",
+            "type": "query",
+            "datasource": "Prometheus",
+            "query": "label_values(kube_node_info, node)",
+            "refresh": 1,
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".*",
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "pve_host",
+            "label": "Proxmox host",
+            "type": "query",
+            "datasource": "Prometheus",
+            "query": "label_values(pve_node_info, name)",
+            "refresh": 1,
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".*",
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "workload",
+            "label": "Deployment",
+            "type": "query",
+            "datasource": "Prometheus",
+            "query": "label_values(kube_deployment_spec_replicas, deployment)",
+            "refresh": 1,
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".*",
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "DS_PROMETHEUS",
+            "label": "Prometheus",
+            "type": "datasource",
+            "query": "prometheus",
+            "current": {},
+            "hide": 2
+          },
+          {
+            "name": "DS_LOKI",
+            "label": "Loki",
+            "type": "datasource",
+            "query": "loki",
+            "current": {},
+            "hide": 2
+          }
+        ]
+      },
       "panels": [
         {
-          "id": 1, "type": "timeseries", "title": "Node CPU % (used)",
-          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0},
-          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
-          "targets": [{"expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "{{instance}}", "refId": "A"}]
+          "id": 13,
+          "type": "row",
+          "title": "Homelab Overview",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 0
+          },
+          "panels": [
+            {
+              "id": 1,
+              "type": "timeseries",
+              "title": "Node CPU % (used)",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 1
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+                  "refId": "A",
+                  "legendFormat": "{{instance}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "node-exporter idle CPU inverse, 5m rate"
+            },
+            {
+              "id": 2,
+              "type": "timeseries",
+              "title": "Node memory % (used)",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 1
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{instance}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 3,
+              "type": "timeseries",
+              "title": "Filesystem usage %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 1
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs\"})) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{instance}} {{mountpoint}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 4,
+              "type": "stat",
+              "title": "PBS backup age (h)",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 9
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "backup_age_seconds{source=\"pbs\"} / 3600",
+                  "refId": "A",
+                  "legendFormat": "vm {{vmid}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "h",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 24
+                      },
+                      {
+                        "color": "red",
+                        "value": 36
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Freshness only \u2014 does not prove restorability"
+            },
+            {
+              "id": 5,
+              "type": "stat",
+              "title": "Restic backup age (h)",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 6,
+                "y": 9
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "backup_age_seconds{source=\"restic\"} / 3600",
+                  "refId": "A",
+                  "legendFormat": "restic",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "h",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 30
+                      },
+                      {
+                        "color": "red",
+                        "value": 54
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 6,
+              "type": "stat",
+              "title": "Jellyfin cert days left",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 9
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(probe_ssl_earliest_cert_expiry - time()) / 86400",
+                  "refId": "A",
+                  "legendFormat": "jellyfin",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "d",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 3
+                      },
+                      {
+                        "color": "green",
+                        "value": 14
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 7,
+              "type": "stat",
+              "title": "Alerts firing",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 18,
+                "y": 9
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count(ALERTS{alertstate=\"firing\"})",
+                  "refId": "A",
+                  "legendFormat": "firing",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 8,
+              "type": "stat",
+              "title": "K8s nodes Ready",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 17
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
+                  "refId": "A",
+                  "legendFormat": "ready",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 3
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 9,
+              "type": "stat",
+              "title": "PVE cluster quorum",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 6,
+                "y": 17
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_cluster_info{id=\"cluster/pool\"}",
+                  "refId": "A",
+                  "legendFormat": "quorate",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "quorate label 1 = healthy; 3 nodes expected"
+            },
+            {
+              "id": 10,
+              "type": "stat",
+              "title": "CrowdSec active decisions",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 17
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum(cs_active_decisions)",
+                  "refId": "A",
+                  "legendFormat": "decisions",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 11,
+              "type": "stat",
+              "title": "Monitoring target availability",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 18,
+                "y": 17
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "round(100 * count(up == 1) / count(up))",
+                  "refId": "A",
+                  "legendFormat": "targets up %",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 95
+                      },
+                      {
+                        "color": "green",
+                        "value": 100
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 12,
+              "type": "bargauge",
+              "title": "Pod restarts (24h) top 10",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 25
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "topk(10, sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[24h])))",
+                  "refId": "A",
+                  "legendFormat": "{{namespace}}/{{pod}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            }
+          ]
         },
         {
-          "id": 2, "type": "timeseries", "title": "Node Memory % (used)",
-          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0},
-          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
-          "targets": [{"expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "{{instance}}", "refId": "A"}]
+          "id": 33,
+          "type": "row",
+          "title": "Kubernetes",
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 33
+          },
+          "panels": [
+            {
+              "id": 14,
+              "type": "table",
+              "title": "K3s/K8s node readiness",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 34
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_node_status_condition{condition=\"Ready\",status=\"true\"}",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "3 servers expected: control, worker, server3"
+            },
+            {
+              "id": 15,
+              "type": "table",
+              "title": "Node roles",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 34
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_node_role",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 16,
+              "type": "timeseries",
+              "title": "CPU usage by node",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 34
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (instance) (rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[5m])) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{instance}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 17,
+              "type": "timeseries",
+              "title": "Memory usage by node",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 42
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (instance) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\"})",
+                  "refId": "A",
+                  "legendFormat": "{{instance}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "bytes"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 18,
+              "type": "timeseries",
+              "title": "CPU usage by namespace",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 42
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (container_label_io_kubernetes_pod_namespace) (rate(container_cpu_usage_seconds_total{container_label_io_kubernetes_pod_namespace!=\"\",container!=\"\",container!=\"POD\"}[5m])) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{container_label_io_kubernetes_pod_namespace}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 19,
+              "type": "timeseries",
+              "title": "Memory usage by namespace",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 42
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (container_label_io_kubernetes_pod_namespace) (container_memory_working_set_bytes{container_label_io_kubernetes_pod_namespace!=\"\",container!=\"\",container!=\"POD\"})",
+                  "refId": "A",
+                  "legendFormat": "{{container_label_io_kubernetes_pod_namespace}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "bytes"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 20,
+              "type": "bargauge",
+              "title": "Pod count by namespace",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 50
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count by (namespace) (kube_pod_info{namespace=~\"$namespace\"})",
+                  "refId": "A",
+                  "legendFormat": "{{namespace}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 21,
+              "type": "timeseries",
+              "title": "Pod phases",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 50
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count by (phase) (kube_pod_status_phase{namespace=~\"$namespace\"})",
+                  "refId": "A",
+                  "legendFormat": "{{phase}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 22,
+              "type": "table",
+              "title": "Pods waiting (reason)",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 50
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count by (namespace,reason) (kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"})",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "CrashLoopBackOff / ImagePullBackOff appear here"
+            },
+            {
+              "id": 23,
+              "type": "bargauge",
+              "title": "Container restarts 1h",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 58
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "topk(10, sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[1h])))",
+                  "refId": "A",
+                  "legendFormat": "{{namespace}}/{{pod}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 24,
+              "type": "bargauge",
+              "title": "Container restarts 24h",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 58
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "topk(10, sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[24h])))",
+                  "refId": "A",
+                  "legendFormat": "{{namespace}}/{{pod}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 25,
+              "type": "table",
+              "title": "Deployment desired vs available",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 66
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_deployment_spec_replicas{namespace=~\"$namespace\",deployment=~\"$workload\"}",
+                  "refId": "A",
+                  "legendFormat": "desired",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=~\"$workload\"}",
+                  "refId": "A",
+                  "legendFormat": "available",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Compare columns; unequal = degraded"
+            },
+            {
+              "id": 26,
+              "type": "table",
+              "title": "DaemonSet desired vs ready",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 66
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_daemonset_status_desired_number_scheduled",
+                  "refId": "A",
+                  "legendFormat": "desired",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "kube_daemonset_status_number_ready",
+                  "refId": "A",
+                  "legendFormat": "ready",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 27,
+              "type": "table",
+              "title": "Jobs failed / succeeded",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 74
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_job_status_failed",
+                  "refId": "A",
+                  "legendFormat": "failed",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "kube_job_status_succeeded",
+                  "refId": "A",
+                  "legendFormat": "succeeded",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 28,
+              "type": "table",
+              "title": "PVC requested vs PV capacity",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 74
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_persistentvolumeclaim_resource_requests_storage_bytes",
+                  "refId": "A",
+                  "legendFormat": "requested",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "kube_persistentvolume_capacity_bytes",
+                  "refId": "A",
+                  "legendFormat": "capacity",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Requested capacity, not measured filesystem usage"
+            },
+            {
+              "id": 29,
+              "type": "stat",
+              "title": "PVC Lost/Pending",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 82
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum(kube_persistentvolumeclaim_status_phase{phase=~\"Lost|Pending\"})",
+                  "refId": "A",
+                  "legendFormat": "not bound",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 30,
+              "type": "timeseries",
+              "title": "Flux reconciliations",
+              "gridPos": {
+                "h": 8,
+                "w": 9,
+                "x": 6,
+                "y": 82
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (kind,name,namespace) (rate(gotk_reconcile_duration_seconds_count[5m]))",
+                  "refId": "A",
+                  "legendFormat": "{{namespace}}/{{name}} ({{kind}})",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "gotk_* is the real Flux metric family; no flux_* gauges exist"
+            },
+            {
+              "id": 31,
+              "type": "timeseries",
+              "title": "Flux controller reconcile errors",
+              "gridPos": {
+                "h": 8,
+                "w": 9,
+                "x": 15,
+                "y": 82
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (controller) (rate(controller_runtime_reconcile_errors_total{controller=~\".*(kustomize|helm|source|notification).*\"}[5m]))",
+                  "refId": "A",
+                  "legendFormat": "{{controller}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 32,
+              "type": "text",
+              "title": "StatefulSet status (unavailable)",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 90
+              },
+              "datasource": "Prometheus",
+              "targets": [],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "content": "StatefulSet metrics are not collected (no kube_statefulset_* series in Prometheus). No StatefulSets currently exist in the cluster. Requires KSM statefulset collector + dashboard addition if introduced."
+              },
+              "maxDataPoints": 200
+            }
+          ]
         },
         {
-          "id": 3, "type": "timeseries", "title": "Filesystem usage %",
-          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
-          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
-          "targets": [{"expr": "(1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs\"})) * 100", "legendFormat": "{{instance}} {{mountpoint}}", "refId": "A"}]
+          "id": 46,
+          "type": "row",
+          "title": "Proxmox VE",
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 94
+          },
+          "panels": [
+            {
+              "id": 34,
+              "type": "stat",
+              "title": "PVE cluster quorum",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 95
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_cluster_info{id=\"cluster/pool\"}",
+                  "refId": "A",
+                  "legendFormat": "quorate",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 35,
+              "type": "table",
+              "title": "PVE nodes online",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 6,
+                "y": 95
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_up{id=~\"node/.*\",name=~\"$pve_host\"}",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "node ids: pve, proxmoxgrayson, steamdeck"
+            },
+            {
+              "id": 36,
+              "type": "timeseries",
+              "title": "Host CPU %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 12,
+                "y": 95
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_cpu_usage_ratio{id=~\"node/.*\",id=~\"$pve_host\"} * 100",
+                  "refId": "A",
+                  "legendFormat": "{{id}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 37,
+              "type": "timeseries",
+              "title": "Host memory %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 103
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(pve_memory_usage_bytes{id=~\"node/.*\"} / pve_memory_size_bytes{id=~\"node/.*\"}) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{id}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 38,
+              "type": "timeseries",
+              "title": "Host root filesystem %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 103
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"}) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{instance}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 39,
+              "type": "table",
+              "title": "Storage pool capacity",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 111
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_disk_size_bytes{id=~\"storage/.*\"}",
+                  "refId": "A",
+                  "legendFormat": "total",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "pve_disk_usage_bytes{id=~\"storage/.*\"}",
+                  "refId": "A",
+                  "legendFormat": "used",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Per-node storages incl. pbss, local-lvm, media"
+            },
+            {
+              "id": 40,
+              "type": "table",
+              "title": "Guest status (VM/CT)",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 111
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_guest_info{node=~\"$pve_host\"}",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "pve_up 0 means stopped/unmonitored, not necessarily failed"
+            },
+            {
+              "id": 41,
+              "type": "timeseries",
+              "title": "VM CPU %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 119
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_cpu_usage_ratio{id=~\"qemu/.*\"} * 100",
+                  "refId": "A",
+                  "legendFormat": "{{id}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 42,
+              "type": "timeseries",
+              "title": "VM memory %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 119
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(pve_memory_usage_bytes{id=~\"qemu/.*\"} / pve_memory_size_bytes{id=~\"qemu/.*\"}) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{id}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 43,
+              "type": "timeseries",
+              "title": "VM disk usage %",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 119
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(pve_disk_usage_bytes{id=~\"qemu/.*\"} / pve_disk_size_bytes{id=~\"qemu/.*\"}) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{id}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 44,
+              "type": "stat",
+              "title": "PVE exporter availability",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 127
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count(up{job=~\"pve|proxmoxgrayson|steamdeck\"} == 1)",
+                  "refId": "A",
+                  "legendFormat": "exporters up",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 3
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 45,
+              "type": "table",
+              "title": "PBS backup age per VM",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 6,
+                "y": 127
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "backup_age_seconds{source=\"pbs\"} / 3600",
+                  "refId": "A",
+                  "legendFormat": "age_h",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "h"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Freshness only; see restore tests in Storage & Backups"
+            }
+          ]
         },
         {
-          "id": 4, "type": "stat", "title": "Backup age (hours) — PBS per VM",
-          "gridPos": {"h": 6, "w": 8, "x": 0, "y": 8},
-          "fieldConfig": {"defaults": {"unit": "h"}, "overrides": []},
-          "targets": [{"expr": "backup_age_seconds{source=\"pbs\"} / 3600", "legendFormat": "vm {{vmid}}", "refId": "A"}]
+          "id": 61,
+          "type": "row",
+          "title": "CrowdSec Security",
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 135
+          },
+          "panels": [
+            {
+              "id": 47,
+              "type": "stat",
+              "title": "Active decisions",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 136
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum(cs_active_decisions)",
+                  "refId": "A",
+                  "legendFormat": "decisions",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 48,
+              "type": "bargauge",
+              "title": "Active decisions by scenario",
+              "gridPos": {
+                "h": 8,
+                "w": 10,
+                "x": 6,
+                "y": 136
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (reason) (cs_active_decisions)",
+                  "refId": "A",
+                  "legendFormat": "{{reason}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 49,
+              "type": "piechart",
+              "title": "Active decisions by origin",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 136
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (origin) (cs_active_decisions)",
+                  "refId": "A",
+                  "legendFormat": "{{origin}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 50,
+              "type": "timeseries",
+              "title": "Decisions over time",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 144
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (reason) (cs_active_decisions)",
+                  "refId": "A",
+                  "legendFormat": "{{reason}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 51,
+              "type": "bargauge",
+              "title": "Alerts by scenario",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 144
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (reason) (cs_alerts)",
+                  "refId": "A",
+                  "legendFormat": "{{reason}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 52,
+              "type": "piechart",
+              "title": "Alerts by kind",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 152
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (kind) (cs_alerts)",
+                  "refId": "A",
+                  "legendFormat": "{{kind}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 53,
+              "type": "timeseries",
+              "title": "New alerts over time",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 6,
+                "y": 152
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (reason) (rate(cs_alerts[5m])) * 300",
+                  "refId": "A",
+                  "legendFormat": "{{reason}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 54,
+              "type": "timeseries",
+              "title": "Bouncer request activity",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 160
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (bouncer) (rate(cs_lapi_bouncer_requests_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "{{bouncer}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 55,
+              "type": "timeseries",
+              "title": "LAPI decisions ok/ko",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 12,
+                "y": 160
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (bouncer) (rate(cs_lapi_decisions_ok_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "ok {{bouncer}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "sum by (bouncer) (rate(cs_lapi_decisions_ko_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "ko {{bouncer}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 56,
+              "type": "stat",
+              "title": "LAPI availability",
+              "gridPos": {
+                "h": 8,
+                "w": 5,
+                "x": 0,
+                "y": 168
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "up{job=\"crowdsec-lapi\"}",
+                  "refId": "A",
+                  "legendFormat": "lapi",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 57,
+              "type": "timeseries",
+              "title": "Parser/acquisition errors",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 5,
+                "y": 168
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (source,type) (cs_parser_hits_total) - sum by (source,type) (cs_parser_hits_ok_total)",
+                  "refId": "A",
+                  "legendFormat": "{{source}} {{type}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 58,
+              "type": "timeseries",
+              "title": "Overflow queue depth",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 13,
+                "y": 168
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "cs_postoverflow_queue_depth",
+                  "refId": "A",
+                  "legendFormat": "{{routine}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 59,
+              "type": "timeseries",
+              "title": "AppSec requests and rule hits",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 176
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (source) (rate(cs_appsec_reqs_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "req {{source}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "sum by (rule_name) (rate(cs_appsec_rule_hits[5m]))",
+                  "refId": "A",
+                  "legendFormat": "{{rule_name}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 60,
+              "type": "text",
+              "title": "Geomap \u2014 not available",
+              "gridPos": {
+                "h": 4,
+                "w": 24,
+                "x": 0,
+                "y": 184
+              },
+              "datasource": "Prometheus",
+              "targets": [],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "content": "No geographic panel: CrowdSec metrics expose only origin=CAPI/crowdsec and reason/scenario labels \u2014 no source IP, city, country or coordinates. Loki labels are instance/job/service_name only. No local GeoIP database is installed, and sending IPs to a third-party geolocation service is disallowed. Smallest safe future addition: a local MaxMind GeoLite2 database + a read-only exporter that publishes country coordinates from CrowdSec alerts; requires explicit approval."
+              },
+              "maxDataPoints": 200
+            }
+          ]
         },
         {
-          "id": 5, "type": "stat", "title": "Restic backup age (hours)",
-          "gridPos": {"h": 6, "w": 8, "x": 8, "y": 8},
-          "options": {"colorMode": "value"},
-          "fieldConfig": {"defaults": {"unit": "h", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 30}, {"color": "red", "value": 54}]}}, "overrides": []},
-          "targets": [{"expr": "backup_age_seconds{source=\"restic\"} / 3600", "legendFormat": "restic", "refId": "A"}]
+          "id": 73,
+          "type": "row",
+          "title": "Storage & Backups",
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 188
+          },
+          "panels": [
+            {
+              "id": 62,
+              "type": "timeseries",
+              "title": "NFS RPC activity",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 0,
+                "y": 189
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (instance) (rate(node_nfs_rpcs_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "{{instance}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "node-exporter NFS client RPC counter; no per-server label"
+            },
+            {
+              "id": 63,
+              "type": "table",
+              "title": "NFS/filesystem device errors",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 8,
+                "y": 189
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "node_filesystem_device_error == 1",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Empty means no reported device errors"
+            },
+            {
+              "id": 64,
+              "type": "timeseries",
+              "title": "Filesystem usage by host",
+              "gridPos": {
+                "h": 8,
+                "w": 8,
+                "x": 16,
+                "y": 189
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"}) * 100",
+                  "refId": "A",
+                  "legendFormat": "{{instance}} {{mountpoint}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 65,
+              "type": "table",
+              "title": "Kubernetes PVC capacity",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 197
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "kube_persistentvolumeclaim_resource_requests_storage_bytes",
+                  "refId": "A",
+                  "legendFormat": "requested",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "kube_persistentvolume_capacity_bytes",
+                  "refId": "A",
+                  "legendFormat": "capacity",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 66,
+              "type": "stat",
+              "title": "PBS backup age (h)",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 197
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "max(backup_age_seconds{source=\"pbs\"}) / 3600",
+                  "refId": "A",
+                  "legendFormat": "oldest",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "h",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 24
+                      },
+                      {
+                        "color": "red",
+                        "value": 36
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 67,
+              "type": "stat",
+              "title": "Restic backup age (h)",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 18,
+                "y": 197
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "backup_age_seconds{source=\"restic\"} / 3600",
+                  "refId": "A",
+                  "legendFormat": "restic",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "h",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 30
+                      },
+                      {
+                        "color": "red",
+                        "value": 54
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 68,
+              "type": "stat",
+              "title": "Backup watchdog metric",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 205
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count(backup_age_seconds)",
+                  "refId": "A",
+                  "legendFormat": "series",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 4
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 69,
+              "type": "stat",
+              "title": "Restore test success",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 6,
+                "y": 205
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "backup_restore_test_success",
+                  "refId": "A",
+                  "legendFormat": "{{source}} vm{{vmid}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 70,
+              "type": "stat",
+              "title": "Restore test age (h)",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 205
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "(time() - backup_restore_test_timestamp) / 3600",
+                  "refId": "A",
+                  "legendFormat": "{{source}}",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "h",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 168
+                      },
+                      {
+                        "color": "red",
+                        "value": 216
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 71,
+              "type": "table",
+              "title": "Backup storage utilization",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 213
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "pve_disk_size_bytes{id=~\".*pbss.*\"}",
+                  "refId": "A",
+                  "legendFormat": "total",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                },
+                {
+                  "expr": "pve_disk_usage_bytes{id=~\".*pbss.*\"}",
+                  "refId": "A",
+                  "legendFormat": "used",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "PBS datastore via pve-exporter"
+            },
+            {
+              "id": 72,
+              "type": "table",
+              "title": "Backup alerts",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 213
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "ALERTS{alertname=~\"Backup.*|CertExpiry.*\"}",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Freshness is not integrity: check restore-test panels too"
+            }
+          ]
         },
         {
-          "id": 6, "type": "stat", "title": "Jellyfin cert days left",
-          "gridPos": {"h": 6, "w": 8, "x": 16, "y": 8},
-          "options": {"colorMode": "value"},
-          "fieldConfig": {"defaults": {"unit": "d", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 3}, {"color": "green", "value": 14}]}}, "overrides": []},
-          "targets": [{"expr": "(probe_ssl_earliest_cert_expiry - time()) / 86400", "legendFormat": "jellyfin cert", "refId": "A"}]
+          "id": 80,
+          "type": "row",
+          "title": "Logs & Troubleshooting",
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 221
+          },
+          "panels": [
+            {
+              "id": 74,
+              "type": "logs",
+              "title": "Kubernetes errors/warnings",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 222
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"kube-system/.*\"} |~ \"error|Error|ERROR|warn|WARN|failed\"",
+                  "refId": "A",
+                  "datasource": "Loki"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 200,
+              "description": "Bounded by job + instance regex"
+            },
+            {
+              "id": 75,
+              "type": "logs",
+              "title": "Flux reconciliation errors",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 230
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"flux-system/.*\"} |~ \"error|Error|ERROR|failed\"",
+                  "refId": "A",
+                  "datasource": "Loki"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 200
+            },
+            {
+              "id": 76,
+              "type": "logs",
+              "title": "CrowdSec errors",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 238
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"crowdsec/.*\"} |~ \"error|Error|ERROR|failed\"",
+                  "refId": "A",
+                  "datasource": "Loki"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 200
+            },
+            {
+              "id": 77,
+              "type": "logs",
+              "title": "CSI/NFS storage errors",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 246
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"kube-system/csi-nfs.*\"} |~ \"error|Error|ERROR|failed|refused|timeout\"",
+                  "refId": "A",
+                  "datasource": "Loki"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 200
+            },
+            {
+              "id": 78,
+              "type": "logs",
+              "title": "Monitoring stack errors",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 254
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"monitoring/.*\"} |~ \"error|Error|ERROR|failed\"",
+                  "refId": "A",
+                  "datasource": "Loki"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 200
+            },
+            {
+              "id": 79,
+              "type": "logs",
+              "title": "Recent error lines (all pods)",
+              "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 262
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\"} |~ \"error|Error|ERROR|failed\" ",
+                  "refId": "A",
+                  "datasource": "Loki"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 200,
+              "description": "Use panel time range + instance regex in Explore for narrowing; Loki has no namespace label"
+            }
+          ]
         },
         {
-          "id": 7, "type": "bargauge", "title": "Pod restarts (24h) top 10",
-          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 14},
-          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
-          "targets": [{"expr": "topk(10, sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[24h])))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}]
-        },
-        {
-          "id": 8, "type": "stat", "title": "PVCs Lost/Pending",
-          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 14},
-          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
-          "targets": [{"expr": "sum(kube_persistentvolumeclaim_status_phase{phase=~\"Lost|Pending\"})", "legendFormat": "not bound", "refId": "A"}]
-        },
-        {
-          "id": 9, "type": "stat", "title": "Alerts firing",
-          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 14},
-          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
-          "targets": [{"expr": "count(ALERTS{alertstate=\"firing\"})", "legendFormat": "firing", "refId": "A"}]
+          "id": 94,
+          "type": "row",
+          "title": "Monitoring & Alerts",
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 270
+          },
+          "panels": [
+            {
+              "id": 81,
+              "type": "table",
+              "title": "Firing alerts by name/severity",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 271
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "count by (alertname,severity) (ALERTS{alertstate=\"firing\"})",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 82,
+              "type": "timeseries",
+              "title": "Alertmanager alert states",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 271
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (state) (alertmanager_alerts)",
+                  "refId": "A",
+                  "legendFormat": "{{state}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 83,
+              "type": "timeseries",
+              "title": "Alertmanager notifications",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 279
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum by (integration) (rate(alertmanager_notifications_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "{{integration}}",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 84,
+              "type": "stat",
+              "title": "Monitoring target availability",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 279
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "round(100 * count(up == 1) / count(up))",
+                  "refId": "A",
+                  "legendFormat": "up %",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "percent",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 95
+                      },
+                      {
+                        "color": "green",
+                        "value": 100
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 85,
+              "type": "table",
+              "title": "Targets down",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 287
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "up == 0",
+                  "refId": "A",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200,
+              "description": "Empty means all scrapes healthy"
+            },
+            {
+              "id": 86,
+              "type": "timeseries",
+              "title": "Scrape failures",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 287
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum(rate(prometheus_target_scrapes_exceeded_sample_limit_total[5m])) + sum(rate(prometheus_target_scrapes_sample_out_of_order_total[5m]))",
+                  "refId": "A",
+                  "legendFormat": "scrape failures",
+                  "range": true,
+                  "instant": false,
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 87,
+              "type": "stat",
+              "title": "Alertmanager availability",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 295
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "up{job=\"alertmanager\"}",
+                  "refId": "A",
+                  "legendFormat": "am",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 88,
+              "type": "stat",
+              "title": "Alertmanager config reload",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 6,
+                "y": 295
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "alertmanager_config_last_reload_successful",
+                  "refId": "A",
+                  "legendFormat": "config ok",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 89,
+              "type": "stat",
+              "title": "Loki availability",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 295
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "up{job=\"loki\"}",
+                  "refId": "A",
+                  "legendFormat": "loki",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 90,
+              "type": "stat",
+              "title": "Alloy availability",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 18,
+                "y": 295
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "up{job=\"alloy\"}",
+                  "refId": "A",
+                  "legendFormat": "alloy",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 91,
+              "type": "stat",
+              "title": "Alloy config load",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 0,
+                "y": 303
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "alloy_config_last_load_successful",
+                  "refId": "A",
+                  "legendFormat": "config ok",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 92,
+              "type": "stat",
+              "title": "Blackbox TLS probe",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 6,
+                "y": 303
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "probe_success{job=\"blackbox-cert\"}",
+                  "refId": "A",
+                  "legendFormat": "probe",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            },
+            {
+              "id": 93,
+              "type": "stat",
+              "title": "Prometheus config reload",
+              "gridPos": {
+                "h": 8,
+                "w": 6,
+                "x": 12,
+                "y": 303
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "prometheus_config_last_reload_successful",
+                  "refId": "A",
+                  "legendFormat": "config ok",
+                  "instant": true,
+                  "range": false,
+                  "format": "table",
+                  "datasource": "Prometheus"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data",
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {},
+              "maxDataPoints": 200
+            }
+          ]
         }
-      ]
+      ],
+      "timezone": "browser",
+      "editable": false
     }
