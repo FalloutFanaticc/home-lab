@@ -3,7 +3,8 @@
 # Enablement also requires `firewall: 1` in datacenter.cfg — see README.md
 # in this directory for the activation order and rollback procedure.
 # Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
-# steamdeck 192.168.0.74. K8s nodes: control .66, worker .67.
+# steamdeck 192.168.0.74. K8s nodes: control .66, worker .67,
+# server3 .68 (VM 124 on steamdeck, third etcd member).
 [OPTIONS]
 policy_in: DROP
 policy_out: ACCEPT
@@ -26,6 +27,7 @@ IN ACCEPT -source 192.168.0.35 -p tcp -dport 8006 -log nolog
 IN ACCEPT -source 192.168.0.74 -p tcp -dport 8006 -log nolog
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 8006 -log nolog
 IN ACCEPT -source 192.168.0.67 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 8006 -log nolog
 IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 8006 -log nolog
 # SPICE proxy (3128): management sources only
 IN ACCEPT -source 192.168.0.38 -p tcp -dport 3128 -log nolog
@@ -38,20 +40,30 @@ IN ACCEPT -source 192.168.0.74 -p tcp -dport 3128 -log nolog
 IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 6443 -log nolog
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 6443 -log nolog
 IN ACCEPT -source 192.168.0.67 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 6443 -log nolog
 IN ACCEPT -source 192.168.0.28 -p tcp -dport 6443 -log nolog
 IN ACCEPT -source 192.168.0.35 -p tcp -dport 6443 -log nolog
 IN ACCEPT -source 192.168.0.74 -p tcp -dport 6443 -log nolog
 IN ACCEPT -source 192.168.0.38 -p tcp -dport 6443 -log nolog
-# Kubelet API (10250): apiserver (control host .66 / grayson .28) talks
-# to kubelets on both nodes (exec/logs/metrics/port-forward).
+# Kubelet API (10250): any member's apiserver talks to every kubelet
+# (exec/logs/metrics/port-forward) in the 3-server HA cluster.
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 10250 -log nolog
 IN ACCEPT -source 192.168.0.28 -p tcp -dport 10250 -log nolog
 IN ACCEPT -source 192.168.0.35 -p tcp -dport 10250 -log nolog
 IN ACCEPT -source 192.168.0.74 -p tcp -dport 10250 -log nolog
-# Flannel VXLAN node<->node (pod overlay between control/worker)
+# Embedded etcd (2379 client / 2380 peer): server members only.
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 2379:2380 -log nolog
+# Flannel VXLAN node<->node (pod overlay between the three servers)
 IN ACCEPT -source 192.168.0.28 -p udp -dport 8472 -log nolog
 IN ACCEPT -source 192.168.0.35 -p udp -dport 8472 -log nolog
 IN ACCEPT -source 192.168.0.74 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.66 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.67 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 8472 -log nolog
 # Corosync knet cluster mesh (peers only, UDP+TCP 5405-5412)
 IN ACCEPT -source 192.168.0.28 -p udp -dport 5405:5412 -log nolog
 IN ACCEPT -source 192.168.0.35 -p udp -dport 5405:5412 -log nolog
@@ -74,13 +86,19 @@ IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 8080 -log nolog
 # pre-activation prerequisite (see README), ports are ephemeral until then.
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 111 -log nolog
 IN ACCEPT -source 192.168.0.67 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 111 -log nolog
 IN ACCEPT -source 192.168.0.66 -p udp -dport 111 -log nolog
 IN ACCEPT -source 192.168.0.67 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 111 -log nolog
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 2049 -log nolog
 IN ACCEPT -source 192.168.0.67 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 2049 -log nolog
 IN ACCEPT -source 192.168.0.66 -p udp -dport 2049 -log nolog
 IN ACCEPT -source 192.168.0.67 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 2049 -log nolog
 IN ACCEPT -source 192.168.0.66 -p tcp -dport 32766:32767 -log nolog
 IN ACCEPT -source 192.168.0.67 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 32766:32767 -log nolog
 IN ACCEPT -source 192.168.0.66 -p udp -dport 32766:32767 -log nolog
 IN ACCEPT -source 192.168.0.67 -p udp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 32766:32767 -log nolog
