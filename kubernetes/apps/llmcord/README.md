@@ -118,6 +118,21 @@ Hand-writing story files is optional. The bot gathers context itself:
   bare `!note` with `.md`/`.txt` attachments saves the files into
   `story/` as canon and the acknowledgement lists the saved paths
   (bare `!note` with neither text nor files replies with usage).
+- **Rescinding statements** — `!rescind exclude|delete|chat <text>`
+  (listen channel or DM; case-insensitive substring, line-level;
+  `!rescind list` shows active exclusions, `!unrescind exclude|chat
+  <text>` lifts one):
+  - `exclude` — kept on disk in the vault files, but filtered from
+    GM context in every chat and from future distillation (the
+    summarizer prompt + output filter both honour it).
+  - `chat` — filtered only from that chat's GM context; the vault
+    itself is unchanged and other chats still see it.
+  - `delete` — matching lines are physically removed from the vault
+    story and log files (cannot be undone; paraphrases already
+    distilled elsewhere may remain — rescind those wordings too).
+  Registry: `/vault/rescinded.json`. Notes stay in the single
+  append-only `story/facts.md` by design (one loader header,
+  precise line-level rescind/delete); file uploads stay separate.
 - **Attachments** — files attached to a message in a listen channel
   (passive or `@mention`-triggered), in a `!note` message, or in a DM
   to the bot are saved into the vault automatically (10 MB cap per

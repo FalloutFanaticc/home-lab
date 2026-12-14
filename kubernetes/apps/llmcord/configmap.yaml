@@ -78,11 +78,18 @@ data:
         return tuple(sig)
 
 
-    def load_story_context() -> str:
+    def load_story_context(channel_id=None) -> str:
         story_dir = Path(VAULT_DIR) / "story"
         sig = _vault_signature(story_dir)
-        if sig == _story_cache["sig"]:
+        try:
+            _rst = _rescinded_path().stat()
+            _rsig = (_rst.st_mtime_ns, _rst.st_size)
+        except OSError:
+            _rsig = (0, 0)
+        cache_key = (sig, channel_id, _rsig)
+        if _story_cache.get("key") == cache_key:
             return _story_cache["text"]
+        needles_lower = [n.lower() for n in _active_exclusion_needles(channel_id)]
         parts = []
         total = 0
         for name, _mtime, _size in sig:
@@ -90,6 +97,7 @@ data:
                 text = Path(name).read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
+            text = _filter_excluded_lines(text, needles_lower)
             header = f"\n\n## From vault file: {Path(name).name}\n"
             budget = 100000 - total - len(header)
             if budget <= 0:
@@ -97,7 +105,7 @@ data:
             parts.append(header + text[:budget])
             total += len(header) + len(text[:budget])
         combined = "".join(parts).strip()
-        _story_cache.update(sig=sig, text=combined)
+        _story_cache.update(sig=sig, key=cache_key, text=combined)
         if combined:
             logging.info(f"vault story context loaded: {len(combined)} chars from {len(sig)} file(s)")
         return combined
@@ -491,10 +499,15 @@ data:
     _REFUSAL_RE = re.compile(r"(i (cannot|can't|can not|am unable to|won't be able to)|i'm (sorry,? but|unable to|not able to)|i apologize,? but|(unable|cannot|can't|can not|not able) to (assist|help|comply|provide|give|fulfill)|as an ai (language )?model|rather than (assigning|providing) (specific|exact|precise)|could you provide (more|additional)|provide more context|(what|how) can i (help|assist) you|help me assist you|assist you appropriately|i'm here to help|feel free to (let me know|share|reach out)|seems (like )?you'?re (upset|mentioning)|you are mentioning a character)", re.IGNORECASE)
 
 
+    _META_START_RE = re.compile(r"(i'?m here to help|it seems (like )?(you|my previous)|could you provide|what can i help|how can i help|how may i help|feel free to (let me know|share|reach out)|if you have any (specific|further|other) (questions|areas|details)|let me know if there)", re.IGNORECASE)
+
+
     def is_refusal_text(text) -> bool:
         if not text:
             return False
         stripped = text.strip()
+        if _META_START_RE.match(stripped):
+            return True
         return len(stripped) < 600 and bool(_REFUSAL_RE.search(stripped[:300]))
 
 
@@ -842,6 +855,158 @@ data:
                 out.append(dict(m))
         return out
 
+
+    # --- Rescind (homelab patch) ---
+    # Statements can be rescinded three ways (see _handle_rescind): excluded
+    # globally (kept on disk, filtered from GM context + future distillation),
+    # deleted (matching lines physically removed from vault story/logs), or
+    # excluded from one chat only. Registry: /vault/rescinded.json
+    # {"global": [...], "chat": {"<channelId>": [...]}}.
+
+
+    def _rescinded_path():
+        return Path(VAULT_DIR) / "rescinded.json"
+
+
+    def _load_rescinded():
+        try:
+            data = json.loads(_rescinded_path().read_text(encoding="utf-8"))
+        except Exception:
+            return {"global": [], "chat": {}}
+        if not isinstance(data, dict):
+            return {"global": [], "chat": {}}
+        glob = data.get("global") if isinstance(data.get("global"), list) else []
+        chat = data.get("chat") if isinstance(data.get("chat"), dict) else {}
+        return {"global": [str(x) for x in glob],
+                "chat": {str(k): [str(x) for x in v] for k, v in chat.items() if isinstance(v, list)}}
+
+
+    def _save_rescinded(data):
+        try:
+            _rescinded_path().write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            logging.exception("failed to save rescinded registry")
+
+
+    def _active_exclusion_needles(channel_id=None):
+        data = _load_rescinded()
+        needles = list(data.get("global") or [])
+        if channel_id is not None:
+            needles += list((data.get("chat") or {}).get(str(channel_id)) or [])
+        return [n for n in needles if n]
+
+
+    def _filter_excluded_lines(text, needles_lower):
+        if not needles_lower:
+            return text
+        return "\n".join(line for line in text.splitlines() if not any(n in line.lower() for n in needles_lower))
+
+
+    def _story_text_files():
+        story_dir = Path(VAULT_DIR) / "story"
+        return sorted(list(story_dir.glob("*.md")) + list(story_dir.glob("*.txt")))
+
+
+    def _count_matching_lines(needle):
+        needle_lower = needle.lower()
+        count = 0
+        for path in _story_text_files():
+            try:
+                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            count += sum(1 for line in lines if needle_lower in line.lower())
+        return count
+
+
+    def _delete_statement_lines(needle):
+        needle_lower = needle.lower()
+        removed = 0
+        changed_files = []
+        log_dir = Path(VAULT_DIR) / "logs"
+        paths = _story_text_files() + sorted(log_dir.glob("*.md"))
+        for path in paths:
+            try:
+                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            kept = [line for line in lines if needle_lower not in line.lower()]
+            n = len(lines) - len(kept)
+            if n:
+                try:
+                    path.write_text(("\n".join(kept) + "\n") if kept else "", encoding="utf-8")
+                except OSError:
+                    logging.exception(f"failed to delete rescinded lines in {path}")
+                    continue
+                removed += n
+                changed_files.append(path.name)
+        return removed, changed_files
+
+
+    def _handle_rescind(verb, rest, channel_id):
+        rest = (rest or "").strip()
+        if verb == "rescind" and rest.lower() == "list":
+            data = _load_rescinded()
+            glob = data.get("global") or []
+            chat_list = (data.get("chat") or {}).get(str(channel_id)) or []
+            lines = [f"Global exclusions ({len(glob)}):"] + [f"- {x}" for x in glob[:25]]
+            lines += [f"This-chat exclusions ({len(chat_list)}):"] + [f"- {x}" for x in chat_list[:25]]
+            if len(glob) > 25 or len(chat_list) > 25:
+                lines.append("- … (truncated)")
+            return "\n".join(lines)
+        usage = "Usage: !rescind exclude|delete|chat <statement text> • !rescind list • !unrescind exclude|chat <statement text>"
+        parts = rest.split(None, 1)
+        if len(parts) < 2:
+            return usage
+        mode = parts[0].lower()
+        needle = parts[1].strip()
+        if mode not in ("exclude", "delete", "chat") or not needle:
+            return usage
+        data = _load_rescinded()
+        if verb == "unrescind":
+            if mode == "delete":
+                return "Deleted statements cannot be restored. Use !unrescind exclude|chat <statement text> to lift an exclusion."
+            if mode == "exclude":
+                kept = [x for x in data["global"] if x.lower() != needle.lower()]
+                if len(kept) == len(data["global"]):
+                    return f"No global exclusion found for: {needle}"
+                data["global"] = kept
+            else:
+                scope = data["chat"].get(str(channel_id)) or []
+                kept = [x for x in scope if x.lower() != needle.lower()]
+                if len(kept) == len(scope):
+                    return f"No this-chat exclusion found for: {needle}"
+                data["chat"][str(channel_id)] = kept
+            _save_rescinded(data)
+            return f"Removed {mode} exclusion: {needle}"
+        if mode == "exclude":
+            if needle.lower() not in [x.lower() for x in data["global"]]:
+                data["global"].append(needle)
+                _save_rescinded(data)
+            n = _count_matching_lines(needle)
+            return f"Excluded from the vault globally: {needle} — kept on disk, filtered from GM context and future distillation. Currently matches {n} story line(s)."
+        if mode == "chat":
+            scope = data["chat"].setdefault(str(channel_id), [])
+            if needle.lower() not in [x.lower() for x in scope]:
+                scope.append(needle)
+                _save_rescinded(data)
+            n = _count_matching_lines(needle)
+            return f"Excluded from this chat only: {needle} — still in the vault for other chats. Currently matches {n} story line(s)."
+        removed, files = _delete_statement_lines(needle)
+        changed = False
+        if any(x.lower() == needle.lower() for x in data["global"]):
+            data["global"] = [x for x in data["global"] if x.lower() != needle.lower()]
+            changed = True
+        for _cid in list(data["chat"].keys()):
+            lst = data["chat"][_cid]
+            kept = [x for x in lst if x.lower() != needle.lower()]
+            if len(kept) != len(lst):
+                data["chat"][_cid] = kept
+                changed = True
+        if changed:
+            _save_rescinded(data)
+        return f"Deleted: {needle} — removed {removed} line(s) from {len(files)} vault file(s) ({', '.join(files[:5])}). Cannot be undone; paraphrases elsewhere may remain."
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -1009,6 +1174,19 @@ data:
                 else:
                     _ack = "Usage: !note <fact> — attach .md/.txt files and they are saved into the vault story too."
                 await new_msg.reply(_ack[:1900])
+            except Exception:
+                pass
+            return
+
+        _rescind_m = re.match(r"!(rescind|unrescind)(?:\s+(.*))?$", new_msg.content.strip(), re.DOTALL)
+        if _rescind_m and (is_dm or in_vault_channel):
+            try:
+                _rack = _handle_rescind(_rescind_m.group(1), _rescind_m.group(2) or "", new_msg.channel.id)
+            except Exception:
+                logging.exception("rescind command failed")
+                _rack = "⚠️ Rescind failed — see bot logs."
+            try:
+                await new_msg.reply(_rack[:1900])
             except Exception:
                 pass
             return
@@ -1181,7 +1359,7 @@ data:
         now = datetime.now().astimezone()
         system_prompt = system_prompt.replace("{date}", now.strftime("%B %d %Y")).replace("{time}", now.strftime("%H:%M:%S %Z%z")).strip()
 
-        if story_context := load_story_context():
+        if story_context := load_story_context(channel_id=new_msg.channel.id):
             vault_header = (
                 "The following vault files are the canonical story/source-of-truth for this "
                 "conversation. Prefer them over any assumption. Do not contradict them or invent "
@@ -1489,7 +1667,10 @@ data:
         speak only as the GM within the simulation: adjudicate, narrate
         the world, or ask an in-world question of the character/faction.
         If addressed by name or with a short in-character remark, reply
-        briefly in character and continue the scene.
+        briefly in character and continue the scene. Never ask the user
+        for context or clarification about their intent; handle ambiguity
+        in-world (narrate the interpretation, or have the addressed
+        character react / await orders).
       - Always give concrete numbers when asked or relevant to an
         adjudication (casualties, populations, forces, costs, timelines,
         percentages, probabilities) as a best estimate or range with the
@@ -1556,11 +1737,33 @@ data:
     durable facts, output exactly: NO_NEW_FACTS"""
 
 
+    RESCINDED = VAULT / "rescinded.json"
+
+
     def load_state():
         try:
             return json.loads(STATE.read_text(encoding="utf-8"))
         except Exception:
             return {}
+
+
+    def global_exclusions():
+        try:
+            data = json.loads(RESCINDED.read_text(encoding="utf-8"))
+            glob = data.get("global") if isinstance(data, dict) else None
+            return [str(x) for x in glob] if isinstance(glob, list) else []
+        except Exception:
+            return []
+
+
+    def filter_rescinded_lines(text, needles):
+        needles_lower = [n.lower() for n in needles if n]
+        if not needles_lower or not text:
+            return text
+        return "\n".join(
+            line for line in text.splitlines()
+            if not any(n in line.lower() for n in needles_lower)
+        ).strip()
 
 
     def collect(state):
@@ -1598,10 +1801,15 @@ data:
         if not text.strip():
             print("no new log text; nothing to distill")
             return 0
+        needles = global_exclusions()
+        system_prompt = SYSTEM
+        if needles:
+            system_prompt += ("\nNEVER include any fact containing these rescinded substrings: "
+                              + ", ".join(repr(n) for n in needles))
         body = {
             "model": MODEL,
             "messages": [
-                {"role": "system", "content": SYSTEM},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": "Distill durable story facts from these logs:\n" + text},
             ],
             "temperature": 0.2,
@@ -1619,7 +1827,7 @@ data:
         except urllib.error.HTTPError as e:
             print(f"provider HTTP {e.code}; state not advanced", file=sys.stderr)
             return 1
-        content = resp["choices"][0]["message"]["content"].strip()
+        content = filter_rescinded_lines(resp["choices"][0]["message"]["content"].strip(), needles)
         from datetime import datetime, timezone
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         if content and content != "NO_NEW_FACTS":
