@@ -341,7 +341,7 @@ data:
 
 
     _FLAG_EMOJI_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
-    _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}\s*$")
+    _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}(?:\s+[A-Z]{1,5})*\s*$")
 
 
     def strip_fake_faction_headers(text):
@@ -357,6 +357,7 @@ data:
                 continue
             if "/" in line and "[" in line and "]" in line:
                 line = re.sub(r"\s*/\s*[^\]]*\]", "]", line)
+            line = re.sub(r"\s*\([A-Z]{2,5}\)", "", line)
             lines.append(line)
         return "\n".join(lines).strip("\n")
 
@@ -1558,13 +1559,14 @@ data:
         logging.info(f"Message received (user ID: {new_msg.author.id}, attachments: {len(new_msg.attachments)}, conversation length: {len(messages)}):\n{new_msg.content}")
 
         now = datetime.now().astimezone()
-        if _channel_mode == "normal":
+        _turn_is_gm = _channel_mode == "rp" and _turn_label != "OTHER"
+        if not _turn_is_gm:
             system_prompt = NORMAL_SYSTEM_PROMPT
         else:
             system_prompt = config.get("system_prompt") or ""
             system_prompt = system_prompt.replace("{date}", now.strftime("%B %d %Y")).replace("{time}", now.strftime("%H:%M:%S %Z%z")).strip()
 
-        if _channel_mode == "rp" and (story_context := load_story_context(channel_id=new_msg.channel.id)):
+        if _turn_is_gm and (story_context := load_story_context(channel_id=new_msg.channel.id)):
             vault_header = (
                 "The following vault files are the canonical story/source-of-truth for this "
                 "conversation. Prefer them over any assumption. Do not contradict them or invent "
@@ -1579,7 +1581,7 @@ data:
         if assets_context := build_custom_assets_context(guild=getattr(new_msg, "guild", None)):
             system_prompt = (system_prompt + "\n\n" + assets_context).strip()
 
-        if _channel_mode == "rp":
+        if _turn_is_gm:
             system_prompt = (system_prompt + "\n\nADJUDICATION EFFORT SCALING: outcome magnitude and reply length "
                              "must match the action's stated detail, forces, logistics, and preparation. Never invent "
                              "unstated forces, equipment, timings, or enemy numbers. A vague short declaration earns "
