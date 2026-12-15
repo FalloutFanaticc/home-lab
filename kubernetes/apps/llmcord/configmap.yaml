@@ -1227,8 +1227,21 @@ data:
         if curr_str == "":
             config = await asyncio.to_thread(get_config)
 
-        choices = [Choice(name=f"◉ {curr_model} (current)", value=curr_model)] if curr_str.lower() in curr_model.lower() else []
-        choices += [Choice(name=f"○ {model}", value=model) for model in config["models"] if model != curr_model and curr_str.lower() in model.lower()]
+        def _label(model_id: str) -> str:
+            # Make the LAN llama-server entry discoverable: it is the only
+            # vllm-provider model configured (192.168.0.9:8080).
+            if model_id.startswith("vllm/"):
+                return f"{model_id} (local 192.168.0.9:8080)"
+            return model_id
+
+        def _matches(model_id: str) -> bool:
+            haystack = model_id.lower()
+            if model_id.startswith("vllm/"):
+                haystack += " local 192.168.0.9 8080 qwen"
+            return curr_str.lower() in haystack
+
+        choices = [Choice(name=f"◉ {_label(curr_model)} (current)", value=curr_model)] if _matches(curr_model) else []
+        choices += [Choice(name=f"○ {_label(model)}", value=model) for model in config["models"] if model != curr_model and _matches(model)]
 
         return choices[:25]
 
@@ -1962,7 +1975,8 @@ data:
       # Uncensored alternative ($0.20/$0.90 per 1M), switchable via /model.
       openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition:
 
-      # Local fallback (free, uncensored) if OpenRouter is unavailable.
+      # Local llama-server on the 4060 PC (free, uncensored), switchable
+      # via /model (autocomplete: search "local").
       vllm/bartowski/mlabonne_Qwen3-8B-abliterated-GGUF:
 
       openrouter/openai/gpt-4o-mini:
