@@ -124,6 +124,45 @@ data:
         return combined
 
 
+    def _human_size(n) -> str:
+        size = float(n or 0)
+        for unit in ("B", "KiB", "MiB", "GiB"):
+            if size < 1024 or unit == "GiB":
+                return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+            size /= 1024
+        return f"{size:.1f} GiB"
+
+
+    def _vault_list_lines():
+        # Every regular file under the vault, as "relpath — size — YYYY-MM-DD",
+        # sorted by path. Backs the mods-only /vault listing command.
+        root = Path(VAULT_DIR)
+        lines = []
+        if not root.exists():
+            return lines
+        for path in sorted(p for p in root.rglob("*") if p.is_file()):
+            try:
+                st = path.stat()
+                when = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d")
+                lines.append(f"{path.relative_to(root).as_posix()} — {_human_size(st.st_size)} — {when}")
+            except OSError:
+                continue
+        return lines
+
+
+    def _resolve_vault_path(rel):
+        # Resolve a user-supplied vault-relative path, refusing anything that
+        # escapes the vault. Returns None for unsafe/missing targets.
+        root = Path(VAULT_DIR).resolve()
+        try:
+            candidate = (root / (rel or "")).resolve()
+        except (OSError, RuntimeError):
+            return None
+        if candidate != root and root not in candidate.parents:
+            return None
+        return candidate
+
+
     _listen_cache = {"sig": None, "ids": set()}
 
 
@@ -1308,6 +1347,66 @@ data:
         _desc = ("RP mode: roleplay GM with vault story context." if mode == "rp"
                  else "Normal mode: general assistant, same model, no tools, no RP vault context.")
         await interaction.response.send_message(f"Mode set to **{mode}** for this chat. {_desc}", ephemeral=False)
+
+
+    @discord_bot.tree.command(name="vault", description="List everything in the bot vault (moderators only); optional path shows a text file")
+    async def vault_command(interaction: discord.Interaction, path: str = "") -> None:
+        user_is_admin = interaction.user.id in config["permissions"]["users"]["admin_ids"]
+        if not (user_is_admin or _member_is_moderator(interaction.user, config)):
+            await interaction.response.send_message("⛔ /vault is moderators only.", ephemeral=True)
+            return
+
+        rel = (path or "").strip()
+        if rel:
+            target = _resolve_vault_path(rel)
+            if target is None or not target.exists():
+                await interaction.response.send_message(f"No such vault path: `{rel}`", ephemeral=True)
+                return
+            if target.is_dir():
+                rel = ""
+            else:
+                try:
+                    size = target.stat().st_size
+                except OSError:
+                    size = 0
+                if size > 512 * 1024:
+                    await interaction.response.send_message(f"`{rel}` is {_human_size(size)} — too large to show (512 KiB limit). Listing instead:", ephemeral=True)
+                    rel = ""
+                else:
+                    try:
+                        text = target.read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        await interaction.response.send_message(f"`{rel}` is binary or unreadable ({_human_size(size)}). Listing instead:", ephemeral=True)
+                        rel = ""
+                    else:
+                        shown = text[:3500] or "*(empty file)*"
+                        suffix = "\n…(truncated)" if len(text) > 3500 else ""
+                        embed = discord.Embed(
+                            title=f"Vault: {target.relative_to(Path(VAULT_DIR).resolve()).as_posix()}",
+                            description=shown + suffix,
+                            color=EMBED_COLOR_COMPLETE,
+                        )
+                        await interaction.response.send_message(embed=embed, ephemeral=True)
+                        return
+
+        def _build_listing():
+            lines = _vault_list_lines()
+            header = f"**Vault contents ({len(lines)} files)**"
+            chunks, current = [], header
+            for line in lines:
+                if len(current) + len(line) + 1 > 3800:
+                    chunks.append(current)
+                    current = line
+                else:
+                    current += "\n" + line
+            chunks.append(current)
+            return chunks
+
+        chunks = await asyncio.to_thread(_build_listing)
+        embeds = [discord.Embed(description=chunk, color=EMBED_COLOR_COMPLETE) for chunk in chunks]
+        await interaction.response.send_message(embed=embeds[0], ephemeral=True)
+        for embed in embeds[1:]:
+            await interaction.followup.send(embed=embed, ephemeral=True)
 
 
     @discord_bot.event
