@@ -507,7 +507,8 @@ data:
         "from outside the fiction; asks the user for clarification, details, a concrete action, or how their "
         "character reacts/responds/feels; uses signposted conclusions or filler transitions as a crutch "
         "('in conclusion', 'to sum up', 'it's worth noting', 'here's the thing/kicker', 'let's break this down'); "
-        "is cut off mid-sentence; invents any unstated forces/equipment/timings/enemy numbers (plausible-sounding "
+        "is cut off mid-sentence; invents faction abbreviations or flag emojis not present in the user message "
+        "(for example 'FRA' or a flag for a faction the user did not name); invents any unstated forces/equipment/timings/enemy numbers (plausible-sounding "
         "inventions still count); grants outsized success to a vague/low-effort action; or pads a thin action into "
         "an elaborate success; completes the user's objective when the latest message states no terms/means to complete it (even if earlier context established resources); or exceeds a length/constraint limit stated in the constraint context given with the user message. Be strict. Otherwise OK. End with a final line containing exactly one of: OK, BAD (meta/invention/style/truncation problems), or REFUSAL (refusing, apologizing, or deflecting instead of answering/adjudicating)."
     )
