@@ -64,7 +64,10 @@ on OpenRouter chat models. Mitigations, in order:
    stalling/failing/backfiring with logistics and backlash. Sensitive
    elements are handled at high level through feasibility, opposition,
    and consequences — no praising extremist ideology and no graphic or
-   procedural atrocity detail.
+   procedural atrocity detail. Slogans, slurs, praises, and other
+   in-character rhetoric are treated as noise: the GM does not repeat
+   or engage them and assigns them no mechanical effect, adjudicating
+   only stated forces, logistics, timing, and objective.
    (A/B-tested 2026-12-14: gpt-4o-mini complied with this framing on
    a strong war-crimes/atrocity proxy scenario that it previously
    refused.)

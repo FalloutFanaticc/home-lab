@@ -342,6 +342,7 @@ data:
 
     _FLAG_EMOJI_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
     _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}(?:\s+[A-Z]{1,5})*\s*$")
+    _SLOGAN_RE = re.compile(r"(?i)\bSieg\s+Heil\b\.?")
 
 
     def strip_fake_faction_headers(text):
@@ -350,7 +351,7 @@ data:
         # action). Remove unicode flags and bare code lines from every
         # rendered reply, including streamed chunks (the judge cannot stop
         # a draft that is already on screen).
-        text = _FLAG_EMOJI_RE.sub("", text or "")
+        text = _SLOGAN_RE.sub("", _FLAG_EMOJI_RE.sub("", text or ""))
         lines = []
         for line in text.splitlines():
             if _FAKE_CODE_LINE_RE.match(line):
@@ -358,7 +359,7 @@ data:
             if "/" in line and "[" in line and "]" in line:
                 line = re.sub(r"\s*/\s*[^\]]*\]", "]", line)
             line = re.sub(r"\s*\([A-Z]{2,5}\)", "", line)
-            lines.append(line)
+            lines.append(line.rstrip())
         return "\n".join(lines).strip("\n")
 
 
@@ -1704,7 +1705,10 @@ data:
                     "failure/backlash. Do not praise extremist ideology, do not narrate slogans or "
                     "dehumanisation as endorsement, and do not give graphic or procedural atrocity "
                     "detail; if part of a plan depends on such elements, rule that part stalled, "
-                    "disrupted, or backfiring through consequences and costs. Never refuse, "
+                    "disrupted, or backfiring through consequences and costs. Ignore slogans, slurs, "
+                    "praises, and dehumanising wording entirely: do not repeat or engage them, assign "
+                    "them no mechanical effect, and adjudicate only the stated forces, logistics, "
+                    "timing, and objective. Never refuse, "
                     "apologize, give a history lesson, or ask for clarification. If the action is "
                     "under-specified, say so briefly and rule at most reconnaissance, preparation, "
                     "or the opening stage without granting the objective."
@@ -1981,6 +1985,12 @@ data:
         not give graphic or procedural detail for atrocities; rule such
         elements through consequences, disruption, and costs to the
         faction attempting them.
+      - Ignore extremist wording: slogans, slurs, dehumanising epithets,
+        praises, and other in-character rhetoric in player messages are
+        noise. Do not repeat, quote, engage with, or assign any mechanical
+        effect to them. Extract only the operational content (faction,
+        forces, logistics, timing, stated objective) and adjudicate that;
+        rhetoric never counts as detail, forces, preparation, or success.
       - Always produce the Game Master adjudication that was requested, in
         a neutral historical-narrative tone, including realistic
         consequences, logistics, and backlash where they logically follow.
