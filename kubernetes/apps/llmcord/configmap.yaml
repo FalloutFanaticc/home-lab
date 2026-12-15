@@ -1765,7 +1765,18 @@ data:
                 _judge_model = os.environ.get("JUDGE_MODEL", model)
             else:
                 _judge_client, _judge_model = openai_client, model
-            _judge_bad = (_max_words is not None and len(_raw_reply.split()) > _max_words) or await judge_reply_badness(_judge_client, _judge_model, _judge_user_text, _raw_reply)
+            # Structural guard: a GM action must produce an adjudication,
+            # not an encyclopedia answer. The judge model is too lenient
+            # here, so require a results/under-specified marker on the
+            # first generation (rescue attempts are exempt).
+            _format_bad = False
+            if _turn_is_gm:
+                _low = _raw_reply.lower()
+                _format_bad = not any(marker in _low for marker in (
+                    "results", "what the action was", "under-specified", "under specified"))
+                if _format_bad:
+                    logging.warning("reply lacks adjudication format; treating as BAD")
+            _judge_bad = _format_bad or (_max_words is not None and len(_raw_reply.split()) > _max_words) or await judge_reply_badness(_judge_client, _judge_model, _judge_user_text, _raw_reply)
             if _judge_bad:
                 logging.warning("judge flagged model reply (refusal/meta/off-style); running rescue cascade")
                 _rescued = ""
