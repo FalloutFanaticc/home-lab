@@ -101,8 +101,9 @@ on OpenRouter chat models. Mitigations, in order:
    terms) with a cascade word-count cap, judged against recent
    channel context and a token cap on vague generations, plus a
    final ultra-constrained attempt — and if every attempt is
-   judged bad, the shortest attempt is shown instead of the
-   flagged original). Each reply
+   judged bad, the shortest non-refusal attempt is shown instead
+   of the flagged original; fallback generations use trimmed
+   prompts so smaller-context models can actually run). Each reply
    in both modes is reviewed by a judge model call (semantic criteria: refusal,
    meta-assistant speak, generic assistant greetings, asking the
    player how their character reacts, asking for clarification,
