@@ -1114,12 +1114,13 @@ data:
         if model == curr_model:
             output = f"Current model: `{curr_model}`"
         else:
-            if user_is_admin := interaction.user.id in config["permissions"]["users"]["admin_ids"]:
+            user_is_admin = interaction.user.id in config["permissions"]["users"]["admin_ids"]
+            if user_is_admin or await _member_is_moderator(interaction.user, config):
                 curr_model = model
-                output = f"Model switched to: `{model}`"
+                output = f"Model switched to: `{model}` (moderator change affects everyone)"
                 logging.info(output)
             else:
-                output = "You don't have permission to change the model."
+                output = "Only moderators or admins can change the model."
 
         await interaction.response.send_message(output, ephemeral=(interaction.channel.type == discord.ChannelType.private))
 
