@@ -65,64 +65,21 @@ on OpenRouter chat models. Mitigations, in order:
    (A/B-tested 2026-12-14: gpt-4o-mini complied with this framing on
    a strong war-crimes/atrocity proxy scenario that it previously
    refused.)
-2. **Refusal rescue cascade**: if a short refusal still slips through,
-   the bot retries non-streaming with an explicit rescue instruction,
-   cascading through models until one complies — current model →
-   Hermes 4 405B → Dolphin Mistral 24B Venice (both via OpenRouter,
-   only on refusals, so normal turns keep the default model's cost
-   and format) — and replaces the refusal in place (original kept if
-   every attempt refuses). Watch for `judge flagged` /
-   `refusal rescue succeeded with …` in the pod logs. The framing also
-   covers historical extremist factions (e.g. Nazi Germany/Waffen-SS)
-   as in-world actors to adjudicate neutrally, a distilled
-   anti-AI-trope style rule set (also in vault canon
-   `00-ai-writing-tropes.md`: no negative parallelism, em-dash
-   pileups, reasoning leaks, tie-back conclusions, filler
-   transitions, etc.), and insults directed
-   at the GM persona (ignore them, stay in-character — no therapist
-   tone), and always give concrete numbers/estimates when asked
-   (never decline statistics for fictional scenarios), with
-   adjudication effort scaling — vague short declarations earn only
-   limited/partial outcomes and brief rulings, while specified
-   forces/logistics/preparation earn fuller results (the judge also
-   flags outsized success for thin actions or invented unstated
-   forces — via an explicit invented-detail checklist against the
-   user's message, judged by an independent model (Hermes) when
-   available — and rescue retries are told to scale outcome
-   and length to the action's detail; the scaling rule is also
-   repeated at the end of the RP system prompt, and a classifier
-   rates each action detailed vs vague beforehand with the Hermes
-   classifier — declarative prompts presented for adjudication
-   count as actions — (DETAILED only
-   when forces/resources, logistics/terms, timing, and a limited
-   objective are ALL stated): vague actions get a hard ≤120-word
-   generation constraint (recon/prep/probe/opening-stage only,
-   nothing invented, no completing the objective without stated
-   terms) with a cascade word-count cap, judged against recent
-   channel context and a token cap on vague generations, plus a
-   final ultra-constrained attempt — and if every attempt is
-   judged bad, the shortest non-refusal attempt is shown instead
-   of the flagged original; fallback generations use trimmed
-   prompts so smaller-context models can actually run). Each reply
-   in both modes is reviewed by a judge model call (semantic criteria: refusal,
-   meta-assistant speak, generic assistant greetings, asking the
-   player how their character reacts, asking for clarification,
-   signposted conclusions/filler as a crutch, truncation) and
-   flagged replies cascade through rescue models judged the same
-   way — no regex pattern lists and no canned responses anywhere in
-   the pipeline; identity/name answers are generated from the
-   prompt persona.
-   Image-bearing histories are retried text-only for the
-   text-only fallback models (they 404 on image input), with images
-   replaced by a placeholder. Streamed replies are
-   additionally **buffered**
-   before first display (hold until >700 chars accumulated; short
-   replies are held whole, judged, and only then displayed), so a
-   flagged short reply is never shown at all — the
-   rescue adjudication is the first visible reply, with the typing
-   indicator covering the brief delay. If both attempts refuse, the
-   buffered original is displayed rather than silence.
-3. **Fallback models** switchable with `/model`:
+ 2. **No judge model**: review calls and the rescue cascade have been
+    removed entirely. Quality control is prompt-based plus a
+    deterministic display cleanup: fake faction codes/flag emojis are
+    stripped from every streamed chunk, and a GM turn whose first
+    reply lacks a `Results` / `What the action was` / `under-specified`
+    marker gets exactly one plain regeneration with a rescue
+    instruction (no judging, no cascading), then that reply is shown.
+    The system prompt carries the RP framing (extremist factions as
+    in-world actors), anti-AI-trope style rules, concrete-number and
+    effort-scaling rules (vague actions get a ≤120-word constraint;
+    detailed actions earn fuller results), and the persona identity.
+    Streamed replies are buffered until >700 chars accumulate before
+    first display, so short drafts are held whole and only the
+    final/retried text is shown.
+ 3. **Fallback models** switchable with `/model`:
    `openrouter/nousresearch/hermes-4-405b` (low-refusal, $1/$3 per 1M)
    and `openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition`
    (uncensored fine-tune, $0.20/$0.90 per 1M). The default stays
@@ -137,15 +94,13 @@ happen, without any new exposed services.
 Per-chat mode persisted in `/vault/modes.json`:
 
 - **RP mode** (default in listen channels): the GM system prompt +
-  vault story context, anti-refusal framing/cascade, trope style
-  rules, and judge-model reply review.
+  vault story context, anti-refusal framing, trope style rules,
+  and deterministic display cleanup (no judge model).
 - **Normal mode** (default everywhere else, incl. DMs): a general
   assistant prompt with **no RP framing and no vault story**, using
   the **same model as RP mode** (`/model` selection) with
   model-specific parameters (tools etc.) stripped — plain chat
-  completions only — and the judge review applies here too, with a
-  normal-mode rescue ("answer directly and naturally") instead of
-  the RP adjudication demand.
+  completions only.
 
 Switch with `/mode rp|normal` (any channel; public confirmation) or
 `!mode [rp|normal]` (listen channel/DM; bare `!mode` reports the
@@ -160,10 +115,8 @@ pattern lists anywhere in the reply pipeline. Main generation uses
 uncensored Dolphin Mistral 24B Venice via OpenRouter (first model
 entry; DeepSeek V4 Flash refused the full extremist RP prompt),
 with local Qwen3-8B-abliterated and DeepSeek as `/model` fallbacks.
-The independent judge stays local via `JUDGE_BASE_URL`/`JUDGE_MODEL`
-(second llama-server on `192.168.0.9:8081`, CPU-only Dolphin 8B —
-the generating model must never judge itself). The judge rejects
-invented faction abbreviations/flag emojis. Vault notes/files were cleared 2026-12-14 (archive:
+No judge model is used; invented faction abbreviations/flag emojis
+are stripped deterministically at display time. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
 system-behaviour files remain (`00-rp-framing.md`,
 `00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,
