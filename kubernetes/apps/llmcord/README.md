@@ -159,7 +159,8 @@ pattern lists anywhere in the reply pipeline. Main generation runs
 locally via llama-server at `192.168.0.9:8080` (Qwen3-8B-abliterated,
 `vllm` provider, first model entry); OpenRouter remains only for
 the judge too (small local calls; OpenRouter free-tier affordability
-had fallen to ~107 tokens and was rejecting judge calls). Vault notes/files were cleared 2026-12-14 (archive:
+had fallen to ~107 tokens and was rejecting judge calls). The judge
+also rejects invented faction abbreviations/flag emojis. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
 system-behaviour files remain (`00-rp-framing.md`,
 `00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,

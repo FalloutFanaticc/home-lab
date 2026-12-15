@@ -1974,7 +1974,9 @@ data:
         "FRA 🇻🇳", "SOV", etc. unless the player named that exact faction).
         Name the faction exactly as the action does, or omit the header
         entirely. Do not copy example formatting tokens from instruction
-        files into adjudications.
+        files into adjudications. Never output flag emojis at all in
+        adjudications, and never abbreviate a faction name — write it out
+        exactly as the player did, or no header at all.
       - Always give concrete numbers when asked or relevant to an
         adjudication (casualties, populations, forces, costs, timelines,
         percentages, probabilities) as a best estimate or range with the
