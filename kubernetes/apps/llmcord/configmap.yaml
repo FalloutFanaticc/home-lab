@@ -1496,24 +1496,26 @@ data:
         async def _on_view_select(self, interaction):
             if not await self._gate(interaction):
                 return
+            # Ack within Discord's 3s window before reading/uploading.
+            await interaction.response.defer(ephemeral=False)
             entry = self._selected_entry(interaction)
             if entry is None:
-                await interaction.response.send_message("That file no longer exists.", ephemeral=True)
+                await interaction.followup.send("That file no longer exists.", ephemeral=True)
                 return
             rel = entry[0]
             target = _resolve_vault_path(rel)
             if target is None or not target.is_file():
-                await interaction.response.send_message("That file no longer exists.", ephemeral=True)
+                await interaction.followup.send("That file no longer exists.", ephemeral=True)
                 return
             try:
                 data = await asyncio.to_thread(target.read_bytes)
             except OSError:
-                await interaction.response.send_message("Could not read that file.", ephemeral=True)
+                await interaction.followup.send("Could not read that file.", ephemeral=True)
                 return
             if len(data) > _VAULT_ATTACH_LIMIT:
-                await interaction.response.send_message(f"`{rel}` is {_human_size(len(data))} — over the 25 MiB attachment limit.", ephemeral=True)
+                await interaction.followup.send(f"`{rel}` is {_human_size(len(data))} — over the 25 MiB attachment limit.", ephemeral=True)
                 return
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 content=f"Vault file: `{rel}`",
                 file=discord.File(io.BytesIO(data), filename=target.name),
                 ephemeral=False,
@@ -1599,10 +1601,11 @@ data:
                 if size > _VAULT_ATTACH_LIMIT:
                     await interaction.response.send_message(f"`{rel}` is {_human_size(size)} — over the 25 MiB attachment limit.", ephemeral=True)
                     return
+                await interaction.response.defer(ephemeral=False)
                 try:
                     data = await asyncio.to_thread(target.read_bytes)
                 except OSError:
-                    await interaction.response.send_message(f"Could not read `{rel}`.", ephemeral=True)
+                    await interaction.followup.send(f"Could not read `{rel}`.", ephemeral=True)
                     return
                 shown_rel = target.relative_to(Path(VAULT_DIR).resolve()).as_posix()
                 try:
@@ -1614,16 +1617,12 @@ data:
                 else:
                     pages = _paginate_text(text)
                 view = VaultView(title=f"Vault: {shown_rel}", pages=pages, mode="file")
-                await interaction.response.send_message(
+                view.message = await interaction.followup.send(
                     embed=view.current_embed(),
                     view=view,
                     file=discord.File(io.BytesIO(data), filename=target.name),
                     ephemeral=False,
                 )
-                try:
-                    view.message = await interaction.original_response()
-                except Exception:
-                    pass
                 return
 
         entries = await asyncio.to_thread(_vault_entries)
