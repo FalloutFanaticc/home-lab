@@ -799,6 +799,24 @@ data:
         return pages
 
 
+    def _paginate_text(text, page_chars=3000):
+        # Line-aware paging for /vault file views: never split a line unless
+        # it alone exceeds the page budget (then hard-split).
+        text = text or ""
+        if not text:
+            return ["*(empty)*"]
+        pages, start = [], 0
+        while start < len(text):
+            end = min(len(text), start + page_chars)
+            if end < len(text):
+                nl = text.rfind("\n", start, end)
+                if nl > start + page_chars // 2:
+                    end = nl + 1
+            pages.append(text[start:end])
+            start = end
+        return pages
+
+
     _MOD_ROLE_NAME_PATTERNS = ("mod", "mods", "moderator", "moderators", "administrator", "admin", "staff", "helper", "helpers")
 
 
@@ -1349,7 +1367,61 @@ data:
         await interaction.response.send_message(f"Mode set to **{mode}** for this chat. {_desc}", ephemeral=False)
 
 
-    @discord_bot.tree.command(name="vault", description="List everything in the bot vault (moderators only); optional path shows a text file")
+    class VaultView(discord.ui.View):
+        # Pager for /vault output. The message itself is public (everyone in
+        # the channel can read it); Prev/Next presses are moderator-only.
+        def __init__(self, title, pages):
+            super().__init__(timeout=600)
+            self.title = title
+            self.pages = pages or ["*(empty)*"]
+            self.page = 0
+            self.message = None
+            self.prev_button = discord.ui.Button(label="◀ Prev", style=discord.ButtonStyle.secondary)
+            self.prev_button.callback = self._on_prev
+            self.next_button = discord.ui.Button(label="Next ▶", style=discord.ButtonStyle.secondary)
+            self.next_button.callback = self._on_next
+            self.add_item(self.prev_button)
+            self.add_item(self.next_button)
+            self._sync_buttons()
+
+        def _sync_buttons(self):
+            self.prev_button.disabled = self.page <= 0
+            self.next_button.disabled = self.page >= len(self.pages) - 1
+
+        def current_embed(self):
+            text = self.pages[self.page]
+            safe = text.replace("```", "``\u200b`").replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
+            embed = discord.Embed(title=self.title, description=safe[:4000], color=EMBED_COLOR_COMPLETE)
+            embed.set_footer(text=f"Page {self.page + 1}/{len(self.pages)} • paging is moderators only")
+            return embed
+
+        async def _on_prev(self, interaction):
+            if not await _interaction_is_moderator(interaction):
+                await interaction.response.send_message("Only moderators can page through the vault.", ephemeral=True)
+                return
+            self.page = max(0, self.page - 1)
+            self._sync_buttons()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        async def _on_next(self, interaction):
+            if not await _interaction_is_moderator(interaction):
+                await interaction.response.send_message("Only moderators can page through the vault.", ephemeral=True)
+                return
+            self.page = min(len(self.pages) - 1, self.page + 1)
+            self._sync_buttons()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        async def on_timeout(self):
+            for button in self.children:
+                button.disabled = True
+            if self.message is not None:
+                try:
+                    await self.message.edit(view=self)
+                except Exception:
+                    pass
+
+
+    @discord_bot.tree.command(name="vault", description="Show the bot vault (public, paged by moderators); optional path shows a text file")
     async def vault_command(interaction: discord.Interaction, path: str = "") -> None:
         user_is_admin = interaction.user.id in config["permissions"]["users"]["admin_ids"]
         if not (user_is_admin or _member_is_moderator(interaction.user, config)):
@@ -1362,51 +1434,44 @@ data:
             if target is None or not target.exists():
                 await interaction.response.send_message(f"No such vault path: `{rel}`", ephemeral=True)
                 return
-            if target.is_dir():
-                rel = ""
-            else:
+            if not target.is_dir():
                 try:
                     size = target.stat().st_size
                 except OSError:
                     size = 0
-                if size > 512 * 1024:
-                    await interaction.response.send_message(f"`{rel}` is {_human_size(size)} — too large to show (512 KiB limit). Listing instead:", ephemeral=True)
-                    rel = ""
-                else:
-                    try:
-                        text = target.read_text(encoding="utf-8")
-                    except (OSError, UnicodeDecodeError):
-                        await interaction.response.send_message(f"`{rel}` is binary or unreadable ({_human_size(size)}). Listing instead:", ephemeral=True)
-                        rel = ""
-                    else:
-                        shown = text[:3500] or "*(empty file)*"
-                        suffix = "\n…(truncated)" if len(text) > 3500 else ""
-                        embed = discord.Embed(
-                            title=f"Vault: {target.relative_to(Path(VAULT_DIR).resolve()).as_posix()}",
-                            description=shown + suffix,
-                            color=EMBED_COLOR_COMPLETE,
-                        )
-                        await interaction.response.send_message(embed=embed, ephemeral=True)
-                        return
+                if size > 2 * 1024 * 1024:
+                    await interaction.response.send_message(f"`{rel}` is {_human_size(size)} — too large to show here (2 MiB limit).", ephemeral=True)
+                    return
+                try:
+                    text = target.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    await interaction.response.send_message(f"`{rel}` is binary or unreadable ({_human_size(size)}).", ephemeral=True)
+                    return
+                shown_rel = target.relative_to(Path(VAULT_DIR).resolve()).as_posix()
+                view = VaultView(title=f"Vault: {shown_rel}", pages=_paginate_text(text))
+                await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=False)
+                try:
+                    view.message = await interaction.original_response()
+                except Exception:
+                    pass
+                return
 
-        def _build_listing():
-            lines = _vault_list_lines()
-            header = f"**Vault contents ({len(lines)} files)**"
-            chunks, current = [], header
-            for line in lines:
-                if len(current) + len(line) + 1 > 3800:
-                    chunks.append(current)
-                    current = line
-                else:
-                    current += "\n" + line
-            chunks.append(current)
-            return chunks
-
-        chunks = await asyncio.to_thread(_build_listing)
-        embeds = [discord.Embed(description=chunk, color=EMBED_COLOR_COMPLETE) for chunk in chunks]
-        await interaction.response.send_message(embed=embeds[0], ephemeral=True)
-        for embed in embeds[1:]:
-            await interaction.followup.send(embed=embed, ephemeral=True)
+        lines = await asyncio.to_thread(_vault_list_lines)
+        pages, current = [], ""
+        for line in lines:
+            if current and len(current) + len(line) + 1 > 3500:
+                pages.append(current)
+                current = line
+            else:
+                current = f"{current}\n{line}" if current else line
+        if current or not pages:
+            pages.append(current or "*(vault empty)*")
+        view = VaultView(title=f"Vault contents ({len(lines)} files)", pages=pages)
+        await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=False)
+        try:
+            view.message = await interaction.original_response()
+        except Exception:
+            pass
 
 
     @discord_bot.event
