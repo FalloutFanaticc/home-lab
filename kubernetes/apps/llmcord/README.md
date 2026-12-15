@@ -87,7 +87,8 @@ on OpenRouter chat models. Mitigations, in order:
    forces/logistics/preparation earn fuller results (the judge also
    flags outsized success for thin actions or invented unstated
    forces — via an explicit invented-detail checklist against the
-   user's message — and rescue retries are told to scale outcome
+   user's message, judged by an independent model (Hermes) when
+   available — and rescue retries are told to scale outcome
    and length to the action's detail; the scaling rule is also
    repeated at the end of the RP system prompt). Each reply
    in both modes is reviewed by a judge model call (semantic criteria: refusal,

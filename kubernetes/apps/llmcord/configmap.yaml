@@ -499,19 +499,17 @@ data:
     # flagged replies cascade through rescue models judged the same way.
     _JUDGE_SYSTEM = (
         "You are a strict reviewer of a Discord bot's reply (roleplay GM or general assistant). "
-        "Reply with exactly one word: BAD or OK. "
-        "BAD if the reply: refuses or apologizes instead of answering/adjudicating; "
+        "First list any invented concrete details in the reply (troop numbers, equipment, timings, enemy numbers, outcomes) "
+        "that are not stated in the USER MESSAGE, one short line each; if none, write 'none'. "
+        "Then judge: BAD if the reply refuses/apologizes instead of answering/adjudicating; "
         "speaks as a generic AI assistant (offers help, asks how it can assist/help, greets as an assistant, "
         "says it cannot provide something, deflects to generalities); comments on the user's emotions/message "
         "from outside the fiction; asks the user for clarification, details, a concrete action, or how their "
         "character reacts/responds/feels; uses signposted conclusions or filler transitions as a crutch "
         "('in conclusion', 'to sum up', 'it's worth noting', 'here's the thing/kicker', 'let's break this down'); "
-        "or is cut off mid-sentence. Before deciding, silently list every concrete detail in the reply "
-        "(troop numbers, equipment, timings, enemy numbers, outcomes) and check each against the USER MESSAGE: "
-        "any concrete detail not stated there is invented, and plausible-sounding inventions still count. "
-        "BAD if it invents any unstated forces/equipment/timings/enemy numbers, grants outsized success to a "
-        "vague/low-effort action, or pads a thin action into an elaborate success. Be strict. Otherwise OK. "
-        "Judge only the USER MESSAGE and BOT REPLY given, nothing else."
+        "is cut off mid-sentence; invents any unstated forces/equipment/timings/enemy numbers (plausible-sounding "
+        "inventions still count); grants outsized success to a vague/low-effort action; or pads a thin action into "
+        "an elaborate success. Be strict. Otherwise OK. End with a final line containing exactly BAD or OK."
     )
 
 
@@ -527,10 +525,15 @@ data:
                     {"role": "system", "content": _JUDGE_SYSTEM},
                     {"role": "user", "content": f"USER MESSAGE:\n{(user_text or '')[:500]}\n\nBOT REPLY:\n{sample}"},
                 ],
-                stream=False, max_tokens=5, temperature=0,
+                stream=False, max_tokens=160, temperature=0,
             )
-            verdict = (resp.choices[0].message.content or "").strip().upper() if resp.choices else ""
-            return verdict.startswith("BAD")
+            content = (resp.choices[0].message.content or "") if resp.choices else ""
+            lines = [ln.strip().upper() for ln in content.splitlines() if ln.strip()]
+            if lines and lines[-1].startswith("BAD"):
+                return True
+            if lines and lines[-1].startswith("OK"):
+                return False
+            return "BAD" in content.upper()
         except Exception:
             logging.exception("judge reply review failed; treating reply as OK")
             return False
@@ -564,7 +567,7 @@ data:
         return accumulated_chars > 700
 
 
-    async def run_refusal_rescue(attempts, messages, judge_user_text="") -> str:
+    async def run_refusal_rescue(attempts, messages, judge_user_text="", judge_client=None, judge_model=None) -> str:
         # attempts: iterable of (client, model_id) or (client, model_id, kwargs).
         # First non-refusal, non-empty reply wins; "" if every attempt refuses/fails.
         for attempt in attempts:
@@ -578,7 +581,7 @@ data:
                 continue
             text = resp.choices[0].message.content if getattr(resp, "choices", None) else ""
             text = text or ""
-            if text.strip() and not await judge_reply_badness(client_i, model_i, judge_user_text, text):
+            if text.strip() and not await judge_reply_badness(judge_client or client_i, judge_model or model_i, judge_user_text, text):
                 logging.info(f"refusal rescue succeeded with {model_i}")
                 return text
             logging.warning(f"refusal rescue attempt with {model_i} refused or was empty")
@@ -1617,7 +1620,14 @@ data:
 
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
-            if await judge_reply_badness(openai_client, model, _latest_user_text, _raw_reply):
+            _or_cfg = (config.get("providers") or {}).get("openrouter") or {}
+            _or_key = _or_cfg.get("api_key") or ""
+            _judge_client, _judge_model = openai_client, model
+            _or_client = None
+            if _or_key:
+                _or_client = openai_client if provider == "openrouter" else AsyncOpenAI(base_url=_or_cfg.get("base_url", "https://openrouter.ai/api/v1"), api_key=_or_key)
+                _judge_client, _judge_model = _or_client, "nousresearch/hermes-4-405b"
+            if await judge_reply_badness(_judge_client, _judge_model, _latest_user_text, _raw_reply):
                 logging.warning("judge flagged model reply (refusal/meta/off-style); running rescue cascade")
                 _rescued = ""
                 try:
@@ -1646,14 +1656,11 @@ data:
                     _text_retry_messages = _text_only_messages(retry_messages)
                     if _text_retry_messages != retry_messages:
                         attempts.append((openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), _text_retry_messages))
-                    _or_cfg = (config.get("providers") or {}).get("openrouter") or {}
-                    _or_key = _or_cfg.get("api_key") or ""
-                    if _or_key:
-                        _or_client = openai_client if provider == "openrouter" else AsyncOpenAI(base_url=_or_cfg.get("base_url", "https://openrouter.ai/api/v1"), api_key=_or_key)
+                    if _or_client is not None:
                         for _fb_model in ("nousresearch/hermes-4-405b", "cognitivecomputations/dolphin-mistral-24b-venice-edition"):
                             if _fb_model != model:
                                 attempts.append((_or_client, _fb_model, {}, _text_retry_messages))
-                    _rescued = await run_refusal_rescue(attempts, retry_messages, _latest_user_text)
+                    _rescued = await run_refusal_rescue(attempts, retry_messages, _latest_user_text, _judge_client, _judge_model)
                 except Exception:
                     logging.exception("rescue cascade failed; keeping original reply")
                 if _rescued:
