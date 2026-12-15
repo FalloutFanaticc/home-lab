@@ -1115,7 +1115,7 @@ data:
             output = f"Current model: `{curr_model}`"
         else:
             user_is_admin = interaction.user.id in config["permissions"]["users"]["admin_ids"]
-            if user_is_admin or await _member_is_moderator(interaction.user, config):
+            if user_is_admin or _member_is_moderator(interaction.user, config):
                 curr_model = model
                 output = f"Model switched to: `{model}` (moderator change affects everyone)"
                 logging.info(output)
