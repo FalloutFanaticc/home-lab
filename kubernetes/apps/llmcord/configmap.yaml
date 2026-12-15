@@ -1559,6 +1559,7 @@ data:
         curr_content = finish_reason = None
         response_msgs = []
         response_contents = []
+        _gen_failed = False
 
         openai_kwargs = dict(model=model, messages=messages[::-1], stream=True, extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
         # Always cap output tokens: unbounded requests 402 on OpenRouter
@@ -1638,6 +1639,24 @@ data:
 
         except Exception:
             logging.exception("Error while generating response")
+            _gen_failed = True
+
+        # Generation-failure retry (homelab patch): if generation died with
+        # no reply at all (e.g. provider rejecting image_url payloads with
+        # a 400), retry once text-only (images stripped to placeholders) so
+        # the user still gets an answer from the text/history.
+        if _gen_failed and not response_contents and not use_plain_responses:
+            logging.warning("generation failed with no reply; retrying once text-only (images stripped)")
+            try:
+                _resp = await openai_client.chat.completions.create(
+                    model=model, messages=_text_only_messages(messages[::-1]),
+                    stream=False, max_tokens=(180 if _effort_level == "vague" else 1200),
+                    extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+                _retry_text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
+                if _retry_text:
+                    response_contents = [_retry_text]
+            except Exception:
+                logging.exception("text-only generation retry failed")
 
         # Model-judged review (homelab patch, RP mode, embed responses):
         # flagged replies cascade through rescue models judged the same way.
@@ -1733,6 +1752,12 @@ data:
                     await _show_reply_text(_raw_reply)
             elif not response_msgs:
                 await _show_reply_text(_raw_reply)
+
+        if not response_contents and not response_msgs and not use_plain_responses:
+            try:
+                await reply_helper(embed=discord.Embed(description="⚠️ Generation failed (provider error). Please retry.", color=EMBED_COLOR_INCOMPLETE), silent=True)
+            except Exception:
+                logging.exception("failed to display generation-error notice")
 
         sticker_names = extract_sticker_names("".join(response_contents))
         cleaned_response_contents = [clean_response_text(c, response_emoji_by_name) for c in response_contents]
