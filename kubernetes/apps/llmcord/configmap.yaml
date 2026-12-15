@@ -340,8 +340,30 @@ data:
         return cleaned.strip()
 
 
+    _FLAG_EMOJI_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
+    _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}\s*$")
+
+
+    def strip_fake_faction_headers(text):
+        # Deterministic display cleanup: this model likes to prefix results
+        # with invented faction codes and flags ("FRA \U0001f1eb\U0001f1f7" for a Soviet
+        # action). Remove unicode flags and bare code lines from every
+        # rendered reply, including streamed chunks (the judge cannot stop
+        # a draft that is already on screen).
+        text = _FLAG_EMOJI_RE.sub("", text or "")
+        lines = []
+        for line in text.splitlines():
+            if _FAKE_CODE_LINE_RE.match(line):
+                continue
+            if "/" in line and "[" in line and "]" in line:
+                line = re.sub(r"\s*/\s*[^\]]*\]", "]", line)
+            lines.append(line)
+        return "\n".join(lines)
+
+
     def clean_response_text(text, emoji_by_name):
-        return translate_custom_emojis(strip_sticker_directives(text), emoji_by_name)
+        cleaned = strip_fake_faction_headers(strip_sticker_directives(text))
+        return translate_custom_emojis(cleaned, emoji_by_name)
 
 
     def build_custom_assets_context(guild=None, guilds=None):
