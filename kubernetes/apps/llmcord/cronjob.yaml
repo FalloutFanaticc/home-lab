@@ -36,7 +36,11 @@ spec:
                 - name: LLMCORD_VAULT
                   value: /vault
                 - name: SUMMARIZER_MODEL
-                  value: openai/gpt-4o-mini
+                  value: bartowski/mlabonne_Qwen3-8B-abliterated-GGUF
+                - name: LLM_BASE_URL
+                  value: http://192.168.0.9:8080/v1
+                - name: LLM_API_KEY
+                  value: llama
               envFrom:
                 - secretRef:
                     name: llmcord-secrets

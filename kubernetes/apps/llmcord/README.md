@@ -155,7 +155,10 @@ both modes. Mode is per-chat and sticky — it never switches per
 turn (a model classifier only rates action specificity for effort
 scaling within RP mode). Identity/name answers come from the
 prompt persona in both modes — no canned replies and no regex
-pattern lists anywhere in the reply pipeline. Vault notes/files were cleared 2026-12-14 (archive:
+pattern lists anywhere in the reply pipeline. Main generation runs
+locally via llama-server at `192.168.0.9:8080` (Qwen3-8B-abliterated,
+`vllm` provider, first model entry); OpenRouter remains only for
+the Hermes judge/fallbacks. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
 system-behaviour files remain (`00-rp-framing.md`,
 `00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,
