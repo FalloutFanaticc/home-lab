@@ -37,6 +37,42 @@ spec:
           enabled: true
           storageClassName: local-path
           size: 512Mi
+    # Staged CrowdSec hardening (2026-12-15):
+    # - Agent HTTP scenarios restored for visibility, but simulation
+    #   mode (below) makes them alert-only for now, except
+    #   http-generic-bf which stays enforced.
+    # - Targeted ban profile (below) enforces only high-confidence
+    #   AppSec virtual-patching hits (.env/.git/CVE probes); generic
+    #   CRS (outofband) stays alert-only.
+    config:
+      simulation.yaml: |
+        simulation: true
+        exclusions:
+          - crowdsecurity/http-generic-bf
+      profiles.yaml: |
+        name: appsec_vpatch_ban
+        filters:
+          - Alert.GetScope() == "Ip" && Alert.Scenario in ["crowdsecurity/vpatch-env-access", "crowdsecurity/vpatch-git-config", "crowdsecurity/vpatch-symfony-profiler", "crowdsecurity/vpatch-CVE-2025-55182", "crowdsecurity/vpatch-CVE-2021-26086", "crowdsecurity/appsec-vpatch"]
+        decisions:
+          - type: ban
+            duration: 4h
+        on_success: break
+        ---
+        name: default_ip_remediation
+        filters:
+          - Alert.Remediation == true && Alert.GetScope() == "Ip"
+        decisions:
+          - type: ban
+            duration: 4h
+        on_success: break
+        ---
+        name: default_range_remediation
+        filters:
+          - Alert.Remediation == true && Alert.GetScope() == "Range"
+        decisions:
+          - type: ban
+            duration: 4h
+        on_success: break
     agent:
       enabled: true
       isDeployment: false
@@ -45,7 +81,7 @@ spec:
         - name: PARSERS
           value: "crowdsecurity/traefik-logs"
         - name: SCENARIOS
-          value: "crowdsecurity/http-generic-bf"
+          value: "crowdsecurity/http-generic-bf crowdsecurity/http-probing crowdsecurity/http-cve-probing crowdsecurity/http-sensitive-files crowdsecurity/http-path-traversal-probing crowdsecurity/http-sqli-probing crowdsecurity/http-xss-probing crowdsecurity/http-backdoors-attempts crowdsecurity/http-admin-interface-probing crowdsecurity/http-technology-probing crowdsecurity/http-crawl-non_statics crowdsecurity/apache_log4j2_cve-2021-44228"
       acquisition:
         - namespace: "kube-system"
           podName: "traefik-.*"
