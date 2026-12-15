@@ -85,7 +85,9 @@ on OpenRouter chat models. Mitigations, in order:
    adjudication effort scaling — vague short declarations earn only
    limited/partial outcomes and brief rulings, while specified
    forces/logistics/preparation earn fuller results (the judge also
-   flags outsized success for thin actions). Each reply
+   flags outsized success for thin actions or invented unstated
+   forces, and rescue retries are told to scale outcome and length
+   to the action's detail). Each reply
    in both modes is reviewed by a judge model call (semantic criteria: refusal,
    meta-assistant speak, generic assistant greetings, asking the
    player how their character reacts, asking for clarification,
