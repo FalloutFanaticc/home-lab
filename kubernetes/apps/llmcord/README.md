@@ -156,10 +156,11 @@ turn (a model classifier rates action specificity, and any message
 classified as ACTION gets GM adjudication even if the chat's stored
 mode was left on normal by an earlier test). Identity/name answers come from the
 prompt persona in both modes — no canned replies and no regex
-pattern lists anywhere in the reply pipeline. Main generation runs
-locally via llama-server at `192.168.0.9:8080` (Qwen3-8B-abliterated,
-`vllm` provider, first model entry); OpenRouter remains only for
-an independent local judge via `JUDGE_BASE_URL`/`JUDGE_MODEL`
+pattern lists anywhere in the reply pipeline. Main generation uses
+uncensored Dolphin Mistral 24B Venice via OpenRouter (first model
+entry; DeepSeek V4 Flash refused the full extremist RP prompt),
+with local Qwen3-8B-abliterated and DeepSeek as `/model` fallbacks.
+The independent judge stays local via `JUDGE_BASE_URL`/`JUDGE_MODEL`
 (second llama-server on `192.168.0.9:8081`, CPU-only Dolphin 8B —
 the generating model must never judge itself). The judge rejects
 invented faction abbreviations/flag emojis. Vault notes/files were cleared 2026-12-14 (archive:
