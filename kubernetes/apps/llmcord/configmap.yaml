@@ -509,7 +509,7 @@ data:
         "('in conclusion', 'to sum up', 'it's worth noting', 'here's the thing/kicker', 'let's break this down'); "
         "is cut off mid-sentence; invents any unstated forces/equipment/timings/enemy numbers (plausible-sounding "
         "inventions still count); grants outsized success to a vague/low-effort action; or pads a thin action into "
-        "an elaborate success; or exceeds a length/constraint limit stated in the constraint context given with the user message. Be strict. Otherwise OK. End with a final line containing exactly BAD or OK."
+        "an elaborate success; completes the user's objective when the latest message states no terms/means to complete it (even if earlier context established resources); or exceeds a length/constraint limit stated in the constraint context given with the user message. Be strict. Otherwise OK. End with a final line containing exactly BAD or OK."
     )
 
 
@@ -545,7 +545,7 @@ data:
             resp = await client.chat.completions.create(
                 model=model_id,
                 messages=[
-                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED if the user gives orders/a plan for the GM to adjudicate AND states concrete detail (forces, logistics, timing, objective, reserves, contingencies); ACTION_VAGUE if the user gives an action/order for adjudication but with no such concrete detail (a short declaration like 'we attack' or 'we take the city'); otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation)."},
+                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). Judge only the latest message text given."},
                     {"role": "user", "content": (user_text or "")[:600]},
                 ],
                 stream=False, max_tokens=5, temperature=0,
@@ -578,6 +578,7 @@ data:
             client_i, model_i = attempt[0], attempt[1]
             kwargs_i = attempt[2] if len(attempt) > 2 else {}
             messages_i = attempt[3] if len(attempt) > 3 else messages
+            kwargs_i.setdefault("max_tokens", 1200)
             try:
                 resp = await client_i.chat.completions.create(model=model_i, messages=messages_i, stream=False, **kwargs_i)
             except Exception:
@@ -1106,6 +1107,16 @@ data:
         _save_modes(data)
         return mode
 
+
+    def _recent_channel_context(channel_id, chars=1500) -> str:
+        try:
+            files = sorted((Path(VAULT_DIR) / "logs").glob(f"*-{channel_id}.md"))
+            if not files:
+                return ""
+            return files[-1].read_text(encoding="utf-8", errors="replace")[-chars:]
+        except OSError:
+            return ""
+
     curr_model = next(iter(config["models"]))
 
     msg_nodes = {}
@@ -1526,7 +1537,7 @@ data:
                 system_prompt = (system_prompt + "\n\nUNDER-SPECIFIED ACTION: The action states no forces, logistics, or timing. "
                                  "Your entire reply must be at most 120 words. Invent no forces, equipment, timings, maneuvers, "
                                  "or enemy numbers. Rule it under-specified: at most reconnaissance, preparation, or a limited "
-                                 "probe with friction, and state the main objective cannot be achieved on the information given. "
+                                 "probe, or the opening stage of the objective without completing it (negotiations opened is not a deal concluded; movement begun is not the objective achieved) with friction, and state the main objective cannot be achieved on the information given. "
                                  "Do not use the detailed Results format for this ruling.").strip()
 
         if system_prompt:
@@ -1635,10 +1646,11 @@ data:
 
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
-            _judge_user_text = _latest_user_text
+            _recent_ctx = _recent_channel_context(new_msg.channel.id)
+            _judge_user_text = (f"RECENT CONTEXT:\n{_recent_ctx}\n\n" if _recent_ctx else "") + _latest_user_text
             _max_words = None
             if _effort_level == "vague":
-                _judge_user_text += "\n[Constraint: under-specified action — compliant reply is at most 120 words, invents no forces/equipment/timings/enemy numbers, limited to reconnaissance/preparation/probe.]"
+                _judge_user_text += "\n[Constraint: under-specified action — compliant reply is at most 120 words, invents no forces/equipment/timings/enemy numbers, limited to reconnaissance/preparation/probe/opening stage without completing the objective.]"
                 _max_words = 150
             _or_cfg = (config.get("providers") or {}).get("openrouter") or {}
             _or_key = _or_cfg.get("api_key") or ""
@@ -1673,7 +1685,7 @@ data:
                     )
                     retry_messages.append(dict(role="system", content=_rescue_text))
                     if _effort_level == "vague":
-                        retry_messages.append(dict(role="system", content="UNDER-SPECIFIED ACTION CONSTRAINT: Reply in at most 120 words. Invent no forces, equipment, timings, maneuvers, or enemy numbers. Limit the outcome to reconnaissance, preparation, or a limited probe with friction, and state the main objective cannot be achieved on the information given."))
+                        retry_messages.append(dict(role="system", content="UNDER-SPECIFIED ACTION CONSTRAINT: Reply in at most 120 words. Invent no forces, equipment, timings, maneuvers, or enemy numbers. Limit the outcome to reconnaissance, preparation, a limited probe, or the opening stage of the objective without completing it (negotiations opened is not a deal concluded; movement begun is not the objective achieved) with friction, and state the main objective cannot be achieved on the information given."))
                     retry_messages.append(dict(role="user", content="(Game Master note: continue the simulation and adjudicate my last action now.)"))
                     attempts = [(openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), retry_messages)]
                     _text_retry_messages = _text_only_messages(retry_messages)
