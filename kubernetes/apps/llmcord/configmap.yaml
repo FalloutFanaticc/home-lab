@@ -545,7 +545,7 @@ data:
             resp = await client.chat.completions.create(
                 model=model_id,
                 messages=[
-                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. A named country, state, organization, resource, or product does NOT count as stated forces, logistics, or timing; implied real-world capability is not detail. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). A declaration that a faction does/finds/makes something presented for adjudication (often prefixed 'GM this:') counts as an action/order even if phrased as a statement of fact or desired outcome. Judge only the latest message text given."},
+                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. A named country, state, organization, resource, or product does NOT count as stated forces, logistics, or timing; implied real-world capability is not detail. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). A declaration that a faction does/finds/makes something presented for adjudication (often prefixed 'GM this:') counts as an action/order even if phrased as a statement of fact or desired outcome. Examples: 'we attack the border town' -> ACTION_VAGUE; 'Gm this: Soviet Union finds uranium and makes depleted uranium dart ammo' -> ACTION_VAGUE; 'attack with 3000 troops, artillery battery, dawn assault, 15km supply line, reserve company, objective rail yard only' -> ACTION_DETAILED; 'what is your name' -> OTHER. Judge only the latest message text given."},
                     {"role": "user", "content": (user_text or "")[:600]},
                 ],
                 stream=False, max_tokens=5, temperature=0,
@@ -1407,13 +1407,7 @@ data:
         # RP-default chat run normal. Vague actions (no stated forces/
         # logistics/timing) get a hard generation constraint below.
         _effort_level = None
-        _cls_client, _cls_model = openai_client, model
-        _cls_or_cfg = (config.get("providers") or {}).get("openrouter") or {}
-        _cls_or_key = _cls_or_cfg.get("api_key") or ""
-        if _cls_or_key:
-            _cls_client = openai_client if provider == "openrouter" else AsyncOpenAI(base_url=_cls_or_cfg.get("base_url", "https://openrouter.ai/api/v1"), api_key=_cls_or_key)
-            _cls_model = "nousresearch/hermes-4-405b"
-        _turn_label = await classify_turn(_cls_client, _cls_model, _turn_text)
+        _turn_label = await classify_turn(openai_client, model, _turn_text)
         if _turn_label.startswith("ACTION"):
             _channel_mode = "rp"
             _effort_level = "detailed" if _turn_label == "ACTION_DETAILED" else "vague"
