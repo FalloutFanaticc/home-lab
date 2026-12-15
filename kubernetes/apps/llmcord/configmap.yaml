@@ -551,9 +551,9 @@ data:
                 stream=False, max_tokens=5, temperature=0,
             )
             verdict = (resp.choices[0].message.content or "").strip().upper() if resp.choices else ""
-            if verdict.startswith("ACTION_DETAILED"):
+            if "ACTION_DETAILED" in verdict:
                 return "ACTION_DETAILED"
-            if verdict.startswith("ACTION"):
+            if "ACTION" in verdict:
                 return "ACTION_VAGUE"
             return "OTHER"
         except Exception:
