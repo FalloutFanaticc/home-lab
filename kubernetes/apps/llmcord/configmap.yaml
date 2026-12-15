@@ -1561,8 +1561,9 @@ data:
         response_contents = []
 
         openai_kwargs = dict(model=model, messages=messages[::-1], stream=True, extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
-        if _effort_level == "vague":
-            openai_kwargs["max_tokens"] = 180
+        # Always cap output tokens: unbounded requests 402 on OpenRouter
+        # when worst-case cost exceeds remaining credit headroom.
+        openai_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 1200
 
         if use_plain_responses := config.get("use_plain_responses", False):
             max_message_length = 4000
