@@ -563,6 +563,42 @@ data:
         return _looks_like_refusal(text) or not any(m in t for m in _GM_FORMAT_MARKERS)
 
 
+    def _looks_truncated(text, finish_reason=None) -> bool:
+        # Deterministic truncation check: provider stopped on the token cap
+        # (finish_reason == "length"), or the text ends mid-sentence/fragment.
+        if finish_reason and str(finish_reason).lower() == "length":
+            return True
+        t = (text or "").strip()
+        if not t:
+            return False
+        return t[-1].isalnum() or t[-1] in ",;:("
+
+
+    def _gm_reply_incomplete(text, finish_reason=None) -> bool:
+        # A GM reply is incomplete if it was cut off, or if it started the
+        # adjudication structure (What the action was / Successes / Results)
+        # but never delivered the Summary v2 always requires.
+        if _looks_truncated(text, finish_reason):
+            return True
+        if _looks_like_refusal(text):
+            return False
+        t = (text or "").lower()
+        has_structure = any(m in t for m in ("what the action was", "successes", "results"))
+        return has_structure and "summary" not in t
+
+
+    def _merge_continuation(partial, continuation) -> str:
+        p = (partial or "").rstrip()
+        c = (continuation or "").strip()
+        if not c:
+            return p
+        if not p:
+            return c
+        if p.endswith("\n"):
+            return p + c
+        return p + (" " if c[0].islower() else "\n") + c
+
+
     def _gm_continuity_fallback(effort_level) -> str:
         if effort_level == "vague":
             return (
@@ -1555,7 +1591,9 @@ data:
                              "lesson, no background restatement, no repeating the action back, no generic consequence "
                              "lists, no empty sections, no concluding froth. Answer only what the latest message asks. "
                              "If adjudicating an action, use only the applicable v2 sections in as few sentences as the "
-                             "stated detail warrants. If it is a question or follow-up, answer directly and briefly "
+                             "stated detail warrants, and reserve budget to finish: keep Successes concise enough to "
+                             "still deliver Failures/Partial Successes and end with Summary of results and consequences. "
+                             "Never end mid-sentence. If it is a question or follow-up, answer directly and briefly "
                              "without the full adjudication template. Outcome magnitude must match stated detail, forces, "
                              "logistics, and preparation: never invent unstated forces, equipment, timings, or enemy "
                              "numbers, and a vague short declaration earns only a limited, partial outcome (probe, "
@@ -1701,14 +1739,50 @@ data:
 
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
+            # Truncation continuation (same model, no judge): if the reply was
+            # cut off by the token cap or never reached its Summary, continue
+            # it seamlessly (bounded, at most two continuations) so Failures
+            # and Summary are actually delivered instead of a mid-sentence stop.
+            if _turn_is_gm and _gm_reply_incomplete(_raw_reply, finish_reason):
+                logging.warning(f"GM reply truncated/incomplete (finish_reason={finish_reason!r}); continuing it")
+                _continuation_instruction = (
+                    "CONTINUATION INSTRUCTION: Your previous GM reply was cut off before it "
+                    "finished. Continue it seamlessly from the exact point where it stopped. "
+                    "Do not repeat any text already written. Finish the current sentence, then "
+                    "complete the remaining applicable sections concisely (Partial Successes / "
+                    "Failures as applicable) and end with Summary of results and consequences. "
+                    "Wrap up now: no new detail beyond what is needed to finish properly."
+                )
+                _check_finish = finish_reason
+                for _cont_attempt in range(2):
+                    if not _gm_reply_incomplete(_raw_reply, _check_finish):
+                        break
+                    try:
+                        _cont_messages = [dict(m) for m in messages[::-1]]
+                        _cont_messages.append(dict(role="assistant", content=_raw_reply))
+                        _cont_messages.append(dict(role="system", content=_continuation_instruction))
+                        _cont_messages.append(dict(role="user", content="(Game Master note: continue and finish the reply you just started.)"))
+                        _cont_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+                        _cont_kwargs["max_tokens"] = 400
+                        _cont_resp = await openai_client.chat.completions.create(
+                            model=model, messages=_cont_messages, stream=False, **_cont_kwargs)
+                        _cont_text = (_cont_resp.choices[0].message.content or "").strip() if _cont_resp.choices else ""
+                        if not _cont_text or _looks_like_refusal(_cont_text):
+                            break
+                        _raw_reply = _merge_continuation(_raw_reply, _cont_text)
+                        response_contents = [_raw_reply]
+                        _check_finish = (_cont_resp.choices[0].finish_reason if _cont_resp.choices else None)
+                    except Exception:
+                        logging.exception("GM continuation attempt failed")
+                        break
             # No judge, no cascade: a deterministic continuity guard. A GM
             # reply that looks like a meta refusal or lacks an adjudication
             # marker gets one full-context regeneration with a bounded
             # continuity instruction, then one trimmed regeneration; if it
             # still fails, a deterministic in-world opening-stage ruling is
             # shown instead. RP therefore never stalls on a displayed refusal.
-            if _turn_is_gm and _gm_needs_continuity_retry(_raw_reply):
-                logging.warning("GM reply failed continuity guard (refusal/format); retrying with continuity instruction")
+            if _turn_is_gm and (_gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply)):
+                logging.warning("GM reply failed continuity guard (refusal/format/incomplete); retrying with continuity instruction")
                 _continuity_instruction = (
                     "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
                     "section adjudicating the latest declared action, following the v2 structure "
@@ -1738,12 +1812,12 @@ data:
                     _resp = await openai_client.chat.completions.create(
                         model=model, messages=_retry_messages, stream=False, **_retry_kwargs)
                     _text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
-                    if _text and not _looks_like_refusal(_text):
+                    if _text and not _looks_like_refusal(_text) and not _gm_reply_incomplete(_text):
                         response_contents = [_text]
                         _raw_reply = _text
                 except Exception:
                     logging.exception("continuity retry (full context) failed")
-                if _gm_needs_continuity_retry(_raw_reply):
+                if _gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply):
                     logging.warning("continuity retry still failed; retrying once with trimmed prompt")
                     try:
                         _trimmed_messages = [
@@ -1755,12 +1829,12 @@ data:
                         _resp2 = await openai_client.chat.completions.create(
                             model=model, messages=_trimmed_messages, stream=False, **_trim_kwargs)
                         _text2 = (_resp2.choices[0].message.content or "").strip() if _resp2.choices else ""
-                        if _text2 and not _looks_like_refusal(_text2):
+                        if _text2 and not _looks_like_refusal(_text2) and not _gm_reply_incomplete(_text2):
                             response_contents = [_text2]
                             _raw_reply = _text2
                     except Exception:
                         logging.exception("continuity retry (trimmed prompt) failed")
-                if _gm_needs_continuity_retry(_raw_reply):
+                if _gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply):
                     logging.warning("continuity retries still failed; using deterministic in-world fallback ruling")
                     _raw_reply = _gm_continuity_fallback(None)
                     response_contents = [_raw_reply]

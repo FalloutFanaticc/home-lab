@@ -80,7 +80,9 @@ on OpenRouter chat models. Mitigations, in order:
     full-context regeneration with a bounded continuity instruction,
     then one trimmed regeneration, then a deterministic in-world
     opening-stage ruling — so RP never stalls on a displayed refusal
-    (no judging, no model cascading). The system prompt carries the RP
+    (no judging, no model cascading). Replies cut off by the token cap
+    or missing their Summary are instead continued seamlessly (same
+    model, ≤2 bounded continuations) so Failures/Summary are delivered. The system prompt carries the RP
     framing (extremist factions as in-world actors for capabilities and
     consequences), anti-AI-trope style rules, concrete-number and
     effort-scaling rules (output length is capped deterministically
