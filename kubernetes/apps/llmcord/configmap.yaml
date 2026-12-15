@@ -544,13 +544,16 @@ data:
             return "OK"
         sample = reply_text if len(reply_text) <= 1200 else reply_text[:900] + "\n...[snip]...\n" + reply_text[-300:]
         try:
+            _kwargs = {}
+            if "openrouter.ai" in str(getattr(client, "base_url", "")):
+                _kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
             resp = await client.chat.completions.create(
                 model=model_id,
                 messages=[
                     {"role": "system", "content": _JUDGE_SYSTEM},
                     {"role": "user", "content": f"USER MESSAGE:\n{(user_text or '')[:500]}\n\nBOT REPLY:\n{sample}"},
                 ],
-                stream=False, max_tokens=160, temperature=0,
+                stream=False, max_tokens=160, temperature=0, **_kwargs,
             )
             content = (resp.choices[0].message.content or "") if resp.choices else ""
             lines = [ln.strip().upper() for ln in content.splitlines() if ln.strip()]
@@ -578,13 +581,16 @@ data:
     async def classify_turn(client, model_id, user_text) -> str:
         # Returns ACTION_DETAILED, ACTION_VAGUE, OTHER, or ERROR (on failure).
         try:
+            _kwargs = {}
+            if "openrouter.ai" in str(getattr(client, "base_url", "")):
+                _kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
             resp = await client.chat.completions.create(
                 model=model_id,
                 messages=[
                     {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. A named country, state, organization, resource, or product does NOT count as stated forces, logistics, or timing; implied real-world capability is not detail. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). A declaration that a faction does/finds/makes something presented for adjudication (often prefixed 'GM this:') counts as an action/order even if phrased as a statement of fact or desired outcome. Examples: 'we attack the border town' -> ACTION_VAGUE; 'Gm this: Soviet Union finds uranium and makes depleted uranium dart ammo' -> ACTION_VAGUE; 'attack with 3000 troops, artillery battery, dawn assault, 15km supply line, reserve company, objective rail yard only' -> ACTION_DETAILED; 'what is your name' -> OTHER. Judge only the latest message text given."},
                     {"role": "user", "content": (user_text or "")[:600]},
                 ],
-                stream=False, max_tokens=5, temperature=0,
+                stream=False, max_tokens=5, temperature=0, **_kwargs,
             )
             verdict = (resp.choices[0].message.content or "").strip().upper() if resp.choices else ""
             if "ACTION_DETAILED" in verdict:
