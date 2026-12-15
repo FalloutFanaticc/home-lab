@@ -99,8 +99,10 @@ on OpenRouter chat models. Mitigations, in order:
    generation constraint (recon/prep/probe/opening-stage only,
    nothing invented, no completing the objective without stated
    terms) with a cascade word-count cap, judged against recent
-   channel context, plus a final ultra-constrained attempt
-   before any flagged original is shown). Each reply
+   channel context and a token cap on vague generations, plus a
+   final ultra-constrained attempt — and if every attempt is
+   judged bad, the shortest attempt is shown instead of the
+   flagged original). Each reply
    in both modes is reviewed by a judge model call (semantic criteria: refusal,
    meta-assistant speak, generic assistant greetings, asking the
    player how their character reacts, asking for clarification,
