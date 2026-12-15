@@ -1770,7 +1770,10 @@ data:
             # cut off by the token cap or never reached its Summary, continue
             # it seamlessly (bounded, at most two continuations) so Failures
             # and Summary are actually delivered instead of a mid-sentence stop.
-            if _turn_is_gm and _gm_reply_incomplete(_raw_reply, finish_reason):
+            # Disabled for the local vllm/Qwen provider: local turns are
+            # single-call only (no continuation/guard regenerations at all,
+            # and never any other provider/model).
+            if _turn_is_gm and provider != "vllm" and _gm_reply_incomplete(_raw_reply, finish_reason):
                 logging.warning(f"GM reply truncated/incomplete (finish_reason={finish_reason!r}); continuing it")
                 _continuation_instruction = (
                     "CONTINUATION INSTRUCTION: Your previous GM reply was cut off before it "
@@ -1809,7 +1812,7 @@ data:
             # continuity instruction, then one trimmed regeneration; if it
             # still fails, a deterministic in-world opening-stage ruling is
             # shown instead. RP therefore never stalls on a displayed refusal.
-            if _turn_is_gm and (_gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply)):
+            if _turn_is_gm and provider != "vllm" and (_gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply)):
                 logging.warning("GM reply failed continuity guard (refusal/format/incomplete); retrying with continuity instruction")
                 _continuity_instruction = (
                     "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
