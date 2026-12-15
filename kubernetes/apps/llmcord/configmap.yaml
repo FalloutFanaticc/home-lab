@@ -1919,9 +1919,12 @@ data:
         base_url: http://192.168.0.9:8080/v1
 
     models:
-      # Default: DeepSeek V4 Flash via OpenRouter (key in llmcord-secrets).
-      # reasoning effort none is required or it burns its whole output
-      # budget on thinking. Cheapest strong option ($0.09/$0.18 per 1M).
+      # Default: uncensored but capable. DeepSeek V4 Flash refused the
+      # full Generalplan Ost prompt; Dolphin Mistral 24B Venice complies
+      # and finishes cleanly ($0.20/$0.90 per 1M via OpenRouter).
+      openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition:
+
+      # Cheaper alternative for tamer turns (may refuse extreme RP).
       openrouter/deepseek/deepseek-v4-flash:
         reasoning:
           effort: none
