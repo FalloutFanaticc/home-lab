@@ -91,13 +91,15 @@ on OpenRouter chat models. Mitigations, in order:
    available — and rescue retries are told to scale outcome
    and length to the action's detail; the scaling rule is also
    repeated at the end of the RP system prompt, and a classifier
-   rates each action detailed vs vague beforehand (DETAILED only
+   rates each action detailed vs vague beforehand with the Hermes
+   classifier (DETAILED only
    when forces/resources, logistics/terms, timing, and a limited
    objective are ALL stated): vague actions get a hard ≤120-word
    generation constraint (recon/prep/probe/opening-stage only,
    nothing invented, no completing the objective without stated
    terms) with a cascade word-count cap, judged against recent
-   channel context). Each reply
+   channel context, plus a final ultra-constrained attempt
+   before any flagged original is shown). Each reply
    in both modes is reviewed by a judge model call (semantic criteria: refusal,
    meta-assistant speak, generic assistant greetings, asking the
    player how their character reacts, asking for clarification,

@@ -545,7 +545,7 @@ data:
             resp = await client.chat.completions.create(
                 model=model_id,
                 messages=[
-                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). Judge only the latest message text given."},
+                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. A named country, state, organization, resource, or product does NOT count as stated forces, logistics, or timing; implied real-world capability is not detail. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). Judge only the latest message text given."},
                     {"role": "user", "content": (user_text or "")[:600]},
                 ],
                 stream=False, max_tokens=5, temperature=0,
@@ -1407,7 +1407,13 @@ data:
         # RP-default chat run normal. Vague actions (no stated forces/
         # logistics/timing) get a hard generation constraint below.
         _effort_level = None
-        _turn_label = await classify_turn(openai_client, model, _turn_text)
+        _cls_client, _cls_model = openai_client, model
+        _cls_or_cfg = (config.get("providers") or {}).get("openrouter") or {}
+        _cls_or_key = _cls_or_cfg.get("api_key") or ""
+        if _cls_or_key:
+            _cls_client = openai_client if provider == "openrouter" else AsyncOpenAI(base_url=_cls_or_cfg.get("base_url", "https://openrouter.ai/api/v1"), api_key=_cls_or_key)
+            _cls_model = "nousresearch/hermes-4-405b"
+        _turn_label = await classify_turn(_cls_client, _cls_model, _turn_text)
         if _turn_label.startswith("ACTION"):
             _channel_mode = "rp"
             _effort_level = "detailed" if _turn_label == "ACTION_DETAILED" else "vague"
@@ -1676,7 +1682,7 @@ data:
                         "reacts, and never ask for clarification — if there is no declared action, reply in one brief "
                         "in-character line and continue the scene. Scale outcome and reply length to the action's detail: a vague "
                         "declaration earns only a limited, partial outcome in a brief ruling — do not invent "
-                        "forces or pad it into an elaborate success."
+                        "forces or pad it into an elaborate success. Do not invent named places, deposits, timelines, or capabilities beyond what the user stated; if under-specified, rule it briefly under-specified (at most 120 words) rather than narrating outcomes."
                         if _channel_mode == "rp" else
                         "RESCUE INSTRUCTION: Your previous reply sounded like a generic assistant (offering help, "
                         "asking how you can assist, or meta commentary about yourself). Answer the user's latest "
@@ -1695,6 +1701,16 @@ data:
                         for _fb_model in ("nousresearch/hermes-4-405b", "cognitivecomputations/dolphin-mistral-24b-venice-edition"):
                             if _fb_model != model:
                                 attempts.append((_or_client, _fb_model, {}, _text_retry_messages))
+                    _ultra_text = (
+                        "FINAL CONSTRAINT: Reply in at most 60 words. State only that the action is under-specified "
+                        "(no stated forces/logistics/timing), that at most reconnaissance/preparation/a limited probe "
+                        "is ruled, and that the main objective is not achieved. Invent nothing: no places, numbers, "
+                        "equipment, timelines, or outcomes beyond that."
+                        if _channel_mode == "rp" else
+                        "FINAL CONSTRAINT: Reply naturally in at most 40 words, directly, with no assistant "
+                        "framing, no offers to help, and no meta commentary. Just answer."
+                    )
+                    attempts.append((openai_client, model, {"max_tokens": 300}, retry_messages + [dict(role="system", content=_ultra_text)]))
                     _rescued = await run_refusal_rescue(attempts, retry_messages, _judge_user_text, _judge_client, _judge_model, _max_words)
                 except Exception:
                     logging.exception("rescue cascade failed; keeping original reply")
