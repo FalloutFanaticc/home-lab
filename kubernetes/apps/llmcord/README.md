@@ -83,7 +83,9 @@ on OpenRouter chat models. Mitigations, in order:
     (no judging, no model cascading). The system prompt carries the RP
     framing (extremist factions as in-world actors for capabilities and
     consequences), anti-AI-trope style rules, concrete-number and
-    effort-scaling rules (vague actions earn brief limited rulings;
+    effort-scaling rules (output length is capped deterministically
+    by prompt size — short prompts get short rulings; vague actions
+    earn brief limited rulings;
     detailed actions earn fuller results), and the persona identity.
     Streamed replies are buffered until >700 chars accumulate before
     first display, so short drafts are held whole and only the

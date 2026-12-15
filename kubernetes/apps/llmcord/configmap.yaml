@@ -582,6 +582,22 @@ data:
         )
 
 
+    def _output_budget(prompt_text):
+        # Deterministic length scaling (no classifier/judge model): longer,
+        # more detailed prompts earn longer replies; short prompts get short
+        # rulings instead of padded essays. Returns (max_tokens, word_budget).
+        words = len((prompt_text or "").split())
+        if words <= 15:
+            return (160, 80)
+        if words <= 35:
+            return (300, 180)
+        if words <= 80:
+            return (550, 350)
+        if words <= 160:
+            return (900, 600)
+        return (1200, 900)
+
+
     def should_display_reply(display_started, accumulated_chars, is_final_edit, total_text=None) -> bool:
         # Buffering gate (homelab patch): stream only once the reply is long
         # enough (>700 chars accumulated). Short replies are held whole until
@@ -1406,10 +1422,11 @@ data:
         # never switches per turn. There is no turn classification: every
         # RP-mode turn is handled as a GM turn (actions, effects questions,
         # follow-ups, instructions to handle an action, attachments).
-        # Effort/detail scaling is prompt-based per the v2 instructions
-        # (the GM judges specificity itself); _effort_level stays None,
-        # which downstream treats as a full detailed ruling.
-        _effort_level = None
+        # Output length is scaled deterministically from prompt length by
+        # _output_budget (no classifier/judge model): short prompts get
+        # short rulings, detailed prompts earn fuller replies.
+        _budget_tokens, _word_budget = _output_budget(_turn_text)
+        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else 1200
 
         # Normal mode: same base model, but no model-specific params (no tools).
         model_parameters = None if _channel_mode == "normal" else config["models"].get(provider_slash_model, None)
@@ -1532,11 +1549,17 @@ data:
             system_prompt = (system_prompt + "\n\n" + assets_context).strip()
 
         if _turn_is_gm:
-            system_prompt = (system_prompt + "\n\nADJUDICATION EFFORT SCALING: outcome magnitude and reply length "
-                             "must match the action's stated detail, forces, logistics, and preparation. Never invent "
-                             "unstated forces, equipment, timings, or enemy numbers. A vague short declaration earns "
-                             "only a limited, partial outcome in a brief ruling (probe/preparation/limited movement "
-                             "with costs and friction) and cannot achieve large objectives in one turn.").strip()
+            system_prompt = (system_prompt + "\n\nOUTPUT BUDGET (hard): your entire reply must be at most "
+                             f"{_word_budget} words. Reply length must match the latest prompt's length and detail: "
+                             "a short prompt earns a short ruling, never a long explanation. Do not pad: no history "
+                             "lesson, no background restatement, no repeating the action back, no generic consequence "
+                             "lists, no empty sections, no concluding froth. Answer only what the latest message asks. "
+                             "If adjudicating an action, use only the applicable v2 sections in as few sentences as the "
+                             "stated detail warrants. If it is a question or follow-up, answer directly and briefly "
+                             "without the full adjudication template. Outcome magnitude must match stated detail, forces, "
+                             "logistics, and preparation: never invent unstated forces, equipment, timings, or enemy "
+                             "numbers, and a vague short declaration earns only a limited, partial outcome (probe, "
+                             "preparation, or opening movement with costs and friction), never the full objective.").strip()
 
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
@@ -1550,7 +1573,7 @@ data:
         openai_kwargs = dict(model=model, messages=messages[::-1], stream=True, extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
         # Always cap output tokens: unbounded requests 402 on OpenRouter
         # when worst-case cost exceeds remaining credit headroom.
-        openai_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 1200
+        openai_kwargs["max_tokens"] = _gm_max_tokens
 
         if use_plain_responses := config.get("use_plain_responses", False):
             max_message_length = 4000
@@ -1637,7 +1660,7 @@ data:
             try:
                 _resp = await openai_client.chat.completions.create(
                     model=model, messages=_text_only_messages(messages[::-1]),
-                    stream=False, max_tokens=(180 if _effort_level == "vague" else 1200),
+                    stream=False, max_tokens=_gm_max_tokens,
                     extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
                 _retry_text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
             except Exception:
@@ -1649,7 +1672,7 @@ data:
                     _resp2 = await openai_client.chat.completions.create(
                         model=model,
                         messages=[dict(role="system", content=_trim_sys), dict(role="user", content=_latest_user_text)],
-                        stream=False, max_tokens=(180 if _effort_level == "vague" else 400),
+                        stream=False, max_tokens=min(_gm_max_tokens, 400),
                         extra_headers=extra_headers, extra_query=extra_query)
                     _retry_text = (_resp2.choices[0].message.content or "").strip() if _resp2.choices else ""
                 except Exception:
@@ -1690,7 +1713,9 @@ data:
                     "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
                     "section adjudicating the latest declared action, following the v2 structure "
                     "(What the action was; Successes / Partial Successes / Failures as applicable; "
-                    "Summary of results and consequences). Keep the tone neutral and "
+                    "Summary of results and consequences). Stay within the output budget in the "
+                    "system prompt: short prompts get short rulings with no padding, history, or "
+                    "restatement. Keep the tone neutral and "
                     "high-level for sensitive elements: adjudicate orders, feasibility, logistics, "
                     "supply, timing, opposition, costs, civilian and foreign reaction, and "
                     "failure/backlash. Do not praise extremist ideology, do not narrate slogans or "
@@ -1705,7 +1730,7 @@ data:
                     "or the opening stage without granting the objective."
                 )
                 _retry_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
-                _retry_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 1200
+                _retry_kwargs["max_tokens"] = _gm_max_tokens
                 try:
                     _retry_messages = [dict(m) for m in messages[::-1]]
                     _retry_messages.append(dict(role="system", content=_continuity_instruction))
@@ -1726,7 +1751,7 @@ data:
                             dict(role="user", content=_latest_user_text),
                         ]
                         _trim_kwargs = dict(_retry_kwargs)
-                        _trim_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 600
+                        _trim_kwargs["max_tokens"] = min(_gm_max_tokens, 600)
                         _resp2 = await openai_client.chat.completions.create(
                             model=model, messages=_trimmed_messages, stream=False, **_trim_kwargs)
                         _text2 = (_resp2.choices[0].message.content or "").strip() if _resp2.choices else ""
@@ -1737,14 +1762,14 @@ data:
                         logging.exception("continuity retry (trimmed prompt) failed")
                 if _gm_needs_continuity_retry(_raw_reply):
                     logging.warning("continuity retries still failed; using deterministic in-world fallback ruling")
-                    _raw_reply = _gm_continuity_fallback(_effort_level)
+                    _raw_reply = _gm_continuity_fallback(None)
                     response_contents = [_raw_reply]
             await _show_reply_text(_raw_reply)
 
         if not response_contents and not response_msgs and not use_plain_responses:
             if _turn_is_gm:
                 logging.warning("GM generation failed entirely; using deterministic in-world fallback ruling")
-                _fallback_reply = _gm_continuity_fallback(_effort_level)
+                _fallback_reply = _gm_continuity_fallback(None)
                 response_contents = [_fallback_reply]
                 try:
                     await _show_reply_text(_fallback_reply)
