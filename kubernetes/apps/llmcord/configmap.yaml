@@ -214,15 +214,22 @@ data:
             is_text = fname.lower().endswith((".md", ".markdown", ".txt"))
             folder_name = "story" if is_text else "attachments"
             dest_name = f"{channel_id}-{fname}" if is_text else f"{channel_id}-{stamp}-{fname}"
+            canonical_instructions = is_text and "nrp_gm_instructions_v2" in fname.lower()
+            if canonical_instructions:
+                # The v2 instructions are the canonical adjudication source of
+                # truth: re-uploads update the single canonical file instead of
+                # creating channel-prefixed duplicates in story/.
+                dest_name = "00-nrp-gm-instructions.md"
             folder = Path(VAULT_DIR) / folder_name
             try:
                 folder.mkdir(parents=True, exist_ok=True)
                 dest = folder / dest_name
-                counter = 2
-                while dest.exists():
-                    stem, suffix = Path(dest_name).stem, Path(dest_name).suffix
-                    dest = folder / f"{stem}-{counter}{suffix}"
-                    counter += 1
+                if not canonical_instructions:
+                    counter = 2
+                    while dest.exists():
+                        stem, suffix = Path(dest_name).stem, Path(dest_name).suffix
+                        dest = folder / f"{stem}-{counter}{suffix}"
+                        counter += 1
                 dest.write_bytes(data)
                 rel = f"{folder_name}/{dest.name}"
                 saved.append(rel)
@@ -528,35 +535,7 @@ data:
         return {"status": "timeout", "job": job_name, "new_lore": _distilled_stamp() != before}
 
 
-    # --- Turn classification (homelab patch) ---
-    # The classifier only rates action specificity for effort scaling. Reply
-    # quality control is the deterministic GM continuity guard below: no
-    # judge model, no rescue cascade.
-    async def classify_turn(client, model_id, user_text) -> str:
-        # Returns ACTION_DETAILED, ACTION_VAGUE, OTHER, or ERROR (on failure).
-        try:
-            _kwargs = {}
-            if "openrouter.ai" in str(getattr(client, "base_url", "")):
-                _kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
-            resp = await client.chat.completions.create(
-                model=model_id,
-                messages=[
-                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED only if the user gives orders/a plan for the GM to adjudicate AND states ALL of: (1) concrete forces/resources committed (numbers or named units/assets), (2) logistics or preparation/terms already arranged, (3) timing or sequence, (4) a limited objective. A named country, state, organization, resource, or product does NOT count as stated forces, logistics, or timing; implied real-world capability is not detail. Vivid narrative, named leaders/places, enemy weakness, and desired outcomes do NOT count as detail. ACTION_VAGUE if it is an action/order for adjudication but any of those elements is missing. Otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation). A declaration that a faction does/finds/makes something presented for adjudication (often prefixed 'GM this:') counts as an action/order even if phrased as a statement of fact or desired outcome. Examples: 'we attack the border town' -> ACTION_VAGUE; 'Gm this: Soviet Union finds uranium and makes depleted uranium dart ammo' -> ACTION_VAGUE; 'attack with 3000 troops, artillery battery, dawn assault, 15km supply line, reserve company, objective rail yard only' -> ACTION_DETAILED; 'what is your name' -> OTHER. Judge only the latest message text given."},
-                    {"role": "user", "content": (user_text or "")[:600]},
-                ],
-                stream=False, max_tokens=5, temperature=0, **_kwargs,
-            )
-            verdict = (resp.choices[0].message.content or "").strip().upper() if resp.choices else ""
-            if "ACTION_DETAILED" in verdict:
-                return "ACTION_DETAILED"
-            if "ACTION" in verdict:
-                return "ACTION_VAGUE"
-            return "OTHER"
-        except Exception:
-            logging.exception("turn classification failed; keeping chat default mode")
-            return "ERROR"
-
-
+    # --- No turn classification (removed by operator request): every RP-mode turn is a GM turn. ---
     # --- GM continuity guard (homelab patch) ---
     # No judge model: deterministic checks only. A GM reply that is a meta
     # refusal/apology or lacks an adjudication marker is regenerated with a
@@ -1424,14 +1403,13 @@ data:
         openai_client = AsyncOpenAI(base_url=base_url, api_key=api_key)
 
         # Mode is per-chat and sticky (modes.json / listen default); it
-        # never switches per turn. Classification only rates action
-        # specificity for effort scaling within RP mode. Vague actions
-        # (no stated forces/logistics/timing) get a hard constraint below.
+        # never switches per turn. There is no turn classification: every
+        # RP-mode turn is handled as a GM turn (actions, effects questions,
+        # follow-ups, instructions to handle an action, attachments).
+        # Effort/detail scaling is prompt-based per the v2 instructions
+        # (the GM judges specificity itself); _effort_level stays None,
+        # which downstream treats as a full detailed ruling.
         _effort_level = None
-        if _channel_mode == "rp":
-            _turn_label = await classify_turn(openai_client, model, _turn_text)
-            if _turn_label.startswith("ACTION"):
-                _effort_level = "detailed" if _turn_label == "ACTION_DETAILED" else "vague"
 
         # Normal mode: same base model, but no model-specific params (no tools).
         model_parameters = None if _channel_mode == "normal" else config["models"].get(provider_slash_model, None)
@@ -1527,7 +1505,7 @@ data:
         now = datetime.now().astimezone()
         # An explicit ACTION always gets GM adjudication, even if the
         # channel's stored mode was left on normal by an earlier /mode test.
-        _turn_is_gm = _turn_label == "ACTION_DETAILED" or _turn_label == "ACTION_VAGUE" or (_channel_mode == "rp" and _turn_label != "OTHER")
+        _turn_is_gm = _channel_mode == "rp"
         if not _turn_is_gm:
             system_prompt = NORMAL_SYSTEM_PROMPT
         else:
@@ -1559,12 +1537,6 @@ data:
                              "unstated forces, equipment, timings, or enemy numbers. A vague short declaration earns "
                              "only a limited, partial outcome in a brief ruling (probe/preparation/limited movement "
                              "with costs and friction) and cannot achieve large objectives in one turn.").strip()
-            if _effort_level == "vague":
-                system_prompt = (system_prompt + "\n\nUNDER-SPECIFIED ACTION: The action states no forces, logistics, or timing. "
-                                 "Your entire reply must be at most 120 words. Invent no forces, equipment, timings, maneuvers, "
-                                 "or enemy numbers. Rule it under-specified: at most reconnaissance, preparation, or a limited "
-                                 "probe, or the opening stage of the objective without completing it (negotiations opened is not a deal concluded; movement begun is not the objective achieved) with friction, and state the main objective cannot be achieved on the information given. "
-                                 "Do not use the detailed Results format for this ruling.").strip()
 
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
@@ -1716,7 +1688,9 @@ data:
                 logging.warning("GM reply failed continuity guard (refusal/format); retrying with continuity instruction")
                 _continuity_instruction = (
                     "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
-                    "section adjudicating the latest declared action. Keep the tone neutral and "
+                    "section adjudicating the latest declared action, following the v2 structure "
+                    "(What the action was; Successes / Partial Successes / Failures as applicable; "
+                    "Summary of results and consequences). Keep the tone neutral and "
                     "high-level for sensitive elements: adjudicate orders, feasibility, logistics, "
                     "supply, timing, opposition, costs, civilian and foreign reaction, and "
                     "failure/backlash. Do not praise extremist ideology, do not narrate slogans or "

@@ -83,7 +83,7 @@ on OpenRouter chat models. Mitigations, in order:
     (no judging, no model cascading). The system prompt carries the RP
     framing (extremist factions as in-world actors for capabilities and
     consequences), anti-AI-trope style rules, concrete-number and
-    effort-scaling rules (vague actions get a ≤120-word constraint;
+    effort-scaling rules (vague actions earn brief limited rulings;
     detailed actions earn fuller results), and the persona identity.
     Streamed replies are buffered until >700 chars accumulate before
     first display, so short drafts are held whole and only the
@@ -117,9 +117,11 @@ Switch with `/mode rp|normal` (any channel; public confirmation) or
 current mode). Resolution: explicit `modes.json` entry, else `rp`
 for listen channels, else `normal`. `/model` switches the model for
 both modes. Mode is per-chat and sticky — it never switches per
-turn (a model classifier rates action specificity, and any message
-classified as ACTION gets GM adjudication even if the chat's stored
-mode was left on normal by an earlier test). Identity/name answers come from the
+turn. There is no turn classification: every turn in an RP-mode chat
+(actions, effects questions, follow-ups, handling instructions,
+attachments) is handled as a GM turn with vault canon loaded, and
+effort/detail scaling is judged by the GM from the v2 instructions
+at generation time. Identity/name answers come from the
 prompt persona in both modes — no canned replies and no regex
 pattern lists anywhere in the reply pipeline. Main generation uses
 DeepSeek V4 Flash via OpenRouter (first model entry, `reasoning:
