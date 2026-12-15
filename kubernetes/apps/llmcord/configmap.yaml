@@ -358,7 +358,7 @@ data:
             if "/" in line and "[" in line and "]" in line:
                 line = re.sub(r"\s*/\s*[^\]]*\]", "]", line)
             lines.append(line)
-        return "\n".join(lines)
+        return "\n".join(lines).strip("\n")
 
 
     def clean_response_text(text, emoji_by_name):
