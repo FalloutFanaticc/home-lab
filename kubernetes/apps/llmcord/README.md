@@ -152,8 +152,9 @@ Switch with `/mode rp|normal` (any channel; public confirmation) or
 current mode). Resolution: explicit `modes.json` entry, else `rp`
 for listen channels, else `normal`. `/model` switches the model for
 both modes. Mode is per-chat and sticky — it never switches per
-turn (a model classifier only rates action specificity for effort
-scaling within RP mode). Identity/name answers come from the
+turn (a model classifier rates action specificity, and any message
+classified as ACTION gets GM adjudication even if the chat's stored
+mode was left on normal by an earlier test). Identity/name answers come from the
 prompt persona in both modes — no canned replies and no regex
 pattern lists anywhere in the reply pipeline. Main generation runs
 locally via llama-server at `192.168.0.9:8080` (Qwen3-8B-abliterated,

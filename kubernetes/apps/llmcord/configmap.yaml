@@ -1559,7 +1559,9 @@ data:
         logging.info(f"Message received (user ID: {new_msg.author.id}, attachments: {len(new_msg.attachments)}, conversation length: {len(messages)}):\n{new_msg.content}")
 
         now = datetime.now().astimezone()
-        _turn_is_gm = _channel_mode == "rp" and _turn_label != "OTHER"
+        # An explicit ACTION always gets GM adjudication, even if the
+        # channel's stored mode was left on normal by an earlier /mode test.
+        _turn_is_gm = _turn_label == "ACTION_DETAILED" or _turn_label == "ACTION_VAGUE" or (_channel_mode == "rp" and _turn_label != "OTHER")
         if not _turn_is_gm:
             system_prompt = NORMAL_SYSTEM_PROMPT
         else:
