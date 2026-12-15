@@ -577,14 +577,20 @@ data:
     def _gm_reply_incomplete(text, finish_reason=None) -> bool:
         # A GM reply is incomplete if it was cut off, or if it started the
         # adjudication structure (What the action was / Successes / Results)
-        # but never delivered the Summary v2 always requires.
+        # but never delivered what v2 always requires: a Failures or Partial
+        # Successes assessment (even one line: friction/risks, or none
+        # materialised) and the closing Summary.
         if _looks_truncated(text, finish_reason):
             return True
         if _looks_like_refusal(text):
             return False
         t = (text or "").lower()
         has_structure = any(m in t for m in ("what the action was", "successes", "results"))
-        return has_structure and "summary" not in t
+        if not has_structure:
+            return False
+        if "summary" not in t:
+            return True
+        return "failure" not in t and "partial" not in t
 
 
     def _merge_continuation(partial, continuation) -> str:
@@ -1749,8 +1755,9 @@ data:
                     "CONTINUATION INSTRUCTION: Your previous GM reply was cut off before it "
                     "finished. Continue it seamlessly from the exact point where it stopped. "
                     "Do not repeat any text already written. Finish the current sentence, then "
-                    "complete the remaining applicable sections concisely (Partial Successes / "
-                    "Failures as applicable) and end with Summary of results and consequences. "
+                    "complete the remaining applicable sections concisely (Partial Successes as applicable; "
+                    "a Failures section covering anything that failed, stalled, or created friction/risks, "
+                    "or one line stating no failures materialised) and end with Summary of results and consequences. "
                     "Wrap up now: no new detail beyond what is needed to finish properly."
                 )
                 _check_finish = finish_reason
@@ -1763,7 +1770,7 @@ data:
                         _cont_messages.append(dict(role="system", content=_continuation_instruction))
                         _cont_messages.append(dict(role="user", content="(Game Master note: continue and finish the reply you just started.)"))
                         _cont_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
-                        _cont_kwargs["max_tokens"] = 400
+                        _cont_kwargs["max_tokens"] = 300
                         _cont_resp = await openai_client.chat.completions.create(
                             model=model, messages=_cont_messages, stream=False, **_cont_kwargs)
                         _cont_text = (_cont_resp.choices[0].message.content or "").strip() if _cont_resp.choices else ""
