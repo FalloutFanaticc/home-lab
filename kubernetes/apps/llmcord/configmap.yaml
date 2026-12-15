@@ -1664,16 +1664,29 @@ data:
         # the user still gets an answer from the text/history.
         if _gen_failed and not response_contents and not use_plain_responses:
             logging.warning("generation failed with no reply; retrying once text-only (images stripped)")
+            _retry_text = ""
             try:
                 _resp = await openai_client.chat.completions.create(
                     model=model, messages=_text_only_messages(messages[::-1]),
                     stream=False, max_tokens=(180 if _effort_level == "vague" else 1200),
                     extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
                 _retry_text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
-                if _retry_text:
-                    response_contents = [_retry_text]
             except Exception:
                 logging.exception("text-only generation retry failed")
+            if not _retry_text:
+                logging.warning("text-only retry produced nothing; retrying with trimmed prompt (system + latest user only)")
+                try:
+                    _trim_sys = NORMAL_SYSTEM_PROMPT if _channel_mode == "normal" else (config.get("system_prompt") or "")
+                    _resp2 = await openai_client.chat.completions.create(
+                        model=model,
+                        messages=[dict(role="system", content=_trim_sys), dict(role="user", content=_latest_user_text)],
+                        stream=False, max_tokens=(180 if _effort_level == "vague" else 400),
+                        extra_headers=extra_headers, extra_query=extra_query)
+                    _retry_text = (_resp2.choices[0].message.content or "").strip() if _resp2.choices else ""
+                except Exception:
+                    logging.exception("trimmed-prompt generation retry failed")
+            if _retry_text:
+                response_contents = [_retry_text]
 
         # Model-judged review (homelab patch, RP mode, embed responses):
         # flagged replies cascade through rescue models judged the same way.
