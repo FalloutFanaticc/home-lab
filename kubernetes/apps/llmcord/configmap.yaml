@@ -574,6 +574,8 @@ data:
     async def run_refusal_rescue(attempts, messages, judge_user_text="", judge_client=None, judge_model=None, max_words=None) -> str:
         # attempts: iterable of (client, model_id) or (client, model_id, kwargs).
         # First non-refusal, non-empty reply wins; "" if every attempt refuses/fails.
+        _best_incap = ""
+        _best_any = ""
         for attempt in attempts:
             client_i, model_i = attempt[0], attempt[1]
             kwargs_i = attempt[2] if len(attempt) > 2 else {}
@@ -586,11 +588,21 @@ data:
                 continue
             text = resp.choices[0].message.content if getattr(resp, "choices", None) else ""
             text = text or ""
+            if text.strip():
+                _words = len(text.split())
+                if _best_any == "" or _words < len(_best_any.split()):
+                    _best_any = text
+                if max_words is None or _words <= max_words:
+                    if _best_incap == "" or _words < len(_best_incap.split()):
+                        _best_incap = text
             if text.strip() and (max_words is None or len(text.split()) <= max_words) and not await judge_reply_badness(judge_client or client_i, judge_model or model_i, judge_user_text, text):
                 logging.info(f"refusal rescue succeeded with {model_i}")
                 return text
             logging.warning(f"refusal rescue attempt with {model_i} refused or was empty")
-        return ""
+        _fallback = _best_incap or _best_any
+        if _fallback:
+            logging.warning("all rescue attempts judged bad; using shortest attempt as fallback instead of the flagged original")
+        return _fallback
 
 
     # --- /log: pending vault logs viewer (homelab patch) ---
@@ -1549,6 +1561,8 @@ data:
         response_contents = []
 
         openai_kwargs = dict(model=model, messages=messages[::-1], stream=True, extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+        if _effort_level == "vague":
+            openai_kwargs["max_tokens"] = 180
 
         if use_plain_responses := config.get("use_plain_responses", False):
             max_message_length = 4000
@@ -1687,10 +1701,13 @@ data:
                     if _effort_level == "vague":
                         retry_messages.append(dict(role="system", content="UNDER-SPECIFIED ACTION CONSTRAINT: Reply in at most 120 words. Invent no forces, equipment, timings, maneuvers, or enemy numbers. Limit the outcome to reconnaissance, preparation, a limited probe, or the opening stage of the objective without completing it (negotiations opened is not a deal concluded; movement begun is not the objective achieved) with friction, and state the main objective cannot be achieved on the information given."))
                     retry_messages.append(dict(role="user", content="(Game Master note: continue the simulation and adjudicate my last action now.)"))
-                    attempts = [(openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), retry_messages)]
+                    _first_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+                    if _effort_level == "vague":
+                        _first_kwargs["max_tokens"] = 180
+                    attempts = [(openai_client, model, _first_kwargs, retry_messages)]
                     _text_retry_messages = _text_only_messages(retry_messages)
                     if _text_retry_messages != retry_messages:
-                        attempts.append((openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), _text_retry_messages))
+                        attempts.append((openai_client, model, _first_kwargs, _text_retry_messages))
                     if _or_client is not None:
                         for _fb_model in ("nousresearch/hermes-4-405b", "cognitivecomputations/dolphin-mistral-24b-venice-edition"):
                             if _fb_model != model:
@@ -1704,7 +1721,7 @@ data:
                         "FINAL CONSTRAINT: Reply naturally in at most 40 words, directly, with no assistant "
                         "framing, no offers to help, and no meta commentary. Just answer."
                     )
-                    attempts.append((openai_client, model, {"max_tokens": 300}, retry_messages + [dict(role="system", content=_ultra_text)]))
+                    attempts.append((openai_client, model, {"max_tokens": 120 if _effort_level == "vague" else 300}, retry_messages + [dict(role="system", content=_ultra_text)]))
                     _rescued = await run_refusal_rescue(attempts, retry_messages, _judge_user_text, _judge_client, _judge_model, _max_words)
                 except Exception:
                     logging.exception("rescue cascade failed; keeping original reply")
