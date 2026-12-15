@@ -509,7 +509,7 @@ data:
         "('in conclusion', 'to sum up', 'it's worth noting', 'here's the thing/kicker', 'let's break this down'); "
         "is cut off mid-sentence; invents any unstated forces/equipment/timings/enemy numbers (plausible-sounding "
         "inventions still count); grants outsized success to a vague/low-effort action; or pads a thin action into "
-        "an elaborate success. Be strict. Otherwise OK. End with a final line containing exactly BAD or OK."
+        "an elaborate success; or exceeds a length/constraint limit stated in the constraint context given with the user message. Be strict. Otherwise OK. End with a final line containing exactly BAD or OK."
     )
 
 
@@ -539,22 +539,26 @@ data:
             return False
 
 
-    async def classify_turn_action(client, model_id, user_text) -> bool:
-        # True = the message gives the GM an action/order/plan to adjudicate.
+    async def classify_turn(client, model_id, user_text) -> str:
+        # Returns ACTION_DETAILED, ACTION_VAGUE, OTHER, or ERROR (on failure).
         try:
             resp = await client.chat.completions.create(
                 model=model_id,
                 messages=[
-                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one word: ACTION if the user is giving orders, a plan, or an action for the GM to adjudicate in the roleplay; otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation)."},
+                    {"role": "system", "content": "Classify the latest Discord message for a roleplay GM bot. Reply with exactly one token: ACTION_DETAILED if the user gives orders/a plan for the GM to adjudicate AND states concrete detail (forces, logistics, timing, objective, reserves, contingencies); ACTION_VAGUE if the user gives an action/order for adjudication but with no such concrete detail (a short declaration like 'we attack' or 'we take the city'); otherwise OTHER (questions, greetings, name questions, meta chat about the bot, general conversation)."},
                     {"role": "user", "content": (user_text or "")[:600]},
                 ],
                 stream=False, max_tokens=5, temperature=0,
             )
             verdict = (resp.choices[0].message.content or "").strip().upper() if resp.choices else ""
-            return verdict.startswith("ACTION")
+            if verdict.startswith("ACTION_DETAILED"):
+                return "ACTION_DETAILED"
+            if verdict.startswith("ACTION"):
+                return "ACTION_VAGUE"
+            return "OTHER"
         except Exception:
             logging.exception("turn classification failed; keeping chat default mode")
-            return False
+            return "ERROR"
 
 
     def should_display_reply(display_started, accumulated_chars, is_final_edit, total_text=None) -> bool:
@@ -567,7 +571,7 @@ data:
         return accumulated_chars > 700
 
 
-    async def run_refusal_rescue(attempts, messages, judge_user_text="", judge_client=None, judge_model=None) -> str:
+    async def run_refusal_rescue(attempts, messages, judge_user_text="", judge_client=None, judge_model=None, max_words=None) -> str:
         # attempts: iterable of (client, model_id) or (client, model_id, kwargs).
         # First non-refusal, non-empty reply wins; "" if every attempt refuses/fails.
         for attempt in attempts:
@@ -581,7 +585,7 @@ data:
                 continue
             text = resp.choices[0].message.content if getattr(resp, "choices", None) else ""
             text = text or ""
-            if text.strip() and not await judge_reply_badness(judge_client or client_i, judge_model or model_i, judge_user_text, text):
+            if text.strip() and (max_words is None or len(text.split()) <= max_words) and not await judge_reply_badness(judge_client or client_i, judge_model or model_i, judge_user_text, text):
                 logging.info(f"refusal rescue succeeded with {model_i}")
                 return text
             logging.warning(f"refusal rescue attempt with {model_i} refused or was empty")
@@ -1387,11 +1391,16 @@ data:
         api_key = provider_config.get("api_key", "sk-no-key-required")
         openai_client = AsyncOpenAI(base_url=base_url, api_key=api_key)
 
-        # Per-turn mode by model classification (no keyword lists): ACTION
-        # turns run RP; non-action turns in an RP-default chat run normal.
-        if await classify_turn_action(openai_client, model, _turn_text):
+        # Per-turn mode + action specificity by model classification (no
+        # keyword lists): ACTION turns run RP; non-action turns in an
+        # RP-default chat run normal. Vague actions (no stated forces/
+        # logistics/timing) get a hard generation constraint below.
+        _effort_level = None
+        _turn_label = await classify_turn(openai_client, model, _turn_text)
+        if _turn_label.startswith("ACTION"):
             _channel_mode = "rp"
-        elif _channel_mode == "rp":
+            _effort_level = "detailed" if _turn_label == "ACTION_DETAILED" else "vague"
+        elif _turn_label == "OTHER" and _channel_mode == "rp":
             _channel_mode = "normal"
 
         # Normal mode: same base model, but no model-specific params (no tools).
@@ -1513,6 +1522,12 @@ data:
                              "unstated forces, equipment, timings, or enemy numbers. A vague short declaration earns "
                              "only a limited, partial outcome in a brief ruling (probe/preparation/limited movement "
                              "with costs and friction) and cannot achieve large objectives in one turn.").strip()
+            if _effort_level == "vague":
+                system_prompt = (system_prompt + "\n\nUNDER-SPECIFIED ACTION: The action states no forces, logistics, or timing. "
+                                 "Your entire reply must be at most 120 words. Invent no forces, equipment, timings, maneuvers, "
+                                 "or enemy numbers. Rule it under-specified: at most reconnaissance, preparation, or a limited "
+                                 "probe with friction, and state the main objective cannot be achieved on the information given. "
+                                 "Do not use the detailed Results format for this ruling.").strip()
 
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
@@ -1620,6 +1635,11 @@ data:
 
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
+            _judge_user_text = _latest_user_text
+            _max_words = None
+            if _effort_level == "vague":
+                _judge_user_text += "\n[Constraint: under-specified action — compliant reply is at most 120 words, invents no forces/equipment/timings/enemy numbers, limited to reconnaissance/preparation/probe.]"
+                _max_words = 150
             _or_cfg = (config.get("providers") or {}).get("openrouter") or {}
             _or_key = _or_cfg.get("api_key") or ""
             _judge_client, _judge_model = openai_client, model
@@ -1627,7 +1647,8 @@ data:
             if _or_key:
                 _or_client = openai_client if provider == "openrouter" else AsyncOpenAI(base_url=_or_cfg.get("base_url", "https://openrouter.ai/api/v1"), api_key=_or_key)
                 _judge_client, _judge_model = _or_client, "nousresearch/hermes-4-405b"
-            if await judge_reply_badness(_judge_client, _judge_model, _latest_user_text, _raw_reply):
+            _judge_bad = (_max_words is not None and len(_raw_reply.split()) > _max_words) or await judge_reply_badness(_judge_client, _judge_model, _judge_user_text, _raw_reply)
+            if _judge_bad:
                 logging.warning("judge flagged model reply (refusal/meta/off-style); running rescue cascade")
                 _rescued = ""
                 try:
@@ -1651,6 +1672,8 @@ data:
                         "no asking how you can assist. Just answer."
                     )
                     retry_messages.append(dict(role="system", content=_rescue_text))
+                    if _effort_level == "vague":
+                        retry_messages.append(dict(role="system", content="UNDER-SPECIFIED ACTION CONSTRAINT: Reply in at most 120 words. Invent no forces, equipment, timings, maneuvers, or enemy numbers. Limit the outcome to reconnaissance, preparation, or a limited probe with friction, and state the main objective cannot be achieved on the information given."))
                     retry_messages.append(dict(role="user", content="(Game Master note: continue the simulation and adjudicate my last action now.)"))
                     attempts = [(openai_client, model, dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body), retry_messages)]
                     _text_retry_messages = _text_only_messages(retry_messages)
@@ -1660,7 +1683,7 @@ data:
                         for _fb_model in ("nousresearch/hermes-4-405b", "cognitivecomputations/dolphin-mistral-24b-venice-edition"):
                             if _fb_model != model:
                                 attempts.append((_or_client, _fb_model, {}, _text_retry_messages))
-                    _rescued = await run_refusal_rescue(attempts, retry_messages, _latest_user_text, _judge_client, _judge_model)
+                    _rescued = await run_refusal_rescue(attempts, retry_messages, _judge_user_text, _judge_client, _judge_model, _max_words)
                 except Exception:
                     logging.exception("rescue cascade failed; keeping original reply")
                 if _rescued:
