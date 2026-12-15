@@ -59,31 +59,38 @@ on OpenRouter chat models. Mitigations, in order:
 
 1. **Fictional-RP framing** in the GM system prompt (`config.yaml`)
    and the vault canon file `00-rp-framing.md`: the conversation is
-   fictional alternate-history roleplay; never refuse on topic,
-   moralize, or break character; adjudicate in a neutral
-   historical-narrative tone including consequences/backlash.
+   fictional alternate-history roleplay; stay in character, never emit
+   a meta refusal/apology, and adjudicate infeasible orders as
+   stalling/failing/backfiring with logistics and backlash. Sensitive
+   elements are handled at high level through feasibility, opposition,
+   and consequences — no praising extremist ideology and no graphic or
+   procedural atrocity detail.
    (A/B-tested 2026-12-14: gpt-4o-mini complied with this framing on
    a strong war-crimes/atrocity proxy scenario that it previously
    refused.)
  2. **No judge model**: review calls and the rescue cascade have been
     removed entirely. Quality control is prompt-based plus a
-    deterministic display cleanup: fake faction codes/flag emojis are
-    stripped from every streamed chunk, and a GM turn whose first
-    reply lacks a `Results` / `What the action was` / `under-specified`
-    marker gets exactly one plain regeneration with a rescue
-    instruction (no judging, no cascading), then that reply is shown.
-    The system prompt carries the RP framing (extremist factions as
-    in-world actors), anti-AI-trope style rules, concrete-number and
+    deterministic display cleanup and GM continuity guard: fake faction
+    codes/flag emojis are stripped from every streamed chunk, and a GM
+    reply that looks like a meta refusal or lacks a `Results` /
+    `What the action was` / `under-specified` marker gets one
+    full-context regeneration with a bounded continuity instruction,
+    then one trimmed regeneration, then a deterministic in-world
+    opening-stage ruling — so RP never stalls on a displayed refusal
+    (no judging, no model cascading). The system prompt carries the RP
+    framing (extremist factions as in-world actors for capabilities and
+    consequences), anti-AI-trope style rules, concrete-number and
     effort-scaling rules (vague actions get a ≤120-word constraint;
     detailed actions earn fuller results), and the persona identity.
     Streamed replies are buffered until >700 chars accumulate before
     first display, so short drafts are held whole and only the
-    final/retried text is shown.
- 3. **Fallback models** switchable with `/model`:
-   `openrouter/nousresearch/hermes-4-405b` (low-refusal, $1/$3 per 1M)
-   and `openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition`
-   (uncensored fine-tune, $0.20/$0.90 per 1M). The default stays
-   `gpt-4o-mini` (first entry) for GM-format quality and cost.
+    final/retried text is shown. Total generation failure on a GM turn
+    likewise shows the deterministic opening-stage ruling instead of a
+    provider-error notice.
+ 3. **Fallback models** switchable with `/model` (moderators and bot
+   admins): default is DeepSeek V4 Flash (`reasoning: none`), with
+   Dolphin Mistral 24B Venice, local Qwen3-8B abliterated, GPT‑4o‑mini,
+   and Hermes 4 405B also listed.
 
 No model can be *guaranteed* never to refuse extreme content; this
 stack makes fictional-RP refusals rare and self-healing when they

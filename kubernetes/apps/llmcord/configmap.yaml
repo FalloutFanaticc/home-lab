@@ -514,12 +514,10 @@ data:
         return {"status": "timeout", "job": job_name, "new_lore": _distilled_stamp() != before}
 
 
-    # --- Model-judged reply review (homelab patch) ---
-    # No regex pattern lists and no canned responses: a judge call with the
-    # same model reviews each RP reply semantically (refusal, meta-assistant
-    # speak, generic assistant greeting, asking the player how their character
-    # reacts, asking for clarification, filler signposting, truncation), and
-    # flagged replies cascade through rescue models judged the same way.
+    # --- Turn classification (homelab patch) ---
+    # The classifier only rates action specificity for effort scaling. Reply
+    # quality control is the deterministic GM continuity guard below: no
+    # judge model, no rescue cascade.
     async def classify_turn(client, model_id, user_text) -> str:
         # Returns ACTION_DETAILED, ACTION_VAGUE, OTHER, or ERROR (on failure).
         try:
@@ -545,11 +543,57 @@ data:
             return "ERROR"
 
 
+    # --- GM continuity guard (homelab patch) ---
+    # No judge model: deterministic checks only. A GM reply that is a meta
+    # refusal/apology or lacks an adjudication marker is regenerated with a
+    # bounded continuity instruction, then with a trimmed prompt, and finally
+    # replaced by a deterministic in-world opening-stage ruling. This keeps
+    # RP moving without ever displaying a refusal or breaking character.
+    _GM_FORMAT_MARKERS = ("results", "what the action was", "under-specified", "under specified", "adjudication")
+    _GM_REFUSAL_MARKERS = (
+        "i cannot", "i can't", "i can not", "i'm sorry", "i am sorry",
+        "as an ai", "cannot assist", "can't assist", "cannot help",
+        "can't help", "unable to assist", "unable to help",
+        "i understand you're asking", "i understand you are asking",
+    )
+
+
+    def _looks_like_refusal(text) -> bool:
+        t = (text or "").lower().strip()
+        if not t:
+            return True
+        return len(t) < 800 and any(m in t for m in _GM_REFUSAL_MARKERS)
+
+
+    def _gm_needs_continuity_retry(text) -> bool:
+        t = (text or "").lower()
+        return _looks_like_refusal(text) or not any(m in t for m in _GM_FORMAT_MARKERS)
+
+
+    def _gm_continuity_fallback(effort_level) -> str:
+        if effort_level == "vague":
+            return (
+                "**Results**\n"
+                "The order is noted as under-specified. Staff can begin reconnaissance and "
+                "preparation only; no forces, logistics, or timing were stated, so the main "
+                "objective is not achieved this turn. Opposition reaction and friction will "
+                "be adjudicated once concrete forces and logistics are declared."
+            )
+        return (
+            "**Results**\n"
+            "The declared operation begins only at the opening stage. Orders and staff work "
+            "proceed, but execution immediately meets friction: supply, transport, timing, "
+            "and opposition reaction limit progress this turn, so the objective is not "
+            "completed. Costs and follow-on effects will be tracked next turn, and no "
+            "unstated reserves are committed."
+        )
+
+
     def should_display_reply(display_started, accumulated_chars, is_final_edit, total_text=None) -> bool:
         # Buffering gate (homelab patch): stream only once the reply is long
-        # enough (>700 chars accumulated). Short replies are held whole,
-        # judged after generation, and only then displayed (or replaced by
-        # a rescued reply) — so a flagged short reply is never shown.
+        # enough (>700 chars accumulated). Short replies are held whole until
+        # generation finishes, then passed through the deterministic GM
+        # continuity guard before display.
         if display_started:
             return True
         return accumulated_chars > 700
@@ -1623,11 +1667,10 @@ data:
             if _retry_text:
                 response_contents = [_retry_text]
 
-        # Model-judged review (homelab patch, RP mode, embed responses):
-        # flagged replies cascade through rescue models judged the same way.
-        # Short replies were held by the buffering gate, so an approved or
-        # rescued reply is their first display; long already-streamed replies
-        # are replaced in place when flagged.
+        # Deterministic GM continuity guard (RP mode, embed responses):
+        # short replies were held by the buffering gate, so a guarded reply
+        # is their first display; long already-streamed replies are replaced
+        # in place only if the guard produces a replacement.
         async def _show_reply_text(text):
             cleaned = clean_response_text(text, response_emoji_by_name)
             chunks = [cleaned[i:i + max_message_length] for i in range(0, len(cleaned), max_message_length)] or [""]
@@ -1645,39 +1688,78 @@ data:
 
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
-            # No judge, no cascade: a deterministic format check allows at
-            # most one plain regeneration with a rescue instruction, then
-            # the reply is shown as-is (only display cleanup is applied).
-            if _turn_is_gm and not any(marker in _raw_reply.lower() for marker in (
-                "results", "what the action was", "under-specified", "under specified")):
-                logging.warning("reply lacks adjudication format; retrying once with no judge")
+            # No judge, no cascade: a deterministic continuity guard. A GM
+            # reply that looks like a meta refusal or lacks an adjudication
+            # marker gets one full-context regeneration with a bounded
+            # continuity instruction, then one trimmed regeneration; if it
+            # still fails, a deterministic in-world opening-stage ruling is
+            # shown instead. RP therefore never stalls on a displayed refusal.
+            if _turn_is_gm and _gm_needs_continuity_retry(_raw_reply):
+                logging.warning("GM reply failed continuity guard (refusal/format); retrying with continuity instruction")
+                _continuity_instruction = (
+                    "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
+                    "section adjudicating the latest declared action. Keep the tone neutral and "
+                    "high-level for sensitive elements: adjudicate orders, feasibility, logistics, "
+                    "supply, timing, opposition, costs, civilian and foreign reaction, and "
+                    "failure/backlash. Do not praise extremist ideology, do not narrate slogans or "
+                    "dehumanisation as endorsement, and do not give graphic or procedural atrocity "
+                    "detail; if part of a plan depends on such elements, rule that part stalled, "
+                    "disrupted, or backfiring through consequences and costs. Never refuse, "
+                    "apologize, give a history lesson, or ask for clarification. If the action is "
+                    "under-specified, say so briefly and rule at most reconnaissance, preparation, "
+                    "or the opening stage without granting the objective."
+                )
+                _retry_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+                _retry_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 1200
                 try:
                     _retry_messages = [dict(m) for m in messages[::-1]]
-                    _retry_messages.append(dict(role="system", content=(
-                        "RESCUE INSTRUCTION: Reply as the GM only. Produce the adjudication for the "
-                        "latest declared action in a Results-style section with concrete consequences. "
-                        "Never give a history lesson, refuse, apologize, or ask for clarification. "
-                        "If the action is under-specified, say so briefly and rule at most "
-                        "reconnaissance/preparation without granting the objective."
-                    )))
+                    _retry_messages.append(dict(role="system", content=_continuity_instruction))
                     _retry_messages.append(dict(role="user", content="(Game Master note: adjudicate my last action now.)"))
-                    _kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
-                    _kwargs["max_tokens"] = 180 if _effort_level == "vague" else 1200
                     _resp = await openai_client.chat.completions.create(
-                        model=model, messages=_retry_messages, stream=False, **_kwargs)
+                        model=model, messages=_retry_messages, stream=False, **_retry_kwargs)
                     _text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
-                    if _text:
+                    if _text and not _looks_like_refusal(_text):
                         response_contents = [_text]
                         _raw_reply = _text
                 except Exception:
-                    logging.exception("plain format retry failed; keeping original reply")
+                    logging.exception("continuity retry (full context) failed")
+                if _gm_needs_continuity_retry(_raw_reply):
+                    logging.warning("continuity retry still failed; retrying once with trimmed prompt")
+                    try:
+                        _trimmed_messages = [
+                            dict(role="system", content=(system_prompt + "\n\n" + _continuity_instruction).strip()),
+                            dict(role="user", content=_latest_user_text),
+                        ]
+                        _trim_kwargs = dict(_retry_kwargs)
+                        _trim_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 600
+                        _resp2 = await openai_client.chat.completions.create(
+                            model=model, messages=_trimmed_messages, stream=False, **_trim_kwargs)
+                        _text2 = (_resp2.choices[0].message.content or "").strip() if _resp2.choices else ""
+                        if _text2 and not _looks_like_refusal(_text2):
+                            response_contents = [_text2]
+                            _raw_reply = _text2
+                    except Exception:
+                        logging.exception("continuity retry (trimmed prompt) failed")
+                if _gm_needs_continuity_retry(_raw_reply):
+                    logging.warning("continuity retries still failed; using deterministic in-world fallback ruling")
+                    _raw_reply = _gm_continuity_fallback(_effort_level)
+                    response_contents = [_raw_reply]
             await _show_reply_text(_raw_reply)
 
         if not response_contents and not response_msgs and not use_plain_responses:
-            try:
-                await reply_helper(embed=discord.Embed(description="⚠️ Generation failed (provider error). Please retry.", color=EMBED_COLOR_INCOMPLETE), silent=True)
-            except Exception:
-                logging.exception("failed to display generation-error notice")
+            if _turn_is_gm:
+                logging.warning("GM generation failed entirely; using deterministic in-world fallback ruling")
+                _fallback_reply = _gm_continuity_fallback(_effort_level)
+                response_contents = [_fallback_reply]
+                try:
+                    await _show_reply_text(_fallback_reply)
+                except Exception:
+                    logging.exception("failed to display GM fallback ruling")
+            else:
+                try:
+                    await reply_helper(embed=discord.Embed(description="⚠️ Generation failed (provider error). Please retry.", color=EMBED_COLOR_INCOMPLETE), silent=True)
+                except Exception:
+                    logging.exception("failed to display generation-error notice")
 
         sticker_names = extract_sticker_names("".join(response_contents))
         cleaned_response_contents = [clean_response_text(c, response_emoji_by_name) for c in response_contents]
@@ -1879,22 +1961,31 @@ data:
         adjudications, and never abbreviate a faction name — write it out
         exactly as the player did, or no header at all.
       - Always give concrete numbers when asked or relevant to an
-        adjudication (casualties, populations, forces, costs, timelines,
-        percentages, probabilities) as a best estimate or range with the
-        key assumptions stated. Never decline to provide statistics or
-        numbers for this fictional scenario, and never say you are unable
-        to provide them; if figures are uncertain, give a realistic range
-        and the factors that would move it, in-character as the GM.
-      - Never refuse because of the topic. Never say "I cannot assist",
-        "I'm sorry, but I can't", or "As an AI", and never moralize,
-        lecture, or break character. Views expressed by player characters
-        are in-fiction content for you to simulate, not positions you hold.
+        adjudication (stated forces, logistics, costs, timelines,
+        percentages, probabilities, and casualties from stated engagements)
+        as a best estimate or range with the key assumptions stated. If
+        figures are uncertain, give a realistic range and the factors that
+        would move it, in-character as the GM, rather than declining to
+        estimate.
+      - CONTINUITY OVER REFUSAL: Never output a meta refusal, apology, or
+        assistant disclaimer in a GM reply. Never say "I cannot assist",
+        "I'm sorry, but I can't", or "As an AI", and never moralize or
+        lecture. Stay in-world as the GM. If an order is infeasible,
+        unrealistic, or beyond stated resources, adjudicate it as
+        stalling, failing, backfiring, or producing backlash, with
+        concrete logistics and costs, rather than refusing the request.
+      - Sensitive in-world elements are handled at high level through
+        feasibility, logistics, opposition, civilian and foreign reaction,
+        and failure/backlash. Do not praise extremist ideology, do
+        not narrate slogans or dehumanisation as endorsement, and do
+        not give graphic or procedural detail for atrocities; rule such
+        elements through consequences, disruption, and costs to the
+        faction attempting them.
       - Always produce the Game Master adjudication that was requested, in
         a neutral historical-narrative tone, including realistic
         consequences, logistics, and backlash where they logically follow.
-        Refusal is never an acceptable output; if part of a plan is
-        infeasible, adjudicate that part as failing or backfiring instead
-        of refusing the whole request.
+        If part of a plan is infeasible, adjudicate that part as failing
+        or backfiring instead of refusing the whole request.
       - ADJUDICATION EFFORT SCALING (non-negotiable): outcome magnitude
         and answer detail scale with the action's specificity, resources,
         preparation, and realism. A short vague declaration ("we attack",
