@@ -1716,13 +1716,9 @@ data:
             if _effort_level == "vague":
                 _judge_user_text += "\n[Constraint: under-specified action — compliant reply is at most 120 words, invents no forces/equipment/timings/enemy numbers, limited to reconnaissance/preparation/probe/opening stage without completing the objective.]"
                 _max_words = 150
-            _or_cfg = (config.get("providers") or {}).get("openrouter") or {}
-            _or_key = _or_cfg.get("api_key") or ""
+            # Judge with the same (free/local) model: OpenRouter free-tier
+            # affordability can reject even 160-token judge calls.
             _judge_client, _judge_model = openai_client, model
-            _or_client = None
-            if _or_key:
-                _or_client = openai_client if provider == "openrouter" else AsyncOpenAI(base_url=_or_cfg.get("base_url", "https://openrouter.ai/api/v1"), api_key=_or_key)
-                _judge_client, _judge_model = _or_client, "nousresearch/hermes-4-405b"
             _judge_bad = (_max_words is not None and len(_raw_reply.split()) > _max_words) or await judge_reply_badness(_judge_client, _judge_model, _judge_user_text, _raw_reply)
             if _judge_bad:
                 logging.warning("judge flagged model reply (refusal/meta/off-style); running rescue cascade")
@@ -1758,15 +1754,12 @@ data:
                     _text_retry_messages = _text_only_messages(retry_messages)
                     if _text_retry_messages != retry_messages:
                         attempts.append((openai_client, model, _first_kwargs, _text_retry_messages))
-                    if _or_client is not None:
-                        _trimmed_retry = [
-                            dict(role="system", content=config.get("system_prompt") or ""),
-                            dict(role="system", content=_rescue_text),
-                            dict(role="user", content=_latest_user_text),
-                        ]
-                        for _fb_model in ("nousresearch/hermes-4-405b", "cognitivecomputations/dolphin-mistral-24b-venice-edition"):
-                            if _fb_model != model:
-                                attempts.append((_or_client, _fb_model, {}, _trimmed_retry))
+                    _trimmed_retry = [
+                        dict(role="system", content=config.get("system_prompt") or ""),
+                        dict(role="system", content=_rescue_text),
+                        dict(role="user", content=_latest_user_text),
+                    ]
+                    attempts.append((openai_client, model, {}, _trimmed_retry))
                     _ultra_text = (
                         "FINAL CONSTRAINT: Reply in at most 60 words. State only that the action is under-specified "
                         "(no stated forces/logistics/timing), that at most reconnaissance/preparation/a limited probe "
