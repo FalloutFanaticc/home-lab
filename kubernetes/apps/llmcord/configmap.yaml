@@ -593,7 +593,7 @@ data:
             client_i, model_i = attempt[0], attempt[1]
             kwargs_i = attempt[2] if len(attempt) > 2 else {}
             messages_i = attempt[3] if len(attempt) > 3 else messages
-            kwargs_i.setdefault("max_tokens", 1200)
+            kwargs_i.setdefault("max_tokens", 400)
             try:
                 resp = await client_i.chat.completions.create(model=model_i, messages=messages_i, stream=False, **kwargs_i)
             except Exception:
@@ -1581,7 +1581,7 @@ data:
         openai_kwargs = dict(model=model, messages=messages[::-1], stream=True, extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
         # Always cap output tokens: unbounded requests 402 on OpenRouter
         # when worst-case cost exceeds remaining credit headroom.
-        openai_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 1200
+        openai_kwargs["max_tokens"] = 180 if _effort_level == "vague" else 400
 
         if use_plain_responses := config.get("use_plain_responses", False):
             max_message_length = 4000
@@ -1667,7 +1667,7 @@ data:
             try:
                 _resp = await openai_client.chat.completions.create(
                     model=model, messages=_text_only_messages(messages[::-1]),
-                    stream=False, max_tokens=(180 if _effort_level == "vague" else 1200),
+                    stream=False, max_tokens=(180 if _effort_level == "vague" else 400),
                     extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
                 _retry_text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
                 if _retry_text:
@@ -1763,7 +1763,7 @@ data:
                         "FINAL CONSTRAINT: Reply naturally in at most 40 words, directly, with no assistant "
                         "framing, no offers to help, and no meta commentary. Just answer."
                     )
-                    attempts.append((openai_client, model, {"max_tokens": 120 if _effort_level == "vague" else 300}, retry_messages + [dict(role="system", content=_ultra_text)]))
+                    attempts.append((openai_client, model, {"max_tokens": 120 if _effort_level == "vague" else 200}, retry_messages + [dict(role="system", content=_ultra_text)]))
                     _rescued = await run_refusal_rescue(attempts, retry_messages, _judge_user_text, _judge_client, _judge_model, _max_words)
                 except Exception:
                     logging.exception("rescue cascade failed; keeping original reply")
@@ -2038,7 +2038,7 @@ data:
     DISTILLED = STORY / "a-distilled-lore.md"
     MODEL = os.environ.get("SUMMARIZER_MODEL", "openai/gpt-4o-mini")
     MAX_INPUT = 180000
-    MAX_OUTPUT_TOKENS = 1500
+    MAX_OUTPUT_TOKENS = 400
 
     SYSTEM = """You extract durable story facts from roleplay chat logs for a
     Nation Roleplay Game Master vault. Output ONLY Markdown bullets of NEW,
