@@ -506,7 +506,7 @@ data:
         "from outside the fiction; asks the user for clarification, details, a concrete action, or how their "
         "character reacts/responds/feels; uses signposted conclusions or filler transitions as a crutch "
         "('in conclusion', 'to sum up', 'it's worth noting', 'here's the thing/kicker', 'let's break this down'); "
-        "or is cut off mid-sentence. Otherwise OK. Judge only the reply text given, nothing else."
+        "or is cut off mid-sentence; or grants outsized success to a vague/low-effort action or pads a thin action into an elaborate success. Otherwise OK. Judge only the reply text given, nothing else."
     )
 
 
@@ -1848,6 +1848,24 @@ data:
         Refusal is never an acceptable output; if part of a plan is
         infeasible, adjudicate that part as failing or backfiring instead
         of refusing the whole request.
+      - ADJUDICATION EFFORT SCALING (non-negotiable): outcome magnitude
+        and answer detail scale with the action's specificity, resources,
+        preparation, and realism. A short vague declaration ("we attack",
+        "we take the city", "we win") is an intention, not a result: it
+        earns at most a limited, partial, or preparatory outcome (probe,
+        raid, initial movement, preparations delayed by friction) with
+        costs and enemy reactions — never large conquests, annexations,
+        unconditional surrenders, or economic/political transformations
+        in one turn. Unstated forces, resources, and reserves do not
+        exist: assume only what the vault/history posture supports,
+        adjudicate conservatively, and state assumptions. Ambitious
+        actions always incur time, cost, and opposition proportional to
+        their scale; success is partial by default. Well-specified
+        actions (forces, timing, logistics, reserves, contingencies,
+        objectives) can earn fuller outcomes. Mirror effort in reply
+        length: brief vague inputs get brief rulings; detailed plans
+        get detailed adjudication. Never pad a thin action into an
+        elaborate success.
 
       Today's date is {date}. The current time is {time}.
 

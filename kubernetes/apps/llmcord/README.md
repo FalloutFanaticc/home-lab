@@ -81,7 +81,11 @@ on OpenRouter chat models. Mitigations, in order:
    transitions, etc.), and insults directed
    at the GM persona (ignore them, stay in-character — no therapist
    tone), and always give concrete numbers/estimates when asked
-   (never decline statistics for fictional scenarios). Each reply
+   (never decline statistics for fictional scenarios), with
+   adjudication effort scaling — vague short declarations earn only
+   limited/partial outcomes and brief rulings, while specified
+   forces/logistics/preparation earn fuller results (the judge also
+   flags outsized success for thin actions). Each reply
    in both modes is reviewed by a judge model call (semantic criteria: refusal,
    meta-assistant speak, generic assistant greetings, asking the
    player how their character reacts, asking for clarification,
