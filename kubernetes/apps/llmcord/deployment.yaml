@@ -25,6 +25,19 @@ spec:
       automountServiceAccountToken: true
       serviceAccountName: llmcord
       dnsPolicy: ClusterFirst
+      # Soft preference: run on server3 when it is Ready (it hosts the
+      # original HA node); if that node is down, the pod can still run
+      # on control/worker. No hard pin, so outages never strand the bot.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - server3
       securityContext:
         seccompProfile:
           type: RuntimeDefault
