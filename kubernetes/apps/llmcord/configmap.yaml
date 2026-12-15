@@ -1913,8 +1913,14 @@ data:
         base_url: http://192.168.0.9:8080/v1
 
     models:
-      # Default model (first entry) uses the operator's OpenRouter key
-      # from the llmcord-secrets Secret (OPENROUTER_API_KEY).
+      # Default: DeepSeek V4 Flash via OpenRouter (key in llmcord-secrets).
+      # reasoning effort none is required or it burns its whole output
+      # budget on thinking. Cheapest strong option ($0.09/$0.18 per 1M).
+      openrouter/deepseek/deepseek-v4-flash:
+        reasoning:
+          effort: none
+
+      # Local fallback (free, uncensored) if OpenRouter is unavailable.
       vllm/bartowski/mlabonne_Qwen3-8B-abliterated-GGUF:
 
       openrouter/openai/gpt-4o-mini:
