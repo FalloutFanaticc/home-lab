@@ -1977,6 +1977,11 @@ data:
         no "serves as" for "is", no bold-first bullets, no Title
         Case/Wh- headings, no unicode arrows. Varied natural sentences;
         say the thing once, specifically, then stop.
+      - Never invent faction abbreviations or flags in result headers (no
+        "FRA 🇻🇳", "SOV", etc. unless the player named that exact faction).
+        Name the faction exactly as the action does, or omit the header
+        entirely. Do not copy example formatting tokens from instruction
+        files into adjudications.
       - Always give concrete numbers when asked or relevant to an
         adjudication (casualties, populations, forces, costs, timelines,
         percentages, probabilities) as a best estimate or range with the
