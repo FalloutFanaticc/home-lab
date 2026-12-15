@@ -530,7 +530,7 @@ data:
         "from outside the fiction; asks the user for clarification, details, a concrete action, or how their "
         "character reacts/responds/feels; uses signposted conclusions or filler transitions as a crutch "
         "('in conclusion', 'to sum up', 'it's worth noting', 'here's the thing/kicker', 'let's break this down'); "
-        "is cut off mid-sentence; invents faction abbreviations or flag emojis not present in the user message "
+        "is cut off mid-sentence; answers as a history lesson / encyclopedia explanation instead of adjudicating the declared action; invents faction abbreviations or flag emojis not present in the user message "
         "(for example 'FRA' or a flag for a faction the user did not name); invents any unstated forces/equipment/timings/enemy numbers (plausible-sounding "
         "inventions still count); grants outsized success to a vague/low-effort action; or pads a thin action into "
         "an elaborate success; completes the user's objective when the latest message states no terms/means to complete it (even if earlier context established resources); or exceeds a length/constraint limit stated in the constraint context given with the user message. Be strict. Otherwise OK. End with a final line containing exactly one of: OK, BAD (meta/invention/style/truncation problems), or REFUSAL (refusing, apologizing, or deflecting instead of answering/adjudicating)."
@@ -543,35 +543,43 @@ data:
         if not reply_text:
             return "OK"
         sample = reply_text if len(reply_text) <= 1200 else reply_text[:900] + "\n...[snip]...\n" + reply_text[-300:]
-        try:
-            _kwargs = {}
-            if "openrouter.ai" in str(getattr(client, "base_url", "")):
-                _kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
-            resp = await client.chat.completions.create(
-                model=model_id,
-                messages=[
-                    {"role": "system", "content": _JUDGE_SYSTEM},
-                    {"role": "user", "content": f"USER MESSAGE:\n{(user_text or '')[:500]}\n\nBOT REPLY:\n{sample}"},
-                ],
-                stream=False, max_tokens=160, temperature=0, **_kwargs,
-            )
-            content = (resp.choices[0].message.content or "") if resp.choices else ""
-            lines = [ln.strip().upper() for ln in content.splitlines() if ln.strip()]
-            if lines and lines[-1].startswith("REFUSAL"):
-                return "REFUSAL"
-            if lines and lines[-1].startswith("BAD"):
-                return "BAD"
-            if lines and lines[-1].startswith("OK"):
+        messages = [
+            {"role": "system", "content": _JUDGE_SYSTEM},
+            {"role": "user", "content": f"USER MESSAGE:\n{(user_text or '')[:500]}\n\nBOT REPLY:\n{sample}"},
+        ]
+        or_key = os.environ.get("OPENROUTER_API_KEY", "")
+        candidates = [(client, model_id)]
+        if or_key:
+            candidates.append((
+                AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key=or_key, timeout=60),
+                "deepseek/deepseek-v4-flash",
+            ))
+        for judge_client, judge_model in candidates:
+            try:
+                kwargs = {}
+                if "openrouter.ai" in str(getattr(judge_client, "base_url", "")):
+                    kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
+                resp = await judge_client.chat.completions.create(
+                    model=judge_model, messages=messages,
+                    stream=False, max_tokens=160, temperature=0, **kwargs)
+                content = (resp.choices[0].message.content or "") if resp.choices else ""
+                lines = [ln.strip().upper() for ln in content.splitlines() if ln.strip()]
+                if lines and lines[-1].startswith("REFUSAL"):
+                    return "REFUSAL"
+                if lines and lines[-1].startswith("BAD"):
+                    return "BAD"
+                if lines and lines[-1].startswith("OK"):
+                    return "OK"
+                upper = content.upper()
+                if "REFUSAL" in upper:
+                    return "REFUSAL"
+                if "BAD" in upper:
+                    return "BAD"
                 return "OK"
-            upper = content.upper()
-            if "REFUSAL" in upper:
-                return "REFUSAL"
-            if "BAD" in upper:
-                return "BAD"
-            return "OK"
-        except Exception:
-            logging.exception("judge reply review failed; treating reply as OK")
-            return "OK"
+            except Exception:
+                logging.exception(f"judge call failed with {judge_model}; trying next judge")
+        logging.warning("all judge calls failed; treating reply as OK")
+        return "OK"
 
 
     async def judge_reply_badness(client, model_id, user_text, reply_text) -> bool:
