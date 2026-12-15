@@ -34,6 +34,10 @@ data:
     // blocked source IP. DB-IP city mmdb (flat schema) downloaded
     // weekly by the geoip-downloader CronJob to the geoip-data PVC;
     // custom_lookups maps its fields onto the standard geoip_* names.
+    // db_type is "country" deliberately: the "city" decode fails on
+    // DB-IP's flat records (city is a string, not a Names struct),
+    // while "country" decodes empty and lets custom_lookups extract
+    // the flat latitude/longitude/country_code/city fields.
     // IPv4 only for now (sapics publishes per-family mmdb files).
     loki.process "security_geo" {
       forward_to = [loki.write.default.receiver]
@@ -51,7 +55,7 @@ data:
         stage.geoip {
           source = "client_ip"
           db     = "/var/lib/geoip/dbip-city.mmdb"
-          db_type = "city"
+          db_type = "country"
           custom_lookups = {
             geoip_location_latitude  = "latitude",
             geoip_location_longitude = "longitude",
