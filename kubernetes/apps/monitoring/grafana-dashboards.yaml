@@ -1750,7 +1750,7 @@ data:
       "version": 1,
       "refresh": "5m",
       "time": {
-        "from": "now-24h",
+        "from": "now-7d",
         "to": "now"
       },
       "timepicker": {},
@@ -1789,7 +1789,6 @@ data:
               "refId": "A",
               "datasource": "Loki",
               "editorMode": "code",
-              "queryType": "instant",
               "legendFormat": "blocked"
             }
           ],
@@ -2001,7 +2000,7 @@ data:
           "datasource": "Loki",
           "targets": [
             {
-              "expr": "sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_started\" [5m]))",
+              "expr": "(sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_started\" [5m])) or vector(0))",
               "refId": "A",
               "datasource": "Loki",
               "editorMode": "code",
@@ -2059,7 +2058,7 @@ data:
           "datasource": "Loki",
           "targets": [
             {
-              "expr": "sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_finished\" [5m]))",
+              "expr": "(sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_finished\" [5m])) or vector(0))",
               "refId": "A",
               "datasource": "Loki",
               "editorMode": "code",
