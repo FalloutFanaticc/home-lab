@@ -1433,17 +1433,15 @@ data:
         api_key = provider_config.get("api_key", "sk-no-key-required")
         openai_client = AsyncOpenAI(base_url=base_url, api_key=api_key)
 
-        # Per-turn mode + action specificity by model classification (no
-        # keyword lists): ACTION turns run RP; non-action turns in an
-        # RP-default chat run normal. Vague actions (no stated forces/
-        # logistics/timing) get a hard generation constraint below.
+        # Mode is per-chat and sticky (modes.json / listen default); it
+        # never switches per turn. Classification only rates action
+        # specificity for effort scaling within RP mode. Vague actions
+        # (no stated forces/logistics/timing) get a hard constraint below.
         _effort_level = None
-        _turn_label = await classify_turn(openai_client, model, _turn_text)
-        if _turn_label.startswith("ACTION"):
-            _channel_mode = "rp"
-            _effort_level = "detailed" if _turn_label == "ACTION_DETAILED" else "vague"
-        elif _turn_label == "OTHER" and _channel_mode == "rp":
-            _channel_mode = "normal"
+        if _channel_mode == "rp":
+            _turn_label = await classify_turn(openai_client, model, _turn_text)
+            if _turn_label.startswith("ACTION"):
+                _effort_level = "detailed" if _turn_label == "ACTION_DETAILED" else "vague"
 
         # Normal mode: same base model, but no model-specific params (no tools).
         model_parameters = None if _channel_mode == "normal" else config["models"].get(provider_slash_model, None)
