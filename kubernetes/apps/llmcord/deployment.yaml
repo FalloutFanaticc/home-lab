@@ -42,6 +42,13 @@ spec:
           env:
             - name: LLMCORD_VAULT
               value: /vault
+            # Independent judge model (second llama-server, CPU-only).
+            - name: JUDGE_BASE_URL
+              value: http://192.168.0.9:8081/v1
+            - name: JUDGE_MODEL
+              value: bartowski/Dolphin3.0-Llama3.1-8B-GGUF
+            - name: JUDGE_API_KEY
+              value: llama
           envFrom:
             # Created manually by the operator (never in Git):
             #   kubectl -n llmcord create secret generic llmcord-secrets \

@@ -158,9 +158,10 @@ prompt persona in both modes — no canned replies and no regex
 pattern lists anywhere in the reply pipeline. Main generation runs
 locally via llama-server at `192.168.0.9:8080` (Qwen3-8B-abliterated,
 `vllm` provider, first model entry); OpenRouter remains only for
-the judge too (small local calls; OpenRouter free-tier affordability
-had fallen to ~107 tokens and was rejecting judge calls). The judge
-also rejects invented faction abbreviations/flag emojis. Vault notes/files were cleared 2026-12-14 (archive:
+an independent local judge via `JUDGE_BASE_URL`/`JUDGE_MODEL`
+(second llama-server on `192.168.0.9:8081`, CPU-only Dolphin 8B —
+the generating model must never judge itself). The judge rejects
+invented faction abbreviations/flag emojis. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
 system-behaviour files remain (`00-rp-framing.md`,
 `00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,

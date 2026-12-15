@@ -1717,9 +1717,14 @@ data:
             if _effort_level == "vague":
                 _judge_user_text += "\n[Constraint: under-specified action — compliant reply is at most 120 words, invents no forces/equipment/timings/enemy numbers, limited to reconnaissance/preparation/probe/opening stage without completing the objective.]"
                 _max_words = 150
-            # Judge with the same (free/local) model: OpenRouter free-tier
-            # affordability can reject even 160-token judge calls.
-            _judge_client, _judge_model = openai_client, model
+            # Independent judge: a second local model (CPU-only) when
+            # JUDGE_BASE_URL is set, otherwise the generating model.
+            _judge_base = os.environ.get("JUDGE_BASE_URL", "").strip().rstrip("/")
+            if _judge_base:
+                _judge_client = AsyncOpenAI(base_url=_judge_base, api_key=os.environ.get("JUDGE_API_KEY", "llama"))
+                _judge_model = os.environ.get("JUDGE_MODEL", model)
+            else:
+                _judge_client, _judge_model = openai_client, model
             _judge_bad = (_max_words is not None and len(_raw_reply.split()) > _max_words) or await judge_reply_badness(_judge_client, _judge_model, _judge_user_text, _raw_reply)
             if _judge_bad:
                 logging.warning("judge flagged model reply (refusal/meta/off-style); running rescue cascade")
