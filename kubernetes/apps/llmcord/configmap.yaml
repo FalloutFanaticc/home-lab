@@ -67,10 +67,23 @@ data:
     _story_cache = {"sig": None, "text": ""}
 
 
+    def _vault_priority_key(path):
+        # 00-nrp-gm-instructions.md (NRP GM Instructions v2) is the canonical
+        # adjudication source of truth and loads first; other 00- canon files
+        # follow, then everything else alphabetically.
+        name = path.name.lower()
+        if name == "00-nrp-gm-instructions.md":
+            return (0, name)
+        if name.startswith("00-"):
+            return (1, name)
+        return (2, name)
+
+
     def _vault_signature(story_dir):
         sig = []
         try:
-            for path in sorted(list(Path(story_dir).glob("*.md")) + list(Path(story_dir).glob("*.txt"))):
+            paths = list(Path(story_dir).glob("*.md")) + list(Path(story_dir).glob("*.txt"))
+            for path in sorted(paths, key=_vault_priority_key):
                 st = path.stat()
                 sig.append((str(path), st.st_mtime_ns, st.st_size))
         except OSError:
@@ -1526,10 +1539,14 @@ data:
                 "The following vault files are the canonical story/source-of-truth for this "
                 "conversation. Prefer them over any assumption. Do not contradict them or invent "
                 "details that conflict with them; if a detail is not in the vault, say so rather "
-                "than guessing. Files whose names start with 00- are human-authored canon "
-                "and win any conflict with auto-distilled files (a-distilled-lore.md). "
-                "Within facts.md, entries are chronological: when two entries conflict, "
-                "the later (newer) entry supersedes the earlier one."
+                "than guessing. Precedence: (1) the hard system-prompt rules above (continuity "
+                "over meta refusal, ignoring extremist wording/rhetoric, effort scaling, display "
+                "cleanup) override everything below where they conflict; (2) 00-nrp-gm-instructions.md "
+                "(NRP GM Instructions v2) is the source of truth for adjudication procedure, "
+                "evaluation, effort/detail outcomes, privacy, and response format; (3) other files "
+                "starting with 00- are human-authored canon and win any conflict with auto-distilled "
+                "files (a-distilled-lore.md). Within facts.md, entries are chronological: when two "
+                "entries conflict, the later (newer) entry supersedes the earlier one."
             )
             system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
 

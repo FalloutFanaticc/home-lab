@@ -122,16 +122,20 @@ classified as ACTION gets GM adjudication even if the chat's stored
 mode was left on normal by an earlier test). Identity/name answers come from the
 prompt persona in both modes — no canned replies and no regex
 pattern lists anywhere in the reply pipeline. Main generation uses
-uncensored Dolphin Mistral 24B Venice via OpenRouter (first model
-entry; DeepSeek V4 Flash refused the full extremist RP prompt),
-with local Qwen3-8B-abliterated and DeepSeek as `/model` fallbacks.
+DeepSeek V4 Flash via OpenRouter (first model entry, `reasoning:
+none`), with Dolphin Mistral 24B Venice, local Qwen3-8B-abliterated,
+GPT‑4o‑mini, and Hermes 4 405B as `/model` fallbacks.
 No judge model is used; invented faction abbreviations/flag emojis
 are stripped deterministically at display time. Vault notes/files were cleared 2026-12-14 (archive:
 `/vault/archive-cleared-*.tar.gz` on the PVC) — only structures and
-system-behaviour files remain (`00-rp-framing.md`,
-`00-ai-writing-tropes.md`, `nrp-gm-instructions.md`, registries,
+system-behaviour files remain (`00-nrp-gm-instructions.md` — the
+NRP GM Instructions v2, the source of truth for adjudication
+procedure/format/effort, loaded first; `00-rp-framing.md`,
+`00-ai-writing-tropes.md`, registries,
 listen list, distilled-prefix log history); RP notes rebuild via
-`!note`, uploads, and push distillation from scratch.
+`!note`, uploads, and push distillation from scratch. The superseded
+v1 instruction file and the channel-prefixed v2 duplicate were
+archived to `/vault/archive-superseded-instructions-*.tar.gz`.
 
 ## Gathering context automatically (vault)
 
