@@ -92,7 +92,8 @@ on OpenRouter chat models. Mitigations, in order:
    and length to the action's detail; the scaling rule is also
    repeated at the end of the RP system prompt, and a classifier
    rates each action detailed vs vague beforehand with the Hermes
-   classifier (DETAILED only
+   classifier — declarative prompts presented for adjudication
+   count as actions — (DETAILED only
    when forces/resources, logistics/terms, timing, and a limited
    objective are ALL stated): vague actions get a hard ≤120-word
    generation constraint (recon/prep/probe/opening-stage only,
