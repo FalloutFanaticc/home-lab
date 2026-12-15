@@ -1626,6 +1626,8 @@ data:
         response_msgs = []
         response_contents = []
         _gen_failed = False
+        _gen_started_at = datetime.now().timestamp()
+        logging.info(f"bot_event=generation_started model={provider_slash_model} budget_tokens={_gm_max_tokens} gm={_turn_is_gm}")
 
         openai_kwargs = dict(model=model, messages=messages[::-1], stream=True, extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
         # Always cap output tokens: unbounded requests 402 on OpenRouter
@@ -1706,6 +1708,12 @@ data:
         except Exception:
             logging.exception("Error while generating response")
             _gen_failed = True
+
+        logging.info(
+            f"bot_event=generation_finished finish_reason={finish_reason} "
+            f"words={len(''.join(response_contents).split())} "
+            f"duration_ms={int((datetime.now().timestamp() - _gen_started_at) * 1000)} failed={_gen_failed}"
+        )
 
         # Generation-failure retry (homelab patch): if generation died with
         # no reply at all (e.g. provider rejecting image_url payloads with
