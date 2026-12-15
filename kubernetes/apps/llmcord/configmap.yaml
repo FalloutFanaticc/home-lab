@@ -13,6 +13,7 @@ data:
   llmcord.py: |
     import asyncio
     from base64 import b64encode
+    import io
     from dataclasses import dataclass, field
     from datetime import datetime
     import logging
@@ -133,20 +134,29 @@ data:
         return f"{size:.1f} GiB"
 
 
-    def _vault_list_lines():
-        # Every regular file under the vault, as "relpath — size — YYYY-MM-DD",
-        # sorted by path. Backs the mods-only /vault listing command.
+    def _vault_entries():
+        # Every regular file under the vault as (relpath, size, mtime), sorted
+        # by path. Backs the mods-only /vault listing/dropdown/delete flows.
         root = Path(VAULT_DIR)
-        lines = []
+        entries = []
         if not root.exists():
-            return lines
+            return entries
         for path in sorted(p for p in root.rglob("*") if p.is_file()):
             try:
                 st = path.stat()
-                when = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d")
-                lines.append(f"{path.relative_to(root).as_posix()} — {_human_size(st.st_size)} — {when}")
+                entries.append((path.relative_to(root).as_posix(), st.st_size, st.st_mtime))
             except OSError:
                 continue
+        return entries
+
+
+    def _vault_list_lines():
+        # Every regular file under the vault, as "relpath — size — YYYY-MM-DD",
+        # sorted by path. Backs the mods-only /vault listing command.
+        lines = []
+        for rel, size, mtime in _vault_entries():
+            when = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d")
+            lines.append(f"{rel} — {_human_size(size)} — {when}")
         return lines
 
 
@@ -1367,53 +1377,200 @@ data:
         await interaction.response.send_message(f"Mode set to **{mode}** for this chat. {_desc}", ephemeral=False)
 
 
+    _VAULT_PAGE_FILES = 20
+    _VAULT_ATTACH_LIMIT = 25 * 1024 * 1024
+
+
+    def _vault_listing_pages(entries):
+        # One page per _VAULT_PAGE_FILES files (matches the 25-option
+        # Discord select limit with headroom); returns page texts.
+        pages = []
+        for start in range(0, len(entries), _VAULT_PAGE_FILES):
+            chunk = entries[start:start + _VAULT_PAGE_FILES]
+            lines = []
+            for rel, size, mtime in chunk:
+                when = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d")
+                lines.append(f"{rel} — {_human_size(size)} — {when}")
+            pages.append("\n".join(lines))
+        return pages or ["*(vault empty)*"]
+
+
     class VaultView(discord.ui.View):
-        # Pager for /vault output. The message itself is public (everyone in
-        # the channel can read it); Prev/Next presses are moderator-only.
-        def __init__(self, title, pages):
+        # /vault pager. The message is public (everyone can read it);
+        # paging, file-send, and delete interactions are moderator-only.
+        # Modes: "list" (dropdowns: send file / delete file), "file"
+        # (paged text), "confirm" (delete confirmation).
+        def __init__(self, title, pages=None, entries=None, mode="list"):
             super().__init__(timeout=600)
             self.title = title
-            self.pages = pages or ["*(empty)*"]
+            self.mode = mode
+            self.entries = entries or []
+            self.pages = _vault_listing_pages(self.entries) if mode == "list" else (pages or ["*(empty)*"])
             self.page = 0
             self.message = None
+            self._confirm_rel = None
             self.prev_button = discord.ui.Button(label="◀ Prev", style=discord.ButtonStyle.secondary)
             self.prev_button.callback = self._on_prev
             self.next_button = discord.ui.Button(label="Next ▶", style=discord.ButtonStyle.secondary)
             self.next_button.callback = self._on_next
-            self.add_item(self.prev_button)
-            self.add_item(self.next_button)
-            self._sync_buttons()
+            self.confirm_button = discord.ui.Button(label="🗑 Confirm delete", style=discord.ButtonStyle.danger)
+            self.confirm_button.callback = self._on_confirm
+            self.cancel_button = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary)
+            self.cancel_button.callback = self._on_cancel
+            self._build_items()
+
+        def _page_slice(self):
+            start = self.page * _VAULT_PAGE_FILES
+            return [(start + i, entry) for i, entry in enumerate(self.entries[start:start + _VAULT_PAGE_FILES])]
 
         def _sync_buttons(self):
             self.prev_button.disabled = self.page <= 0
             self.next_button.disabled = self.page >= len(self.pages) - 1
 
+        def _build_items(self):
+            self.clear_items()
+            if self.mode == "confirm":
+                self.add_item(self.confirm_button)
+                self.add_item(self.cancel_button)
+                return
+            self._sync_buttons()
+            self.add_item(self.prev_button)
+            self.add_item(self.next_button)
+            if self.mode != "list":
+                return
+            options = []
+            for global_idx, (rel, size, mtime) in self._page_slice():
+                when = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d")
+                label = rel if len(rel) <= 100 else rel[:97] + "…"
+                options.append(discord.ui.SelectOption(label=label, value=str(global_idx), description=f"{_human_size(size)} — {when}"))
+            if not options:
+                options = [discord.ui.SelectOption(label="No files on this page", value="-1")]
+            view_select = discord.ui.Select(placeholder="📁 Send a file…", min_values=1, max_values=1, options=options, disabled=not self.entries)
+            view_select.callback = self._on_view_select
+            delete_select = discord.ui.Select(placeholder="🗑 Delete a file…", min_values=1, max_values=1, options=options, disabled=not self.entries)
+            delete_select.callback = self._on_delete_select
+            self.add_item(view_select)
+            self.add_item(delete_select)
+
         def current_embed(self):
-            text = self.pages[self.page]
+            if self.mode == "confirm":
+                embed = discord.Embed(
+                    title="🗑 Delete vault file?",
+                    description=f"Delete `{self._confirm_rel}`?\nThis cannot be undone. (Moderators only)",
+                    color=discord.Color.red(),
+                )
+                return embed
+            text = self.pages[self.page] if self.pages else "*(empty)*"
             safe = text.replace("```", "``\u200b`").replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
             embed = discord.Embed(title=self.title, description=safe[:4000], color=EMBED_COLOR_COMPLETE)
-            embed.set_footer(text=f"Page {self.page + 1}/{len(self.pages)} • paging is moderators only")
+            embed.set_footer(text=f"Page {self.page + 1}/{len(self.pages)} • paging/downloads/deletes are moderators only")
             return embed
 
+        async def _gate(self, interaction) -> bool:
+            if await _interaction_is_moderator(interaction):
+                return True
+            await interaction.response.send_message("Only moderators can page, download, or delete via /vault.", ephemeral=True)
+            return False
+
         async def _on_prev(self, interaction):
-            if not await _interaction_is_moderator(interaction):
-                await interaction.response.send_message("Only moderators can page through the vault.", ephemeral=True)
+            if not await self._gate(interaction):
                 return
             self.page = max(0, self.page - 1)
-            self._sync_buttons()
+            self._build_items()
             await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _on_next(self, interaction):
-            if not await _interaction_is_moderator(interaction):
-                await interaction.response.send_message("Only moderators can page through the vault.", ephemeral=True)
+            if not await self._gate(interaction):
                 return
             self.page = min(len(self.pages) - 1, self.page + 1)
-            self._sync_buttons()
+            self._build_items()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        def _selected_entry(self, interaction):
+            try:
+                idx = int(interaction.data["values"][0])
+                return self.entries[idx]
+            except Exception:
+                return None
+
+        async def _on_view_select(self, interaction):
+            if not await self._gate(interaction):
+                return
+            entry = self._selected_entry(interaction)
+            if entry is None:
+                await interaction.response.send_message("That file no longer exists.", ephemeral=True)
+                return
+            rel = entry[0]
+            target = _resolve_vault_path(rel)
+            if target is None or not target.is_file():
+                await interaction.response.send_message("That file no longer exists.", ephemeral=True)
+                return
+            try:
+                data = await asyncio.to_thread(target.read_bytes)
+            except OSError:
+                await interaction.response.send_message("Could not read that file.", ephemeral=True)
+                return
+            if len(data) > _VAULT_ATTACH_LIMIT:
+                await interaction.response.send_message(f"`{rel}` is {_human_size(len(data))} — over the 25 MiB attachment limit.", ephemeral=True)
+                return
+            await interaction.response.send_message(
+                content=f"Vault file: `{rel}`",
+                file=discord.File(io.BytesIO(data), filename=target.name),
+                ephemeral=False,
+            )
+
+        async def _on_delete_select(self, interaction):
+            if not await self._gate(interaction):
+                return
+            entry = self._selected_entry(interaction)
+            if entry is None:
+                await interaction.response.send_message("That file no longer exists.", ephemeral=True)
+                return
+            self._confirm_rel = entry[0]
+            self.mode = "confirm"
+            self._build_items()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        async def _on_confirm(self, interaction):
+            if not await self._gate(interaction):
+                return
+            rel = self._confirm_rel
+            target = _resolve_vault_path(rel) if rel else None
+            deleted = False
+            if target is not None and target.is_file():
+                try:
+                    target.unlink()
+                    deleted = True
+                    logging.warning(f"/vault: moderator {interaction.user.id} deleted {rel}")
+                except OSError:
+                    logging.exception(f"/vault: failed to delete {rel}")
+            self.entries = await asyncio.to_thread(_vault_entries)
+            self.pages = _vault_listing_pages(self.entries)
+            if self.page >= len(self.pages):
+                self.page = 0
+            self.title = f"Vault contents ({len(self.entries)} files)"
+            self.mode = "list"
+            self._confirm_rel = None
+            self._build_items()
+            embed = self.current_embed()
+            if deleted:
+                embed.set_footer(text=f"Deleted {rel} • Page {self.page + 1}/{len(self.pages)}")
+            await interaction.response.edit_message(embed=embed, view=self)
+
+        async def _on_cancel(self, interaction):
+            if not await self._gate(interaction):
+                return
+            self.mode = "list"
+            self._confirm_rel = None
+            self._build_items()
             await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def on_timeout(self):
             for button in self.children:
-                button.disabled = True
+                try:
+                    button.disabled = True
+                except Exception:
+                    pass
             if self.message is not None:
                 try:
                     await self.message.edit(view=self)
@@ -1439,34 +1596,38 @@ data:
                     size = target.stat().st_size
                 except OSError:
                     size = 0
-                if size > 2 * 1024 * 1024:
-                    await interaction.response.send_message(f"`{rel}` is {_human_size(size)} — too large to show here (2 MiB limit).", ephemeral=True)
+                if size > _VAULT_ATTACH_LIMIT:
+                    await interaction.response.send_message(f"`{rel}` is {_human_size(size)} — over the 25 MiB attachment limit.", ephemeral=True)
                     return
                 try:
-                    text = target.read_text(encoding="utf-8")
-                except (OSError, UnicodeDecodeError):
-                    await interaction.response.send_message(f"`{rel}` is binary or unreadable ({_human_size(size)}).", ephemeral=True)
+                    data = await asyncio.to_thread(target.read_bytes)
+                except OSError:
+                    await interaction.response.send_message(f"Could not read `{rel}`.", ephemeral=True)
                     return
                 shown_rel = target.relative_to(Path(VAULT_DIR).resolve()).as_posix()
-                view = VaultView(title=f"Vault: {shown_rel}", pages=_paginate_text(text))
-                await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=False)
+                try:
+                    text = data.decode("utf-8") if len(data) <= 2 * 1024 * 1024 else None
+                except UnicodeDecodeError:
+                    text = None
+                if text is None:
+                    pages = ["*(binary or large file — download the attachment to read it)*"]
+                else:
+                    pages = _paginate_text(text)
+                view = VaultView(title=f"Vault: {shown_rel}", pages=pages, mode="file")
+                await interaction.response.send_message(
+                    embed=view.current_embed(),
+                    view=view,
+                    file=discord.File(io.BytesIO(data), filename=target.name),
+                    ephemeral=False,
+                )
                 try:
                     view.message = await interaction.original_response()
                 except Exception:
                     pass
                 return
 
-        lines = await asyncio.to_thread(_vault_list_lines)
-        pages, current = [], ""
-        for line in lines:
-            if current and len(current) + len(line) + 1 > 3500:
-                pages.append(current)
-                current = line
-            else:
-                current = f"{current}\n{line}" if current else line
-        if current or not pages:
-            pages.append(current or "*(vault empty)*")
-        view = VaultView(title=f"Vault contents ({len(lines)} files)", pages=pages)
+        entries = await asyncio.to_thread(_vault_entries)
+        view = VaultView(title=f"Vault contents ({len(entries)} files)", entries=entries, mode="list")
         await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=False)
         try:
             view.message = await interaction.original_response()
