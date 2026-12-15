@@ -18,6 +18,7 @@ resources:
   - alertmanager.yaml
   - alloy-config.yaml
   - alloy.yaml
+  - geoip.yaml
   - grafana-ingressroute.yaml
   - node-exporter.yaml
   - kube-state-metrics.yaml

@@ -26,6 +26,33 @@ Prometheus scrapes:
 
 The legacy cAdvisor endpoints remain intentionally configured until the Docker hosts are retired or their monitoring responsibility is explicitly moved. Do not remove them just because the K3s DaemonSet is running.
 
+## CrowdSec Geo Blocks (blocked-IP geomap)
+
+Blocked IPs are plotted from logs, not metrics:
+
+1. **Structured source logs (already on):** Traefik runs with
+   `--accesslog.format=json` (the CrowdSec bouncer enforcement point).
+   Blocked requests are `DownstreamStatus=403` lines carrying
+   `ClientHost` = blocked source IP. Alloy ships all pod logs to Loki.
+2. **GeoIP enrichment (Alloy):** `loki.process.security_geo` matches
+   Traefik JSON lines, extracts `ClientHost`, and runs the `geoip`
+   stage against `/var/lib/geoip/dbip-city.mmdb` (free DB-IP city
+   database via sapics/ip-location-db — no MaxMind license key;
+   flat schema mapped with `custom_lookups`). It promotes
+   `geoip_country_code` + `geoip_location_latitude/longitude` to
+   labels and the same fields plus `blocked_ip`, `geoip_city_name`,
+   and `downstream_status` to structured metadata. IPv4 only for now
+   (sapics publishes per-family mmdb files); private/internal sources
+   get no geo fields and do not plot.
+3. **Database refresh:** the `geoip-downloader` CronJob (Mon 05:00)
+   downloads `dbip-city-ipv4.mmdb` to the `geoip-data` PVC. Alloy
+   mmaps the file at startup, so after a refresh run
+   `kubectl rollout restart deploy/alloy -n monitoring` to pick it up.
+4. **Grafana:** the provisioned **CrowdSec Geo Blocks** dashboard
+   (uid `crowdsec-geo-blocks`) has a Geomap panel (markers at the
+   label coordinates), a blocked-by-country series, and recent
+   blocked logs — all Loki queries filtered to `DownstreamStatus=403`.
+
 ## Grafana image rendering
 
 The renderer is internal-only and is reached at `http://grafana-renderer:8081/render`. The renderer authentication token is currently sourced from the existing SOPS-encrypted `grafana-admin/admin-password` key so no plaintext credential is added to Git. This is a bootstrap reuse of the existing secret; replace it with a dedicated SOPS-encrypted renderer token before exposing the renderer outside the cluster or broadening network access.

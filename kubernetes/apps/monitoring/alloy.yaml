@@ -106,6 +106,9 @@ spec:
               readOnly: true
             - name: data
               mountPath: /var/lib/alloy
+            - name: geoip
+              mountPath: /var/lib/geoip
+              readOnly: true
       volumes:
         - name: config
           configMap:
@@ -113,6 +116,9 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: alloy-data
+        - name: geoip
+          persistentVolumeClaim:
+            claimName: geoip-data
 ---
 apiVersion: v1
 kind: Service

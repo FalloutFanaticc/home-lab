@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: geoip-data
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: geoip
+    app.kubernetes.io/part-of: monitoring
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-kubernetes
+  resources:
+    requests:
+      storage: 256Mi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: geoip-downloader
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: geoip
+    app.kubernetes.io/part-of: monitoring
+spec:
+  # Weekly (Mon 05:00): refresh the free DB-IP city database built by
+  # sapics/ip-location-db (no MaxMind license key available/required).
+  # NOTE: Alloy mmaps the file at startup, so restart Alloy after a
+  # refresh to pick up the new database: kubectl rollout restart deploy/alloy -n monitoring
+  schedule: "0 5 * * 1"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: geoip
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: geoip
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+            fsGroup: 65534
+          containers:
+            - name: downloader
+              image: curlimages/curl:8.11.1
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  curl -fsSL --retry 3 -o /data/dbip-city.mmdb.tmp \
+                    https://github.com/sapics/ip-location-db/releases/download/latest/dbip-city-ipv4.mmdb
+                  sz=$(stat -c%s /data/dbip-city.mmdb.tmp)
+                  echo "downloaded bytes=$sz"
+                  test "$sz" -gt 10000000
+                  mv /data/dbip-city.mmdb.tmp /data/dbip-city.mmdb
+                  ls -lh /data/dbip-city.mmdb
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+                runAsNonRoot: true
+                runAsUser: 65534
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 250m
+                  memory: 256Mi
+              volumeMounts:
+                - name: geoip
+                  mountPath: /data
+          volumes:
+            - name: geoip
+              persistentVolumeClaim:
+                claimName: geoip-data

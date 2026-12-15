@@ -25,7 +25,63 @@ data:
 
     loki.source.kubernetes "pods" {
       targets    = discovery.relabel.pod_logs.output
+      forward_to = [loki.process.security_geo.receiver]
+    }
+
+    // GeoIP enrichment for Traefik JSON access logs (the CrowdSec
+    // bouncer enforcement point: --accesslog.format=json upstream).
+    // Blocked requests are DownstreamStatus 403 with ClientHost =
+    // blocked source IP. DB-IP city mmdb (flat schema) downloaded
+    // weekly by the geoip-downloader CronJob to the geoip-data PVC;
+    // custom_lookups maps its fields onto the standard geoip_* names.
+    // IPv4 only for now (sapics publishes per-family mmdb files).
+    loki.process "security_geo" {
       forward_to = [loki.write.default.receiver]
+
+      stage.match {
+        selector = "{job=\"loki.source.kubernetes.pods\"} |= \"ClientHost\""
+
+        stage.json {
+          expressions = {
+            client_ip         = "ClientHost",
+            downstream_status = "DownstreamStatus",
+          }
+        }
+
+        stage.geoip {
+          source = "client_ip"
+          db     = "/var/lib/geoip/dbip-city.mmdb"
+          db_type = "city"
+          custom_lookups = {
+            geoip_location_latitude  = "latitude",
+            geoip_location_longitude = "longitude",
+            geoip_country_code       = "country_code",
+            geoip_city_name          = "city",
+            geoip_timezone           = "timezone",
+            geoip_postal_code        = "postcode",
+            geoip_subdivision_name   = "state1",
+          }
+        }
+
+        stage.structured_metadata {
+          values = {
+            geoip_location_latitude  = "",
+            geoip_location_longitude = "",
+            geoip_country_code       = "",
+            geoip_city_name          = "",
+            blocked_ip               = "client_ip",
+            downstream_status        = "",
+          }
+        }
+
+        stage.labels {
+          values = {
+            geoip_country_code       = "",
+            geoip_location_latitude  = "",
+            geoip_location_longitude = "",
+          }
+        }
+      }
     }
 
     loki.write "default" {

@@ -1191,7 +1191,7 @@ data:
               },
               "options": {},
               "maxDataPoints": 200,
-              "description": "No source IPs/coords in metrics \u2014 no geomap (see README)"
+              "description": "No source IPs/coords in metrics \u2014 blocked-IP geomap lives on the CrowdSec Geo Blocks dashboard (Loki + Alloy geoip)"
             }
           ]
         },
@@ -1741,4 +1741,223 @@ data:
       ],
       "timezone": "browser",
       "editable": false
+    }
+  crowdsec-geo.json: |
+    {
+      "title": "CrowdSec Geo Blocks",
+      "uid": "crowdsec-geo-blocks",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "5m",
+      "time": {
+        "from": "now-24h",
+        "to": "now"
+      },
+      "timepicker": {},
+      "tags": [
+        "security",
+        "crowdsec",
+        "loki",
+        "geoip"
+      ],
+      "templating": {
+        "list": []
+      },
+      "annotations": {
+        "list": []
+      },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 0,
+      "links": [],
+      "panels": [
+        {
+          "id": 1,
+          "type": "geomap",
+          "title": "Blocked source IPs (CrowdSec bouncer 403s)",
+          "description": "Traefik JSON access logs (DownstreamStatus=403) enriched by Alloy geoip stage from the weekly DB-IP city mmdb. Markers use geoip_location_latitude/geoip_location_longitude labels; country is in geoip_country_code. Internal/private sources have no geo fields and do not plot.",
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": "Loki",
+          "targets": [
+            {
+              "expr": "{job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |= \"ClientHost\" | json | DownstreamStatus=403",
+              "refId": "A",
+              "datasource": "Loki",
+              "editorMode": "code",
+              "queryType": "instant",
+              "legendFormat": "blocked"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {
+            "basemap": {
+              "type": "xyz",
+              "options": {
+                "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                "attribution": "© OpenStreetMap contributors"
+              }
+            },
+            "layers": [
+              {
+                "type": "markers",
+                "name": "Blocked IPs",
+                "location": {
+                  "mode": "coords",
+                  "latitude": {
+                    "field": "geoip_location_latitude"
+                  },
+                  "longitude": {
+                    "field": "geoip_location_longitude"
+                  }
+                },
+                "style": {
+                  "opacity": 0.85
+                },
+                "filterConfig": {}
+              }
+            ],
+            "controls": {
+              "mouseWheelZoom": true,
+              "touchMoving": true,
+              "dragging": true,
+              "zoom": true,
+              "attributionControl": true
+            },
+            "view": {
+              "id": "world",
+              "minZoom": 0,
+              "maxZoom": 12
+            },
+            "tooltip": {
+              "mode": "all"
+            }
+          },
+          "maxDataPoints": 1000
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Blocked requests by country (24h)",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 12
+          },
+          "datasource": "Loki",
+          "targets": [
+            {
+              "expr": "sum by (geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |= \"ClientHost\" | json | DownstreamStatus=403 [24h]))",
+              "refId": "A",
+              "datasource": "Loki",
+              "editorMode": "code",
+              "legendFormat": "{{geoip_country_code}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "maxDataPoints": 200
+        },
+        {
+          "id": 3,
+          "type": "logs",
+          "title": "Recent blocked requests",
+          "description": "Structured metadata carries blocked_ip, geoip_city_name and downstream_status; labels carry geoip_country_code and coordinates.",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 12
+          },
+          "datasource": "Loki",
+          "targets": [
+            {
+              "expr": "{job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |= \"ClientHost\" | json | DownstreamStatus=403",
+              "refId": "A",
+              "datasource": "Loki",
+              "editorMode": "code"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "showLabels": true,
+            "showTime": true,
+            "sortOrder": "Descending"
+          },
+          "maxDataPoints": 100
+        }
+      ],
+      "timezone": "browser"
     }
