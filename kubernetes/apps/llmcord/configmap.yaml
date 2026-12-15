@@ -1770,7 +1770,11 @@ data:
                         "FINAL CONSTRAINT: Reply naturally in at most 40 words, directly, with no assistant "
                         "framing, no offers to help, and no meta commentary. Just answer."
                     )
-                    attempts.append((openai_client, model, {"max_tokens": 120 if _effort_level == "vague" else 300}, retry_messages + [dict(role="system", content=_ultra_text)]))
+                    _ultra_attempt = (openai_client, model, {"max_tokens": 120 if _effort_level == "vague" else 300}, retry_messages + [dict(role="system", content=_ultra_text)])
+                    if _effort_level == "vague":
+                        attempts.insert(0, _ultra_attempt)
+                    else:
+                        attempts.append(_ultra_attempt)
                     _rescued = await run_refusal_rescue(attempts, retry_messages, _judge_user_text, _judge_client, _judge_model, _max_words)
                 except Exception:
                     logging.exception("rescue cascade failed; keeping original reply")
