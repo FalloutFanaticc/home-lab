@@ -1793,6 +1793,12 @@ data:
               "legendFormat": "blocked probes {{geoip_country_code}}"
             }
           ],
+          "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {}
+            }
+          ],
           "fieldConfig": {
             "defaults": {},
             "overrides": []
