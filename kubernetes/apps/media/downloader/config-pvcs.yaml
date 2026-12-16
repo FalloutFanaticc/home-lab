@@ -23,3 +23,19 @@ spec:
   resources:
     requests:
       storage: 5Gi
+---
+# Local-path successor for slskd-config: SQLite WAL on NFS caused
+# "database is locked" transfer failures (92s saves). Pod is pinned
+# to worker, so local-path is safe here. Data copied 2026-12-16.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: slskd-config-local
+  namespace: downloaders
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

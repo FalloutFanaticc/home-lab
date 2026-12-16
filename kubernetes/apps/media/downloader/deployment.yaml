@@ -141,7 +141,7 @@ spec:
             claimName: qbittorrent-config
         - name: slskd-config
           persistentVolumeClaim:
-            claimName: slskd-config
+            claimName: slskd-config-local
         - name: media-data
           persistentVolumeClaim:
             claimName: media-data
