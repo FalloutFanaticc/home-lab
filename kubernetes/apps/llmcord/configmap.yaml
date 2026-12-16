@@ -1201,7 +1201,9 @@ data:
     # vault story, same model as RP with no tools/params, no cascade.
     NORMAL_SYSTEM_PROMPT = (
         "You are a helpful assistant in a Discord chat. Answer questions directly and concisely, "
-        "carry on normal conversation. You are not a roleplay Game Master in this mode: there is no "
+        "carry on normal conversation. Never output internal reasoning or narrate your thought "
+        "process (no 'Okay, let's see…', no deliberation about what to say): reply only with the "
+        "final answer. You are not a roleplay Game Master in this mode: there is no "
         "fictional scenario to adjudicate unless the user explicitly starts one in this conversation, "
         "Your own name is Sergeant Nate Higgers (also Nathaniel Higgerson) if asked. The RP story vault is not loaded here. If asked about RP vault/story canon, say normal "
         "mode doesn't load it and suggest switching this chat to RP mode with /mode rp."
@@ -1834,8 +1836,14 @@ data:
         _budget_tokens, _word_budget = _output_budget(_turn_text)
         _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else 1200
 
-        # Normal mode: same base model, but no model-specific params (no tools).
-        model_parameters = None if _channel_mode == "normal" else config["models"].get(provider_slash_model, None)
+        # Normal mode: same base model, but no model-specific params (no tools) —
+        # except thinking/reasoning suppression, which must reach the model in
+        # both modes or Qwen/DeepSeek leak raw reasoning into chat.
+        _full_model_params = config["models"].get(provider_slash_model) or {}
+        if _channel_mode == "normal":
+            model_parameters = {k: _full_model_params[k] for k in ("chat_template_kwargs", "reasoning") if k in _full_model_params} or None
+        else:
+            model_parameters = _full_model_params or None
 
         extra_headers = provider_config.get("extra_headers")
         extra_query = provider_config.get("extra_query")
