@@ -37,7 +37,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: grafana
-          image: grafana/grafana:12.1.0
+          image: grafana/grafana:12.4.17
           securityContext:
             runAsUser: 472
             runAsNonRoot: true
