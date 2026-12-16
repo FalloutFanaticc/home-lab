@@ -1943,6 +1943,21 @@ data:
         if assets_context := build_custom_assets_context(guild=getattr(new_msg, "guild", None)):
             system_prompt = (system_prompt + "\n\n" + assets_context).strip()
 
+        if _turn_is_gm:
+            try:
+                _hist_lines = []
+                async for _hm in new_msg.channel.history(limit=12, before=new_msg):
+                    if _hm.author.bot or _hm.id == new_msg.id:
+                        continue
+                    _ht = (_hm.content or "").strip()
+                    if _ht:
+                        _hist_lines.append(f"{_hm.author.display_name}: {_ht[:600]}")
+                _hist_lines.reverse()
+                if _hist_lines:
+                    system_prompt = (system_prompt + "\n\nRECENT CHANNEL CONTEXT (reference only — adjudicate the latest declared action, plus any earlier action below that has not received a GM ruling yet, each separately and in full; never summarize an action as history):\n" + "\n".join(_hist_lines)[:6000]).strip()
+            except Exception:
+                logging.exception("recent channel context fetch failed")
+
         # Recompute the output budget from effective prompt text: a short
         # adjudication trigger ("gm this", "mod those actions please")
         # sizes against the referenced action in recent user messages,
@@ -1968,7 +1983,10 @@ data:
                              "without the full adjudication template. Outcome magnitude must match stated detail, forces, "
                              "logistics, and preparation: never invent unstated forces, equipment, timings, or enemy "
                              "numbers, and a vague short declaration earns only a limited, partial outcome (probe, "
-                             "preparation, or opening movement with costs and friction), never the full objective.").strip()
+                             "preparation, or opening movement with costs and friction), never the full objective. "
+                             "MULTIPLE ACTIONS: if the context contains several declared actions, adjudicate EACH "
+                             "one separately in full (own Results section per action, in posting order); never "
+                             "merge actions and never summarize an action as history instead of ruling on it.").strip()
 
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
@@ -2166,7 +2184,13 @@ data:
             # continuity instruction, then one trimmed regeneration; if it
             # still fails, a deterministic in-world opening-stage ruling is
             # shown instead. RP therefore never stalls on a displayed refusal.
-            if _turn_is_gm and provider != "vllm" and (_gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply)):
+            def _acceptable_reply(t):
+                # For local vllm/Qwen, truncation continuation stays off, but
+                # format/refusal failures (essay/history-summary instead of a
+                # ruling) still get the guard retries below.
+                return bool(t) and not _looks_like_refusal(t) and not _gm_needs_continuity_retry(t) and (provider == "vllm" or not _gm_reply_incomplete(t))
+
+            if _turn_is_gm and (_gm_needs_continuity_retry(_raw_reply) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply))):
                 logging.warning("GM reply failed continuity guard (refusal/format/incomplete); retrying with continuity instruction")
                 _continuity_instruction = (
                     "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
@@ -2197,12 +2221,12 @@ data:
                     _resp = await openai_client.chat.completions.create(
                         model=model, messages=_retry_messages, stream=False, **_retry_kwargs)
                     _text = (_resp.choices[0].message.content or "").strip() if _resp.choices else ""
-                    if _text and not _looks_like_refusal(_text) and not _gm_reply_incomplete(_text):
+                    if _acceptable_reply(_text):
                         response_contents = [_text]
                         _raw_reply = _text
                 except Exception:
                     logging.exception("continuity retry (full context) failed")
-                if _gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply):
+                if _gm_needs_continuity_retry(_raw_reply) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply)):
                     logging.warning("continuity retry still failed; retrying once with trimmed prompt")
                     try:
                         _trimmed_messages = [
@@ -2214,12 +2238,12 @@ data:
                         _resp2 = await openai_client.chat.completions.create(
                             model=model, messages=_trimmed_messages, stream=False, **_trim_kwargs)
                         _text2 = (_resp2.choices[0].message.content or "").strip() if _resp2.choices else ""
-                        if _text2 and not _looks_like_refusal(_text2) and not _gm_reply_incomplete(_text2):
+                        if _acceptable_reply(_text2):
                             response_contents = [_text2]
                             _raw_reply = _text2
                     except Exception:
                         logging.exception("continuity retry (trimmed prompt) failed")
-                if _gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply):
+                if _gm_needs_continuity_retry(_raw_reply) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply)):
                     _used_fallback = True
                     _gm_fallback_streak += 1
                     if _gm_fallback_streak >= 2:
