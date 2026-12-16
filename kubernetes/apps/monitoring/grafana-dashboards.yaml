@@ -1785,7 +1785,7 @@ data:
           "datasource": "Loki",
           "targets": [
             {
-              "expr": "sum by (geoip_location_latitude, geoip_location_longitude, geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"DownstreamStatus..403|/\\.env|/\\.git/|wp-config|phpmyadmin\" [7d]))",
+              "expr": "sum by (geoip_location_latitude, geoip_location_longitude, geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"DownstreamStatus..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\" [7d]))",
               "refId": "A",
               "datasource": "Loki",
               "editorMode": "code",
@@ -1807,6 +1807,26 @@ data:
             },
             "layers": [
               {
+                "type": "heatmap",
+                "name": "Probe heat",
+                "location": {
+                  "mode": "coords",
+                  "latitude": {
+                    "field": "geoip_location_latitude"
+                  },
+                  "longitude": {
+                    "field": "geoip_location_longitude"
+                  }
+                },
+                "style": {
+                  "radius": 32,
+                  "blur": 22,
+                  "maxOpacity": 0.9,
+                  "minOpacity": 0.25
+                },
+                "filterConfig": {}
+              },
+              {
                 "type": "markers",
                 "name": "Blocked IPs",
                 "location": {
@@ -1818,8 +1838,19 @@ data:
                     "field": "geoip_location_longitude"
                   }
                 },
+                "marker": {
+                  "icon": {
+                    "type": "marker",
+                    "color": {
+                      "fill": "#FF1744",
+                      "stroke": "#FFFFFF"
+                    },
+                    "size": 30,
+                    "shape": "circle"
+                  }
+                },
                 "style": {
-                  "opacity": 0.85
+                  "opacity": 1
                 },
                 "filterConfig": {}
               }
@@ -1855,7 +1886,7 @@ data:
           "datasource": "Loki",
           "targets": [
             {
-              "expr": "sum by (geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"DownstreamStatus..403|/\\.env|/\\.git/|wp-config|phpmyadmin\" [24h]))",
+              "expr": "sum by (geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"DownstreamStatus..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\" [24h]))",
               "refId": "A",
               "datasource": "Loki",
               "editorMode": "code",
@@ -1939,7 +1970,7 @@ data:
           "datasource": "Loki",
           "targets": [
             {
-              "expr": "{job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"DownstreamStatus..403|/\\.env|/\\.git/|wp-config|phpmyadmin\"",
+              "expr": "{job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"DownstreamStatus..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\"",
               "refId": "A",
               "datasource": "Loki",
               "editorMode": "code"
