@@ -182,8 +182,10 @@ spec:
                   mkdir -p /archive/raw /archive/text
                   RESUME=""
                   if find /archive/raw -name config.json | grep -q .; then RESUME="--resume"; fi
-                  echo "dumping $WIKI_URL (resume=$RESUME)"
-                  wikiteam3dumpgenerator "$WIKI_URL" --xml --curonly --path /archive/raw --delay 1.5 $RESUME
+                  COOKIES=""
+                  if [ -f /secrets/cookies.txt ]; then COOKIES="--cookies /secrets/cookies.txt"; fi
+                  echo "dumping $WIKI_URL (resume=$RESUME cookies=${COOKIES:-none})"
+                  wikiteam3dumpgenerator $COOKIES "$WIKI_URL" --xml --curonly --path /archive/raw --delay 1.5 $RESUME
                   python3 /app/convert.py /archive/raw /archive/text /archive/corpus.txt
                   ls -lh /archive/corpus.txt
                   wc -l /archive/text/*.txt 2>/dev/null | tail -1
@@ -216,6 +218,9 @@ spec:
                   readOnly: true
                 - name: archive
                   mountPath: /archive
+                - name: cookies
+                  mountPath: /secrets
+                  readOnly: true
           volumes:
             - name: converter
               configMap:
@@ -223,3 +228,10 @@ spec:
             - name: archive
               persistentVolumeClaim:
                 claimName: wiki-archive
+            # Optional: browser cookies.txt (incl. cf_clearance) for
+            # Cloudflare-fronted wikis. Create with:
+            #   kubectl -n llmcord create secret generic wikiteam3-cookies --from-file=cookies.txt=./cookies.txt
+            - name: cookies
+              secret:
+                secretName: wikiteam3-cookies
+                optional: true
