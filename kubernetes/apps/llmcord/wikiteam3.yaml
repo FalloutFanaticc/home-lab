@@ -23,9 +23,9 @@ metadata:
     app.kubernetes.io/name: wikiteam3
     app.kubernetes.io/part-of: personal
 data:
-  # EDIT ME: base URL of the MediaWiki to archive (https://wiki.example.org).
-  # Then run: kubectl -n llmcord create job --from=cronjob/wikiteam3-dump wikiteam3-run
-  wiki-url: "https://wiki.example.org"
+  # MediaWiki to archive. Output stays on the wiki-archive PVC only —
+  # do NOT copy into the llmcord vault/LLM context without operator say-so.
+  wiki-url: "https://soyjakwiki.org"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -144,11 +144,10 @@ metadata:
     app.kubernetes.io/name: wikiteam3
     app.kubernetes.io/part-of: personal
 spec:
-  # Suspended until wiki-url in the wikiteam3-target ConfigMap points at a
-  # real wiki. Weekly refresh once enabled; or run on demand:
+  # Weekly refresh (Mondays 05:00); or run on demand:
   #   kubectl -n llmcord create job --from=cronjob/wikiteam3-dump wikiteam3-run
   schedule: "0 5 * * 1"
-  suspend: true
+  suspend: false
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
