@@ -1241,7 +1241,17 @@ data:
         except OSError:
             return ""
 
-    curr_model = next(iter(config["models"]))
+    def _load_persisted_model():
+        # /model selection persists in the vault so pod restarts don't
+        # silently reset everyone to the config default model.
+        try:
+            v = (Path(VAULT_DIR) / "current-model.txt").read_text(encoding="utf-8").strip()
+            return v if v in config["models"] else None
+        except Exception:
+            return None
+
+
+    curr_model = _load_persisted_model() or next(iter(config["models"]))
     _gm_fallback_streak = 0
 
     msg_nodes = {}
@@ -1280,6 +1290,10 @@ data:
             user_is_admin = interaction.user.id in config["permissions"]["users"]["admin_ids"]
             if user_is_admin or _member_is_moderator(interaction.user, config):
                 curr_model = model
+                try:
+                    (Path(VAULT_DIR) / "current-model.txt").write_text(model, encoding="utf-8")
+                except Exception:
+                    logging.exception("failed to persist current model")
                 output = f"Model switched to: `{model}` (moderator change affects everyone)"
                 logging.info(output)
             else:
@@ -2039,8 +2053,6 @@ data:
             f"words={len(''.join(response_contents).split())} "
             f"duration_ms={int((datetime.now().timestamp() - _gen_started_at) * 1000)} failed={_gen_failed}"
         )
-        if not _gen_failed and response_contents:
-            _gm_fallback_streak = 0
 
         # Generation-failure retry (homelab patch): if generation died with
         # no reply at all (e.g. provider rejecting image_url payloads with
@@ -2092,6 +2104,7 @@ data:
                 except Exception:
                     logging.exception("failed to delete superseded message")
 
+        _used_fallback = False
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
             # Truncation continuation (same model, no judge): if the reply was
@@ -2194,10 +2207,18 @@ data:
                     except Exception:
                         logging.exception("continuity retry (trimmed prompt) failed")
                 if _gm_needs_continuity_retry(_raw_reply) or _gm_reply_incomplete(_raw_reply):
-                    logging.warning("continuity retries still failed; using deterministic in-world fallback ruling")
-                    _raw_reply = _gm_continuity_fallback(None)
+                    _used_fallback = True
+                    _gm_fallback_streak += 1
+                    if _gm_fallback_streak >= 2:
+                        logging.warning("continuity retries still failed repeatedly; showing notice instead of repeating fallback")
+                        _raw_reply = f"⚠️ The current model ({curr_model}) isn't producing a usable ruling (attempt {_gm_fallback_streak} in a row). Try switching model with /model — search 'local' for the local Qwen."
+                    else:
+                        logging.warning("continuity retries still failed; using deterministic in-world fallback ruling (first in streak)")
+                        _raw_reply = _gm_continuity_fallback(None)
                     response_contents = [_raw_reply]
             await _show_reply_text(_raw_reply)
+            if not _used_fallback:
+                _gm_fallback_streak = 0
 
         if not response_contents and not response_msgs and not use_plain_responses:
             if _turn_is_gm:
