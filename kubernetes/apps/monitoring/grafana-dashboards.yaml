@@ -1820,11 +1820,9 @@ data:
           },
           "options": {
             "basemap": {
-              "type": "xyz",
-              "options": {
-                "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                "attribution": "© OpenStreetMap contributors"
-              }
+              "type": "default",
+              "name": "Basemap",
+              "config": {}
             },
             "layers": [
               {
@@ -1833,14 +1831,15 @@ data:
                 "config": {
                   "style": {
                     "size": {
-                      "fixed": 28,
-                      "min": 18,
-                      "max": 40
+                      "field": "Value",
+                      "fixed": 7,
+                      "min": 5,
+                      "max": 16
                     },
                     "color": {
-                      "fixed": "#FF1744"
+                      "fixed": "#E02424"
                     },
-                    "opacity": 1,
+                    "opacity": 0.9,
                     "symbol": {
                       "mode": "fixed",
                       "fixed": "img/icons/marker/circle.svg"
@@ -1858,15 +1857,19 @@ data:
             ],
             "controls": {
               "mouseWheelZoom": true,
-              "touchMoving": true,
-              "dragging": true,
-              "zoom": true,
-              "attributionControl": true
+              "showAttribution": true,
+              "showDebug": false,
+              "showMeasure": false,
+              "showScale": false,
+              "showZoom": true
             },
             "view": {
-              "id": "world",
-              "minZoom": 0,
-              "maxZoom": 12
+              "id": "fit",
+              "allLayers": true,
+              "noRepeat": true,
+              "padding": 8,
+              "minZoom": 1,
+              "maxZoom": 8
             },
             "tooltip": {
               "mode": "all"
