@@ -412,6 +412,9 @@ data:
     _FLAG_EMOJI_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
     _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}(?:\s+[A-Z]{1,5})*\s*$")
     _SLOGAN_RE = re.compile(r"(?i)\bSieg\s+Heil\b\.?")
+    _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.S | re.I)
+    _OPEN_THINK_RE = re.compile(r"<think>.*", re.S | re.I)
+    _CLOSE_THINK_RE = re.compile(r"</think>", re.I)
 
 
     def strip_fake_faction_headers(text):
@@ -432,8 +435,16 @@ data:
         return "\n".join(lines).strip("\n")
 
 
+    def strip_thinking(text):
+        # Never display raw model reasoning: drop complete <think> blocks,
+        # an unclosed <think> running to end-of-text, and stray closers.
+        t = _THINK_BLOCK_RE.sub("", text or "")
+        t = _OPEN_THINK_RE.sub("", t)
+        return _CLOSE_THINK_RE.sub("", t)
+
+
     def clean_response_text(text, emoji_by_name):
-        cleaned = strip_fake_faction_headers(strip_sticker_directives(text))
+        cleaned = strip_fake_faction_headers(strip_sticker_directives(strip_thinking(text)))
         return translate_custom_emojis(cleaned, emoji_by_name)
 
 
@@ -2384,8 +2395,11 @@ data:
       openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition:
 
       # Local llama-server on the 4060 PC (free, uncensored), switchable
-      # via /model (autocomplete: search "local").
+      # via /model (autocomplete: search "local"). enable_thinking:false
+      # stops Qwen3 emitting <think> blocks into the reply content.
       vllm/bartowski/mlabonne_Qwen3-8B-abliterated-GGUF:
+        chat_template_kwargs:
+          enable_thinking: false
 
       openrouter/openai/gpt-4o-mini:
 
