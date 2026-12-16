@@ -42,7 +42,9 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: lidarr
-          image: lscr.io/linuxserver/lidarr@sha256:c74c32408fdf6e7926ad62641fc1a5544206ee65c33f2188bb179edb30e28f5a
+          # Nightly channel required for plugin support (Lidarr.Plugin.Slskd
+          # needs >=3.1.5.5066); digest pinned 2026-12-15.
+          image: lscr.io/linuxserver/lidarr@sha256:b3ba6db370fe5cfc5c96767368084894e4dea1cf092b67bd57d44a9661fa9518
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
