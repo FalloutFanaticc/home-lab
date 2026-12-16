@@ -24,7 +24,7 @@ spec:
     - web
   routes:
     - kind: Rule
-      match: Host(`slskd.home.lab`)
+      match: Host(`slskd.home.lab`) || Host(`soularr.home.lab`)
       services:
         - name: slskd
           port: 5030
