@@ -1816,9 +1816,10 @@ data:
         # never switches per turn. There is no turn classification: every
         # RP-mode turn is handled as a GM turn (actions, effects questions,
         # follow-ups, instructions to handle an action, attachments).
-        # Output length is scaled deterministically from prompt length by
-        # _output_budget (no classifier/judge model): short prompts get
-        # short rulings, detailed prompts earn fuller replies.
+        # Output length is scaled deterministically by _output_budget
+        # (no classifier/judge model), computed after the message chain is
+        # built so short "gm this" prompts can size against the referenced
+        # action in recent history. Defaults refined below.
         _budget_tokens, _word_budget = _output_budget(_turn_text)
         _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else 1200
 
@@ -1941,6 +1942,18 @@ data:
 
         if assets_context := build_custom_assets_context(guild=getattr(new_msg, "guild", None)):
             system_prompt = (system_prompt + "\n\n" + assets_context).strip()
+
+        # Recompute the output budget from effective prompt text: a short
+        # adjudication trigger ("gm this", "mod those actions please")
+        # sizes against the referenced action in recent user messages,
+        # not just its own few words (which truncated replies mid-sentence).
+        _user_texts = [m.get("content") for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)]
+        _latest_text = _user_texts[0] if _user_texts else _turn_text
+        _eff_text = _latest_text
+        if len(_latest_text.split()) <= 20 and any(k in _latest_text.lower() for k in ("gm this", "adjudicate", "judge", "mod those", "handle it", "do it", "run it")):
+            _eff_text = _latest_text + " " + " ".join(_user_texts[1:7])[:6000]
+        _budget_tokens, _word_budget = _output_budget(_eff_text)
+        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else 1200
 
         if _turn_is_gm:
             system_prompt = (system_prompt + "\n\nOUTPUT BUDGET (hard): your entire reply must be at most "
