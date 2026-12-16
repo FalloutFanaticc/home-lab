@@ -1820,9 +1820,12 @@ data:
           },
           "options": {
             "basemap": {
-              "type": "default",
+              "type": "xyz",
               "name": "Basemap",
-              "config": {}
+              "options": {
+                "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                "attribution": "© OpenStreetMap contributors"
+              }
             },
             "layers": [
               {
