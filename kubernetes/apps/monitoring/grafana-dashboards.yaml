@@ -1797,6 +1797,21 @@ data:
             {
               "id": "labelsToFields",
               "options": {}
+            },
+            {
+              "id": "convertFieldType",
+              "options": {
+                "conversions": [
+                  {
+                    "targetField": "geoip_location_latitude",
+                    "destinationType": "number"
+                  },
+                  {
+                    "targetField": "geoip_location_longitude",
+                    "destinationType": "number"
+                  }
+                ]
+              }
             }
           ],
           "fieldConfig": {
@@ -1812,26 +1827,6 @@ data:
               }
             },
             "layers": [
-              {
-                "type": "heatmap",
-                "name": "Probe heat",
-                "location": {
-                  "mode": "coords",
-                  "latitude": {
-                    "field": "geoip_location_latitude"
-                  },
-                  "longitude": {
-                    "field": "geoip_location_longitude"
-                  }
-                },
-                "style": {
-                  "radius": 32,
-                  "blur": 22,
-                  "maxOpacity": 0.9,
-                  "minOpacity": 0.25
-                },
-                "filterConfig": {}
-              },
               {
                 "type": "markers",
                 "name": "Blocked IPs",
