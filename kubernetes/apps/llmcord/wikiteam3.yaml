@@ -196,7 +196,7 @@ data:
                 count += 1
             print(f"pages so far: {count}", flush=True)
             cont = data.get("continue") or {}
-            if "gapcontinue" not in cont:
+            if not cont:
                 break
             time.sleep(1.5)
         f.write("</mediawiki>\n")
