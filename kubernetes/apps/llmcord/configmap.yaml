@@ -1242,6 +1242,7 @@ data:
             return ""
 
     curr_model = next(iter(config["models"]))
+    _gm_fallback_streak = 0
 
     msg_nodes = {}
     last_task_time = 0
@@ -1650,7 +1651,7 @@ data:
 
     @discord_bot.event
     async def on_message(new_msg: discord.Message) -> None:
-        global last_task_time
+        global last_task_time, _gm_fallback_streak
 
         is_dm = new_msg.channel.type == discord.ChannelType.private
 
@@ -2038,6 +2039,8 @@ data:
             f"words={len(''.join(response_contents).split())} "
             f"duration_ms={int((datetime.now().timestamp() - _gen_started_at) * 1000)} failed={_gen_failed}"
         )
+        if not _gen_failed and response_contents:
+            _gm_fallback_streak = 0
 
         # Generation-failure retry (homelab patch): if generation died with
         # no reply at all (e.g. provider rejecting image_url payloads with
@@ -2068,6 +2071,7 @@ data:
                     logging.exception("trimmed-prompt generation retry failed")
             if _retry_text:
                 response_contents = [_retry_text]
+                _gm_fallback_streak = 0
 
         # Deterministic GM continuity guard (RP mode, embed responses):
         # short replies were held by the buffering gate, so a guarded reply
@@ -2197,13 +2201,24 @@ data:
 
         if not response_contents and not response_msgs and not use_plain_responses:
             if _turn_is_gm:
-                logging.warning("GM generation failed entirely; using deterministic in-world fallback ruling")
-                _fallback_reply = _gm_continuity_fallback(None)
-                response_contents = [_fallback_reply]
-                try:
-                    await _show_reply_text(_fallback_reply)
-                except Exception:
-                    logging.exception("failed to display GM fallback ruling")
+                if _gm_fallback_streak >= 1:
+                    # Provider already failed on the previous turn(s): don't
+                    # spam the identical canned ruling every message.
+                    logging.warning("GM generation failed repeatedly; showing provider-unreachable notice instead of repeating fallback")
+                    _gm_fallback_streak += 1
+                    try:
+                        await reply_helper(embed=discord.Embed(description=f"⚠️ Model provider unreachable right now (attempt {_gm_fallback_streak} in a row) — GM ruling unavailable. It will recover automatically when the provider is back.", color=EMBED_COLOR_INCOMPLETE), silent=True)
+                    except Exception:
+                        logging.exception("failed to display provider-unreachable notice")
+                else:
+                    logging.warning("GM generation failed entirely; using deterministic in-world fallback ruling (first in streak)")
+                    _gm_fallback_streak += 1
+                    _fallback_reply = _gm_continuity_fallback(None)
+                    response_contents = [_fallback_reply]
+                    try:
+                        await _show_reply_text(_fallback_reply)
+                    except Exception:
+                        logging.exception("failed to display GM fallback ruling")
             else:
                 try:
                     await reply_helper(embed=discord.Embed(description="⚠️ Generation failed (provider error). Please retry.", color=EMBED_COLOR_INCOMPLETE), silent=True)
