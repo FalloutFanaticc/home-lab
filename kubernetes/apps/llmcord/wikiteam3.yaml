@@ -184,6 +184,8 @@ data:
         while True:
             params = {"action": "query", "generator": "allpages", "gapnamespace": 0, "gaplimit": "max", "prop": "revisions", "rvprop": "content", "rvslots": "main", "format": "json", "formatversion": 2, **cont}
             data = api_get(params)
+            if "error" in data:
+                raise RuntimeError(f"api error: {str(data['error'])[:300]}")
             pages = (data.get("query") or {}).get("pages") or []
             for page in pages:
                 revs = page.get("revisions") or []
@@ -196,7 +198,6 @@ data:
             cont = data.get("continue") or {}
             if "gapcontinue" not in cont:
                 break
-            cont = {"gapcontinue": cont["gapcontinue"]}
             time.sleep(1.5)
         f.write("</mediawiki>\n")
     print("wrote", count, "pages to", OUT)
