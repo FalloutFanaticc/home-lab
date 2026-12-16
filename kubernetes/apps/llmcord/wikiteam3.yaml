@@ -188,6 +188,8 @@ spec:
                   ls -lh /archive/corpus.txt
                   wc -l /archive/text/*.txt 2>/dev/null | tail -1
               env:
+                - name: HOME
+                  value: "/tmp"
                 - name: WIKI_URL
                   valueFrom:
                     configMapKeyRef:
