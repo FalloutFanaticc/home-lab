@@ -1808,28 +1808,26 @@ data:
               {
                 "type": "markers",
                 "name": "Blocked IPs",
-                "location": {
-                  "mode": "coords",
-                  "latitude": {
-                    "field": "latitude"
-                  },
-                  "longitude": {
-                    "field": "longitude"
-                  }
-                },
-                "marker": {
-                  "icon": {
-                    "type": "marker",
-                    "color": {
-                      "fill": "#FF1744",
-                      "stroke": "#FFFFFF"
+                "config": {
+                  "style": {
+                    "size": {
+                      "fixed": 28,
+                      "min": 18,
+                      "max": 40
                     },
-                    "size": 30,
-                    "shape": "circle"
-                  }
+                    "color": {
+                      "fixed": "#FF1744"
+                    },
+                    "opacity": 1,
+                    "symbol": {
+                      "mode": "fixed",
+                      "fixed": "img/icons/marker/circle.svg"
+                    }
+                  },
+                  "showLegend": true
                 },
-                "style": {
-                  "opacity": 1
+                "location": {
+                  "mode": "auto"
                 },
                 "filterConfig": {}
               }
