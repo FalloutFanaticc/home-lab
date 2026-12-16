@@ -49,6 +49,8 @@ data:
           expressions = {
             client_ip         = "ClientHost",
             downstream_status = "DownstreamStatus",
+            request_path      = "RequestPath",
+            request_host      = "RequestHost",
           }
         }
 
@@ -83,6 +85,22 @@ data:
             geoip_country_code       = "",
             geoip_location_latitude  = "",
             geoip_location_longitude = "",
+          }
+        }
+
+        // For geo-resolved lines only, rewrite the log line to JSON with
+        // NUMERIC latitude/longitude so LogQL `| json` yields numeric
+        // fields Geomap can plot (labels alone stay strings in frames).
+        stage.match {
+          selector = "{geoip_country_code!=\"\"}"
+
+          stage.template {
+            source   = "geo_json"
+            template = "{\"latitude\":{{ .geoip_location_latitude }},\"longitude\":{{ .geoip_location_longitude }},\"country\":\"{{ .geoip_country_code }}\",\"city\":\"{{ .geoip_city_name }}\",\"blocked_ip\":\"{{ .client_ip }}\",\"downstream_status\":{{ .downstream_status }},\"request_path\":\"{{ .request_path }}\",\"request_host\":\"{{ .request_host }}\"}"
+          }
+
+          stage.output {
+            source = "geo_json"
           }
         }
       }
