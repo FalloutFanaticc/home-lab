@@ -117,3 +117,25 @@ spec:
           port: 443
         - protocol: TCP
           port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-flaresolverr-from-llmcord
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: flaresolverr
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llmcord
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: wikiteam3
+      ports:
+        - protocol: TCP
+          port: 8191

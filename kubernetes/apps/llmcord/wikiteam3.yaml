@@ -134,6 +134,72 @@ data:
 
     if __name__ == "__main__":
         main()
+  dumper.py: |
+    import json
+    import sys
+    import time
+    import urllib.request
+    from xml.sax.saxutils import escape
+
+    from curl_cffi import requests as creq
+
+    BASE = sys.argv[1].rstrip("/")
+    OUT = sys.argv[2]
+    FLARE = "http://flaresolverr.media.svc.cluster.local:8191/v1"
+
+
+    def get_clearance():
+        body = json.dumps({"cmd": "request.get", "url": BASE + "/", "maxTimeout": 180000}).encode()
+        req = urllib.request.Request(FLARE, data=body, headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=220) as r:
+            sol = json.loads(r.read().decode()).get("solution") or {}
+        ua = sol.get("userAgent") or ""
+        cookie = "; ".join(f"{c.get('name')}={c.get('value')}" for c in (sol.get("cookies") or []) if c.get("name"))
+        print(f"flaresolverr clearance: ua_len={len(ua)} cookies={len(sol.get('cookies') or [])}", flush=True)
+        return ua, cookie
+
+
+    ua, cookie = get_clearance()
+    session = creq.Session(impersonate="chrome")
+    session.headers.update({"User-Agent": ua, "Cookie": cookie})
+
+
+    def api_get(params):
+        global ua, cookie
+        for attempt in range(3):
+            r = session.get(BASE + "/api.php", params=params, timeout=90)
+            if r.status_code == 200 and "Just a moment" not in r.text:
+                return r.json()
+            print(f"api attempt {attempt} status={r.status_code}; refreshing clearance", flush=True)
+            ua, cookie = get_clearance()
+            session.headers.update({"User-Agent": ua, "Cookie": cookie})
+            time.sleep(5)
+        raise RuntimeError(f"api failed: {params}")
+
+
+    count = 0
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write('<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/">\n')
+        cont = {}
+        while True:
+            params = {"action": "query", "generator": "allpages", "gapnamespace": 0, "gaplimit": "max", "prop": "revisions", "rvprop": "content", "rvslots": "main", "format": "json", "formatversion": 2, **cont}
+            data = api_get(params)
+            pages = (data.get("query") or {}).get("pages") or []
+            for page in pages:
+                revs = page.get("revisions") or []
+                if not revs:
+                    continue
+                text = ((revs[0].get("slots") or {}).get("main") or {}).get("content") or ""
+                f.write("<page><title>" + escape(page.get("title") or "") + "</title><revision><text>" + escape(text) + "</text></revision></page>\n")
+                count += 1
+            print(f"pages so far: {count}", flush=True)
+            cont = data.get("continue") or {}
+            if "gapcontinue" not in cont:
+                break
+            cont = {"gapcontinue": cont["gapcontinue"]}
+            time.sleep(1.5)
+        f.write("</mediawiki>\n")
+    print("wrote", count, "pages to", OUT)
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -178,14 +244,10 @@ spec:
                 - -c
                 - |
                   set -eu
-                  pip install --no-cache-dir "wikiteam3==4.4.11" zstandard
+                  pip install --no-cache-dir curl-cffi zstandard
                   mkdir -p /archive/raw /archive/text
-                  RESUME=""
-                  if find /archive/raw -name config.json | grep -q .; then RESUME="--resume"; fi
-                  COOKIES=""
-                  if [ -f /secrets/cookies.txt ]; then COOKIES="--cookies /secrets/cookies.txt"; fi
-                  echo "dumping $WIKI_URL (resume=$RESUME cookies=${COOKIES:-none})"
-                  wikiteam3dumpgenerator $COOKIES "$WIKI_URL" --xml --curonly --path /archive/raw --delay 1.5 $RESUME
+                  echo "dumping $WIKI_URL via flaresolverr clearance + curl_cffi"
+                  python3 /app/dumper.py "$WIKI_URL" /archive/raw/soyjakwiki-current.xml
                   python3 /app/convert.py /archive/raw /archive/text /archive/corpus.txt
                   ls -lh /archive/corpus.txt
                   wc -l /archive/text/*.txt 2>/dev/null | tail -1
@@ -218,9 +280,6 @@ spec:
                   readOnly: true
                 - name: archive
                   mountPath: /archive
-                - name: cookies
-                  mountPath: /secrets
-                  readOnly: true
           volumes:
             - name: converter
               configMap:
@@ -228,10 +287,3 @@ spec:
             - name: archive
               persistentVolumeClaim:
                 claimName: wiki-archive
-            # Optional: browser cookies.txt (incl. cf_clearance) for
-            # Cloudflare-fronted wikis. Create with:
-            #   kubectl -n llmcord create secret generic wikiteam3-cookies --from-file=cookies.txt=./cookies.txt
-            - name: cookies
-              secret:
-                secretName: wikiteam3-cookies
-                optional: true
