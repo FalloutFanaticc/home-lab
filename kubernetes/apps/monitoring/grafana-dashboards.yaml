@@ -1737,597 +1737,565 @@ data:
               "maxDataPoints": 200
             }
           ]
+        },
+        {
+          "id": 36,
+          "type": "row",
+          "title": "CrowdSec Geo Blocks",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 165
+          },
+          "panels": [
+            {
+              "id": 33,
+              "type": "geomap",
+              "title": "Blocked source IPs (CrowdSec bouncer 403s)",
+              "description": "Geo-enriched external exploit probes (bouncer 403s + /.env, /.git, wp-config, phpmyadmin paths that Jellyfin answers 404) from Traefik JSON access logs, enriched by the Alloy geoip stage (weekly DB-IP city mmdb). Grouped metric query by coordinate labels (labelsToFields + numeric conversion) plots one big marker per location with the 7d probe count. Internal/private sources have no geo fields and do not plot.",
+              "gridPos": {
+                "h": 12,
+                "w": 24,
+                "x": 0,
+                "y": 166
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "sum by (geoip_location_latitude, geoip_location_longitude, geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"downstream_status..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\" [7d]))",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code",
+                  "queryType": "instant",
+                  "legendFormat": "blocked probes {{geoip_country_code}}"
+                }
+              ],
+              "transformations": [
+                {
+                  "id": "labelsToFields",
+                  "options": {}
+                },
+                {
+                  "id": "convertFieldType",
+                  "options": {
+                    "conversions": [
+                      {
+                        "targetField": "geoip_location_latitude",
+                        "destinationType": "number"
+                      },
+                      {
+                        "targetField": "geoip_location_longitude",
+                        "destinationType": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              },
+              "options": {
+                "basemap": {
+                  "type": "xyz",
+                  "name": "Basemap",
+                  "options": {
+                    "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    "attribution": "\u00a9 OpenStreetMap contributors"
+                  }
+                },
+                "layers": [
+                  {
+                    "type": "markers",
+                    "name": "Blocked IPs",
+                    "config": {
+                      "style": {
+                        "size": {
+                          "field": "Value",
+                          "fixed": 7,
+                          "min": 5,
+                          "max": 16
+                        },
+                        "color": {
+                          "fixed": "#E02424"
+                        },
+                        "opacity": 0.9,
+                        "symbol": {
+                          "mode": "fixed",
+                          "fixed": "img/icons/marker/circle.svg"
+                        }
+                      },
+                      "showLegend": true
+                    },
+                    "location": {
+                      "mode": "coords",
+                      "latitude": "geoip_location_latitude",
+                      "longitude": "geoip_location_longitude"
+                    },
+                    "filterConfig": {}
+                  }
+                ],
+                "controls": {
+                  "mouseWheelZoom": true,
+                  "showAttribution": true,
+                  "showDebug": false,
+                  "showMeasure": false,
+                  "showScale": false,
+                  "showZoom": true
+                },
+                "view": {
+                  "id": "coords",
+                  "lat": 25,
+                  "lon": 10,
+                  "zoom": 2,
+                  "noRepeat": true,
+                  "minZoom": 1,
+                  "maxZoom": 10
+                },
+                "tooltip": {
+                  "mode": "all"
+                }
+              },
+              "maxDataPoints": 1000
+            },
+            {
+              "id": 34,
+              "type": "timeseries",
+              "title": "Blocked requests by country (24h)",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 178
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "sum by (geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"downstream_status..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\" [24h]))",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code",
+                  "legendFormat": "{{geoip_country_code}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "maxDataPoints": 200
+            },
+            {
+              "id": 35,
+              "type": "logs",
+              "title": "Recent blocked requests",
+              "description": "Structured metadata carries blocked_ip, geoip_city_name and downstream_status; labels carry geoip_country_code and coordinates.",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 178
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"downstream_status..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\"",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 100
+            }
+          ]
+        },
+        {
+          "id": 43,
+          "type": "row",
+          "title": "llmcord Bot",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 186
+          },
+          "panels": [
+            {
+              "id": 37,
+              "type": "timeseries",
+              "title": "Thinking (generations started)",
+              "description": "bot_event=generation_started log lines per 5m (Loki).",
+              "gridPos": {
+                "h": 7,
+                "w": 8,
+                "x": 0,
+                "y": 187
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "(sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_started\" [5m])) or vector(0))",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code",
+                  "legendFormat": "started / 5m"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "lineWidth": 1,
+                    "showPoints": "never"
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "maxDataPoints": 100
+            },
+            {
+              "id": 38,
+              "type": "timeseries",
+              "title": "Output (generations finished)",
+              "description": "bot_event=generation_finished log lines per 5m (Loki). Duration/words are in the Recent activity log panel.",
+              "gridPos": {
+                "h": 7,
+                "w": 8,
+                "x": 8,
+                "y": 187
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "(sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_finished\" [5m])) or vector(0))",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code",
+                  "legendFormat": "finished / 5m"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "lineWidth": 1,
+                    "showPoints": "never"
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "maxDataPoints": 100
+            },
+            {
+              "id": 39,
+              "type": "stat",
+              "title": "Errors (24h)",
+              "description": "Tracebacks/exceptions/generation failures in llmcord pod logs (Loki).",
+              "gridPos": {
+                "h": 7,
+                "w": 8,
+                "x": 16,
+                "y": 187
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |~ \"(?i)traceback|exception|error while generating|generation failed\" [24h]) or vector(0))",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code",
+                  "legendFormat": "errors"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto"
+              },
+              "maxDataPoints": 10
+            },
+            {
+              "id": 40,
+              "type": "logs",
+              "title": "Recent bot activity (thinking/output)",
+              "description": "generation_started/finished events with finish_reason, words, duration_ms; plus continuity/truncation guard warnings.",
+              "gridPos": {
+                "h": 9,
+                "w": 12,
+                "x": 0,
+                "y": 194
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |~ \"bot_event=|continuity|truncated|Gateway\"",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": false,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 100
+            },
+            {
+              "id": 41,
+              "type": "logs",
+              "title": "Recent errors",
+              "gridPos": {
+                "h": 9,
+                "w": 12,
+                "x": 12,
+                "y": 194
+              },
+              "datasource": "Loki",
+              "targets": [
+                {
+                  "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |~ \"(?i)traceback|exception|error while generating|generation failed\"",
+                  "refId": "A",
+                  "datasource": "Loki",
+                  "editorMode": "code"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "No data"
+                },
+                "overrides": []
+              },
+              "options": {
+                "showLabels": false,
+                "showTime": true,
+                "sortOrder": "Descending"
+              },
+              "maxDataPoints": 100
+            },
+            {
+              "id": 42,
+              "type": "timeseries",
+              "title": "Pod CPU / restarts",
+              "description": "Prometheus cAdvisor + kube-state-metrics for the llmcord pod.",
+              "gridPos": {
+                "h": 7,
+                "w": 24,
+                "x": 0,
+                "y": 203
+              },
+              "datasource": "Prometheus",
+              "targets": [
+                {
+                  "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"llmcord\",pod=~\"llmcord-.*\",container!=\"\"}[5m]))",
+                  "refId": "A",
+                  "datasource": "Prometheus",
+                  "legendFormat": "cpu cores"
+                },
+                {
+                  "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"llmcord\",pod=~\"llmcord-.*\"})",
+                  "refId": "B",
+                  "datasource": "Prometheus",
+                  "legendFormat": "restarts"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "lineWidth": 1,
+                    "showPoints": "never"
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "maxDataPoints": 100
+            }
+          ]
         }
       ],
       "timezone": "browser",
-      "editable": false
-    }
-  crowdsec-geo.json: |
-    {
-      "title": "CrowdSec Geo Blocks",
-      "uid": "crowdsec-geo-blocks",
-      "schemaVersion": 39,
-      "version": 1,
-      "refresh": "5m",
-      "time": {
-        "from": "now-7d",
-        "to": "now"
-      },
-      "timepicker": {},
-      "tags": [
-        "security",
-        "crowdsec",
-        "loki",
-        "geoip"
-      ],
-      "templating": {
-        "list": []
-      },
-      "annotations": {
-        "list": []
-      },
-      "editable": true,
-      "fiscalYearStartMonth": 0,
-      "graphTooltip": 0,
-      "links": [],
-      "panels": [
-        {
-          "id": 1,
-          "type": "geomap",
-          "title": "Blocked source IPs (CrowdSec bouncer 403s)",
-          "description": "Geo-enriched external exploit probes (bouncer 403s + /.env, /.git, wp-config, phpmyadmin paths that Jellyfin answers 404) from Traefik JSON access logs, enriched by the Alloy geoip stage (weekly DB-IP city mmdb). Grouped metric query by coordinate labels (labelsToFields + numeric conversion) plots one big marker per location with the 7d probe count. Internal/private sources have no geo fields and do not plot.",
-          "gridPos": {
-            "h": 12,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "sum by (geoip_location_latitude, geoip_location_longitude, geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"downstream_status..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\" [7d]))",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code",
-              "queryType": "instant",
-              "legendFormat": "blocked probes {{geoip_country_code}}"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {}
-            },
-            {
-              "id": "convertFieldType",
-              "options": {
-                "conversions": [
-                  {
-                    "targetField": "geoip_location_latitude",
-                    "destinationType": "number"
-                  },
-                  {
-                    "targetField": "geoip_location_longitude",
-                    "destinationType": "number"
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": []
-          },
-          "options": {
-            "basemap": {
-              "type": "xyz",
-              "name": "Basemap",
-              "options": {
-                "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                "attribution": "© OpenStreetMap contributors"
-              }
-            },
-            "layers": [
-              {
-                "type": "markers",
-                "name": "Blocked IPs",
-                "config": {
-                  "style": {
-                    "size": {
-                      "field": "Value",
-                      "fixed": 7,
-                      "min": 5,
-                      "max": 16
-                    },
-                    "color": {
-                      "fixed": "#E02424"
-                    },
-                    "opacity": 0.9,
-                    "symbol": {
-                      "mode": "fixed",
-                      "fixed": "img/icons/marker/circle.svg"
-                    }
-                  },
-                  "showLegend": true
-                },
-                "location": {
-                  "mode": "coords",
-                  "latitude": "geoip_location_latitude",
-                  "longitude": "geoip_location_longitude"
-                },
-                "filterConfig": {}
-              }
-            ],
-            "controls": {
-              "mouseWheelZoom": true,
-              "showAttribution": true,
-              "showDebug": false,
-              "showMeasure": false,
-              "showScale": false,
-              "showZoom": true
-            },
-            "view": {
-              "id": "fit",
-              "allLayers": true,
-              "noRepeat": true,
-              "padding": 8,
-              "minZoom": 1,
-              "maxZoom": 8
-            },
-            "tooltip": {
-              "mode": "all"
-            }
-          },
-          "maxDataPoints": 1000
-        },
-        {
-          "id": 2,
-          "type": "timeseries",
-          "title": "Blocked requests by country (24h)",
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 12
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "sum by (geoip_country_code) (count_over_time({job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"downstream_status..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\" [24h]))",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code",
-              "legendFormat": "{{geoip_country_code}}"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "single",
-              "sort": "none"
-            }
-          },
-          "maxDataPoints": 200
-        },
-        {
-          "id": 3,
-          "type": "logs",
-          "title": "Recent blocked requests",
-          "description": "Structured metadata carries blocked_ip, geoip_city_name and downstream_status; labels carry geoip_country_code and coordinates.",
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 12
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "{job=\"loki.source.kubernetes.pods\", geoip_country_code!=\"\"} |~ \"downstream_status..403|/\\\\.env|/\\\\.git/|wp-config|phpmyadmin\"",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No data"
-            },
-            "overrides": []
-          },
-          "options": {
-            "showLabels": true,
-            "showTime": true,
-            "sortOrder": "Descending"
-          },
-          "maxDataPoints": 100
-        }
-      ],
-      "timezone": "browser"
-    }
-  llmcord-bot.json: |
-    {
-      "title": "llmcord Bot",
-      "uid": "llmcord-bot",
-      "schemaVersion": 39,
-      "version": 1,
-      "refresh": "30s",
-      "time": {
-        "from": "now-6h",
-        "to": "now"
-      },
-      "timepicker": {},
-      "tags": [
-        "llmcord",
-        "discord",
-        "bot"
-      ],
-      "templating": {
-        "list": []
-      },
-      "annotations": {
-        "list": []
-      },
-      "editable": true,
-      "links": [],
-      "panels": [
-        {
-          "id": 1,
-          "type": "timeseries",
-          "title": "Thinking (generations started)",
-          "description": "bot_event=generation_started log lines per 5m (Loki).",
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 0,
-            "y": 0
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "(sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_started\" [5m])) or vector(0))",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code",
-              "legendFormat": "started / 5m"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "lineWidth": 1,
-                "showPoints": "never"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "single",
-              "sort": "none"
-            }
-          },
-          "maxDataPoints": 100
-        },
-        {
-          "id": 2,
-          "type": "timeseries",
-          "title": "Output (generations finished)",
-          "description": "bot_event=generation_finished log lines per 5m (Loki). Duration/words are in the Recent activity log panel.",
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 8,
-            "y": 0
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "(sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |= \"bot_event=generation_finished\" [5m])) or vector(0))",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code",
-              "legendFormat": "finished / 5m"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "lineWidth": 1,
-                "showPoints": "never"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "single",
-              "sort": "none"
-            }
-          },
-          "maxDataPoints": 100
-        },
-        {
-          "id": 3,
-          "type": "stat",
-          "title": "Errors (24h)",
-          "description": "Tracebacks/exceptions/generation failures in llmcord pod logs (Loki).",
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 16,
-            "y": 0
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "sum(count_over_time({job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |~ \"(?i)traceback|exception|error while generating|generation failed\" [24h]) or vector(0))",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code",
-              "legendFormat": "errors"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          },
-          "maxDataPoints": 10
-        },
-        {
-          "id": 4,
-          "type": "logs",
-          "title": "Recent bot activity (thinking/output)",
-          "description": "generation_started/finished events with finish_reason, words, duration_ms; plus continuity/truncation guard warnings.",
-          "gridPos": {
-            "h": 9,
-            "w": 12,
-            "x": 0,
-            "y": 7
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |~ \"bot_event=|continuity|truncated|Gateway\"",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No data"
-            },
-            "overrides": []
-          },
-          "options": {
-            "showLabels": false,
-            "showTime": true,
-            "sortOrder": "Descending"
-          },
-          "maxDataPoints": 100
-        },
-        {
-          "id": 5,
-          "type": "logs",
-          "title": "Recent errors",
-          "gridPos": {
-            "h": 9,
-            "w": 12,
-            "x": 12,
-            "y": 7
-          },
-          "datasource": "Loki",
-          "targets": [
-            {
-              "expr": "{job=\"loki.source.kubernetes.pods\",instance=~\"llmcord/llmcord-.*\"} |~ \"(?i)traceback|exception|error while generating|generation failed\"",
-              "refId": "A",
-              "datasource": "Loki",
-              "editorMode": "code"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No data"
-            },
-            "overrides": []
-          },
-          "options": {
-            "showLabels": false,
-            "showTime": true,
-            "sortOrder": "Descending"
-          },
-          "maxDataPoints": 100
-        },
-        {
-          "id": 6,
-          "type": "timeseries",
-          "title": "Pod CPU / restarts",
-          "description": "Prometheus cAdvisor + kube-state-metrics for the llmcord pod.",
-          "gridPos": {
-            "h": 7,
-            "w": 24,
-            "x": 0,
-            "y": 16
-          },
-          "datasource": "Prometheus",
-          "targets": [
-            {
-              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"llmcord\",pod=~\"llmcord-.*\",container!=\"\"}[5m]))",
-              "refId": "A",
-              "datasource": "Prometheus",
-              "legendFormat": "cpu cores"
-            },
-            {
-              "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"llmcord\",pod=~\"llmcord-.*\"})",
-              "refId": "B",
-              "datasource": "Prometheus",
-              "legendFormat": "restarts"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "lineWidth": 1,
-                "showPoints": "never"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "single",
-              "sort": "none"
-            }
-          },
-          "maxDataPoints": 100
-        }
-      ],
-      "timezone": "browser"
+      "editable": true
     }
