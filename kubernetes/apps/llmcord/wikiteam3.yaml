@@ -190,6 +190,8 @@ spec:
               env:
                 - name: HOME
                   value: "/tmp"
+                - name: PATH
+                  value: "/tmp/.local/bin:/usr/local/bin:/usr/bin:/bin"
                 - name: WIKI_URL
                   valueFrom:
                     configMapKeyRef:
