@@ -7,3 +7,4 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - cronjob.yaml
+  - wikiteam3.yaml
