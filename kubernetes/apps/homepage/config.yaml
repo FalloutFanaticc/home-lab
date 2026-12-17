@@ -268,7 +268,7 @@ data:
             icon: homepage.png
             href: http://homepage.home.lab
             description: Homelab dashboard
-            ping: http://homepage.homepage.svc.cluster.local:3000
+            ping: http://127.0.0.1:3000
   widgets.yaml: |
     - kubernetes:
         cluster:

@@ -167,28 +167,4 @@ spec:
           port: 8080
         - protocol: TCP
           port: 5030
-    # Self-ping via in-cluster Service (was homepage.home.lab hairpin)
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: homepage
-      ports:
-        - protocol: TCP
-          port: 3000
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ingress-self
-  namespace: homepage
-spec:
-  podSelector: {}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: homepage
-      ports:
-        - protocol: TCP
-          port: 3000
+
