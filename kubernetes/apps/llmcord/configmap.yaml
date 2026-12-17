@@ -485,6 +485,9 @@ data:
         r"|(?:step|#)\s*\d+[:.)]?\s*(?:analy|identif|determin|consider|understand|read|check)"
         r"|(?:to\s+(?:answer|respond|adjudicate)|first,?\s|step\s*\d)"
         r"|(?:looking at|considering)\s+(?:the|this|that)\b"
+        r"|(?:i'll|i will|i'm going to|i am going to|we'll|we will)\s+(?:reply|respond|answer|write|draft|craft|address|handle|format|structure|start|begin|give|provide|summari[sz]e|explain)\b"
+        r"|(?:here'?s|this is)\s+(?:how|what)\s+(?:i|we)(?:'ll| will|'m| are)\s+(?:reply|respond|answer)"
+        r"|(?:my|the)\s+(?:reply|response|answer)\s*(?::|will be|is)\b"
         r"|as\s+(?:the\s+)?(?:gm|assistant|ai)\b"
         r")", re.I)
     # Narrower pattern for removing whole planning sentences anywhere in a
@@ -497,6 +500,9 @@ data:
         r"|(?:the|this)\s+(?:user|player)\s+(?:is\s+)?(?:asking|wants|requested|said)"
         r"|(?:i|we)\s+(?:need|should|must)\s+(?:to\s+)?(?:answer|respond|adjudicate|analy[sz]e|decide|consider|produce|write|format)"
         r"|(?:i|we)\s+will\s+(?:now\s+)?(?:answer|respond|adjudicate|write|produce)"
+        r"|(?:i'll|i will|i'm going to|i am going to|we'll|we will)\s+(?:reply|respond|answer|write|draft|craft|address|handle|format|structure|start|begin|give|provide|summari[sz]e|explain)"
+        r"|(?:here'?s|this is)\s+(?:how|what)\s+(?:i|we)(?:'ll| will|'m| are)\s+(?:reply|respond|answer)"
+        r"|(?:my|the)\s+(?:reply|response|answer)\s*(?::|will be|is)"
         r")", re.I)
     _FASCES_WORD_RE = re.compile(r"\bfasces\b", re.I)
 
@@ -581,10 +587,15 @@ data:
 
 
     def _strip_strong_meta(text):
-        # Remove complete planning sentences from anywhere in a reply.
-        sentences = re.split(r"(?<=[.!?])\s+", text or "")
-        kept = [s for s in sentences if s.strip() and not _STRONG_META_RE.match(s.strip())]
-        return " ".join(s.strip() for s in kept).strip()
+        # Remove complete planning sentences from anywhere in a reply while
+        # keeping paragraph/list layout intact.
+        out = []
+        for chunk in re.findall(r"[^.!?\n]*(?:[.!?]+|\n|$)\s*", text or ""):
+            if _STRONG_META_RE.match(chunk.strip()):
+                continue
+            out.append(chunk)
+        cleaned = re.sub(r"[ \t]+\n", "\n", "".join(out))
+        return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
 
 
     def _meta_ratio(text):
@@ -684,6 +695,7 @@ data:
     def clean_response_text(text, emoji_by_name):
         cleaned = strip_fake_faction_headers(strip_sticker_directives(_truncate_runaway(strip_thinking(text))))
         cleaned = dedupe_repeated_blocks(strip_leading_reasoning(cleaned))
+        cleaned = _strip_strong_meta(cleaned)
         cleaned = translate_custom_emojis(cleaned, emoji_by_name)
         cleaned = cap_custom_emoji_repeats(cleaned, emoji_by_name)
         return _keep_first_word(cleaned, _FASCES_WORD_RE)
@@ -1074,6 +1086,8 @@ data:
         if _looks_like_refusal(t) and not covers_nothing:
             return "refusal"
         if len(t) > 200 and _meta_ratio(t) > 0.5:
+            return "reasoning"
+        if _looks_like_meta_reasoning(_first_block(t)):
             return "reasoning"
         if wants_take and _looks_like_bare_list(t):
             return "fact-list"
@@ -3172,7 +3186,7 @@ data:
         if system_prompt:
             system_prompt = (system_prompt + "\n\nOUTPUT RULES (hard): Never output reasoning, analysis, chain-of-thought, or meta commentary about the request — only the final reply, with no thinking shown. Never repeat yourself: do not restate the user's message, do not repeat any sentence or paragraph from earlier in this reply or from your previous replies, and do not loop; say each thing once and advance or stop. Do not use fasces imagery/symbols or salutes unless the player explicitly asked about that exact emblem (at most one brief mention, never as decoration), and do not spam emojis or symbols (at most one custom emoji per reply).").strip()
         if _channel_mode == "chud":
-            system_prompt = (system_prompt + "\n\nCHUD OUTPUT RULES (hard, last word): at most 180 words. One title quote of at most two sentences, then your own take. Never paste article sections or the whole article; no long lists, no section-by-section recap, no repeated points. If you are about to write more than a few paragraphs, stop and give the gist instead.").strip()
+            system_prompt = (system_prompt + "\n\nCHUD OUTPUT RULES (hard, last word): at most 180 words. One title quote of at most two sentences, then your own take. No preamble about what you are going to write: start with the title quote. Never paste article sections or the whole article; no long lists, no section-by-section recap, no repeated points. If you are about to write more than a few paragraphs, stop and give the gist instead.").strip()
         elif _channel_mode == "normal":
             system_prompt = (system_prompt + "\n\nNORMAL OUTPUT RULES (hard, last word): at most 200 words unless the user explicitly asks for a long or full text. Wiki articles in the normal vault are reference material: summarize or quote one short passage, never dump the file. No preamble, no restating the question, no meta commentary.").strip()
         if system_prompt:
@@ -3384,11 +3398,15 @@ data:
                 _normal_ask = _strip_mention_prefix(_latest_text)
                 _needs_take = _wants_take(_normal_ask) and _looks_like_bare_list(_raw_reply)
                 _needs_concise = bool(_normal_ctx) and _looks_like_paste(_raw_reply, _normal_ctx)
-                if _needs_take or _needs_concise:
-                    logging.warning(f"NORMAL reply needs retry (take={_needs_take}, concise={_needs_concise})")
+                _needs_direct = (_looks_like_pure_reasoning(_raw_reply)
+                                 or bool(_looks_like_meta_reasoning(_first_block(_raw_reply))))
+                if _needs_take or _needs_concise or _needs_direct:
+                    logging.warning(f"NORMAL reply needs retry (take={_needs_take}, concise={_needs_concise}, direct={_needs_direct})")
                     _normal_instruction = (
-                        ("Give your direct assessment first (blunt take), then at most four concrete supporting "
-                         "points; do not answer with a bare list of facts. " if _needs_take else "")
+                        ("Just answer my last message directly, with no preamble about how you will reply. "
+                         if _needs_direct else "")
+                        + ("Give your direct assessment first (blunt take), then at most four concrete supporting "
+                           "points; do not answer with a bare list of facts. " if _needs_take else "")
                         + ("Answer in your own words in at most 150 words. Do not paste the vault file or long "
                            "verbatim passages; summarize the relevant points and quote at most one short passage. "
                            if _needs_concise else "")
@@ -3409,6 +3427,8 @@ data:
                         _normal_text
                         and not (_needs_take and _looks_like_bare_list(_normal_text))
                         and not (_needs_concise and _looks_like_paste(_normal_text, _normal_ctx))
+                        and not (_needs_direct and (_looks_like_pure_reasoning(_normal_text)
+                                                    or _looks_like_meta_reasoning(_first_block(_normal_text))))
                     )
                     if _retry_ok:
                         _raw_reply = _normal_text
