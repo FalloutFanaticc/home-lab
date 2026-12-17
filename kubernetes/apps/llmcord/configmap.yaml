@@ -1769,14 +1769,13 @@ data:
             if interaction.user.id != self.wiki_view.owner_id:
                 await interaction.response.send_message("This wiki menu belongs to whoever opened it — open your own with !wiki or /wiki.", ephemeral=True)
                 return
-            await interaction.response.defer_edit()
             self.wiki_view.query = self.query_input.value.strip()
             self.wiki_view.page = 1
             self.wiki_view.mode = "list"
             self.wiki_view._notice = None
             await self.wiki_view._reload()
             self.wiki_view._build_items()
-            await interaction.edit_original_response(embed=self.wiki_view.current_embed(), view=self.wiki_view)
+            await interaction.response.edit_message(embed=self.wiki_view.current_embed(), view=self.wiki_view)
 
 
     class WikiView(discord.ui.View):
@@ -1886,26 +1885,23 @@ data:
         async def _refresh(self, interaction):
             await self._reload()
             self._build_items()
-            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _on_prev(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             self.page = max(1, self.page - 1)
             await self._refresh(interaction)
 
         async def _on_next(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             self.page = min(self._pages, self.page + 1)
             await self._refresh(interaction)
 
         async def _apply_sort(self, interaction, sort):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             self.sort = sort
             self.page = 1
             self._notice = None
@@ -1928,7 +1924,6 @@ data:
         async def _on_show_vault(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             self.mode = "vault"
             self.page = 1
             self._notice = None
@@ -1937,7 +1932,6 @@ data:
         async def _on_show_list(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             self.mode = "list"
             self.page = 1
             self._notice = None
@@ -1946,7 +1940,6 @@ data:
         async def _on_back(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             self.mode = self._back_mode or "list"
             self._notice = None
             await self._refresh(interaction)
@@ -1954,14 +1947,13 @@ data:
         async def _on_select(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             try:
                 slug = interaction.data["values"][0]
             except Exception:
                 slug = None
             entry = await asyncio.to_thread(_wiki_entry_by_slug, slug) if slug else None
             if entry is None:
-                await interaction.followup.send("That article no longer exists.", ephemeral=True)
+                await interaction.response.send_message("That article no longer exists.", ephemeral=True)
                 return
             title, body = await asyncio.to_thread(_wiki_read_entry, entry)
             self._back_mode = self.mode
@@ -1973,7 +1965,7 @@ data:
             self._article_in_vault = (Path(NORMAL_VAULT_DIR) / "story" / f"wiki-{slug}.md").exists()
             self._notice = None
             self._build_items()
-            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _mod_gate(self, interaction) -> bool:
             if await _interaction_is_moderator(interaction):
@@ -1986,29 +1978,30 @@ data:
                 return
             if not await self._mod_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             await asyncio.to_thread(_wiki_add, self.article_slug or "")
             self._article_in_vault = True
             self._notice = "Added to the normal vault ✓ (loads in normal mode from the next message)"
             self._build_items()
-            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _on_remove(self, interaction):
             if not await self._owner_gate(interaction):
                 return
             if not await self._mod_gate(interaction):
                 return
-            await interaction.response.defer_edit()
             await asyncio.to_thread(_wiki_remove, self.article_slug or "")
             self._article_in_vault = False
             self._notice = "Removed from the normal vault ✓"
             self._build_items()
-            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
         async def _on_close(self, interaction):
             if not await self._owner_gate(interaction):
                 return
-            await interaction.response.defer_edit()
+            try:
+                await interaction.response.defer()
+            except Exception:
+                pass
             self.stop()
             if self.message is not None:
                 try:
