@@ -1757,6 +1757,288 @@ data:
             pass
 
 
+    class WikiSearchModal(discord.ui.Modal, title="Search the wiki"):
+        def __init__(self, wiki_view):
+            super().__init__()
+            self.wiki_view = wiki_view
+            self.query_input = discord.ui.TextInput(
+                label="Search article titles", placeholder="e.g. caveman", required=True, max_length=100)
+            self.add_item(self.query_input)
+
+        async def on_submit(self, interaction):
+            if interaction.user.id != self.wiki_view.owner_id:
+                await interaction.response.send_message("This wiki menu belongs to whoever opened it — open your own with !wiki or /wiki.", ephemeral=True)
+                return
+            await interaction.response.defer_edit()
+            self.wiki_view.query = self.query_input.value.strip()
+            self.wiki_view.page = 1
+            self.wiki_view.mode = "list"
+            self.wiki_view._notice = None
+            await self.wiki_view._reload()
+            self.wiki_view._build_items()
+            await interaction.edit_original_response(embed=self.wiki_view.current_embed(), view=self.wiki_view)
+
+
+    class WikiView(discord.ui.View):
+        # Button-driven wiki browser: paged/sorted/searchable article list,
+        # article view with add/remove-to-normal-vault buttons, and a list
+        # of articles currently in the normal vault. Owner-only interactions
+        # (menus are opened per-user via !wiki or the ephemeral /wiki).
+        def __init__(self, owner_id):
+            super().__init__(timeout=600)
+            self.owner_id = owner_id
+            self.mode = "list"  # list | article | vault
+            self.sort = "title"
+            self.page = 1
+            self.query = ""
+            self._chunk = []
+            self._total = 0
+            self._pages = 1
+            self._back_mode = "list"
+            self.article_slug = None
+            self.article_title = ""
+            self.article_body = ""
+            self.article_size = 0
+            self._article_in_vault = False
+            self._notice = None
+            self.message = None
+            self._build_items()
+
+        async def _reload(self):
+            if self.mode == "vault":
+                entries = await asyncio.to_thread(_wiki_vault_entries)
+                self._total = len(entries)
+                self._pages = max(1, (self._total + _WIKI_PAGE_SIZE - 1) // _WIKI_PAGE_SIZE)
+                self.page = min(max(1, self.page), self._pages)
+                self._chunk = entries[(self.page - 1) * _WIKI_PAGE_SIZE: self.page * _WIKI_PAGE_SIZE]
+            elif self.mode == "list":
+                self._chunk, self._total, self._pages, self.page, _ = await asyncio.to_thread(
+                    _wiki_query, self.sort, self.page, self.query)
+
+        def _btn(self, label, style, callback, disabled=False):
+            b = discord.ui.Button(label=label, style=style, disabled=disabled)
+            b.callback = callback
+            return b
+
+        def _build_items(self):
+            self.clear_items()
+            if self.mode == "article":
+                self.add_item(self._btn("◀ Back", discord.ButtonStyle.secondary, self._on_back))
+                self.add_item(self._btn("➕ Add to normal vault", discord.ButtonStyle.success, self._on_add, disabled=self._article_in_vault))
+                self.add_item(self._btn("🗑 Remove from vault", discord.ButtonStyle.danger, self._on_remove, disabled=not self._article_in_vault))
+                self.add_item(self._btn("📚 In normal vault", discord.ButtonStyle.secondary, self._on_show_vault))
+                self.add_item(self._btn("✖ Close", discord.ButtonStyle.secondary, self._on_close))
+                return
+            options = []
+            for e in self._chunk:
+                label = e["title"] if len(e["title"]) <= 100 else e["title"][:97] + "…"
+                desc = _wiki_fmt_size(e["size"]) if "size" in e else "in normal vault"
+                options.append(discord.SelectOption(label=label, value=e["slug"], description=desc))
+            if not options:
+                options = [discord.SelectOption(label="(no articles on this page)", value="-1")]
+            select = discord.ui.Select(
+                placeholder="📖 Open an article…" if self.mode == "list" else "📖 Open a vault article…",
+                min_values=1, max_values=1, options=options, disabled=not self._chunk)
+            select.callback = self._on_select
+            self.add_item(select)
+            self.add_item(self._btn("◀ Prev", discord.ButtonStyle.secondary, self._on_prev, disabled=self.page <= 1))
+            self.add_item(self._btn("Next ▶", discord.ButtonStyle.secondary, self._on_next, disabled=self.page >= self._pages))
+            if self.mode == "vault":
+                self.add_item(self._btn("◀ All articles", discord.ButtonStyle.secondary, self._on_show_list))
+            else:
+                self.add_item(self._btn("Sort: Title", discord.ButtonStyle.primary if self.sort == "title" else discord.ButtonStyle.secondary, self._on_sort_title, disabled=self.sort == "title"))
+                self.add_item(self._btn("Sort: Size", discord.ButtonStyle.primary if self.sort == "size" else discord.ButtonStyle.secondary, self._on_sort_size, disabled=self.sort == "size"))
+                self.add_item(self._btn("Sort: Recent", discord.ButtonStyle.primary if self.sort == "recent" else discord.ButtonStyle.secondary, self._on_sort_recent, disabled=self.sort == "recent"))
+                self.add_item(self._btn("🔍 Search…", discord.ButtonStyle.secondary, self._on_search))
+                self.add_item(self._btn("📚 In normal vault", discord.ButtonStyle.secondary, self._on_show_vault))
+            self.add_item(self._btn("✖ Close", discord.ButtonStyle.secondary, self._on_close))
+
+        def current_embed(self):
+            if self.mode == "article":
+                safe = (self.article_body or "").replace("```", "``\u200b`").replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
+                desc = (f"**{_wiki_fmt_size(self.article_size)}** — {'in the normal vault ✓' if self._article_in_vault else 'not in the normal vault'}\n\n" + safe[:3800])
+                if self._notice:
+                    desc = f"_{self._notice}_\n\n" + desc
+                embed = discord.Embed(title=(self.article_title or "Article")[:256], description=desc[:4000], color=EMBED_COLOR_COMPLETE)
+                embed.set_footer(text="Wiki article • Add/Remove affects the normal vault only (never the RP vault)")
+                return embed
+            if self.mode == "vault":
+                lines = [f"• {e['title']}" for e in self._chunk] or ["*(no wiki articles in the normal vault yet — use Add on an article)*"]
+                embed = discord.Embed(
+                    title=f"📚 Wiki articles in the normal vault ({self._total})",
+                    description="\n".join(lines)[:4000], color=EMBED_COLOR_COMPLETE)
+                embed.set_footer(text=f"Page {self.page}/{self._pages} • select an article to open or remove it")
+                return embed
+            lines = [f"• {e['title']} ({_wiki_fmt_size(e['size'])})" for e in self._chunk] or ["*(no articles match)*"]
+            title = f"📚 Wiki — sorted by {self.sort}"
+            if self.query:
+                title += f" · search: {self.query}"
+            embed = discord.Embed(title=title, description="\n".join(lines)[:4000], color=EMBED_COLOR_COMPLETE)
+            embed.set_footer(text=f"{self._total:,} articles • page {self.page}/{self._pages} • select an article to open it")
+            return embed
+
+        async def _owner_gate(self, interaction) -> bool:
+            if interaction.user.id == self.owner_id:
+                return True
+            await interaction.response.send_message("This wiki menu belongs to whoever opened it — open your own with !wiki or /wiki.", ephemeral=True)
+            return False
+
+        async def _refresh(self, interaction):
+            await self._reload()
+            self._build_items()
+            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+
+        async def _on_prev(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.page = max(1, self.page - 1)
+            await self._refresh(interaction)
+
+        async def _on_next(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.page = min(self._pages, self.page + 1)
+            await self._refresh(interaction)
+
+        async def _apply_sort(self, interaction, sort):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.sort = sort
+            self.page = 1
+            self._notice = None
+            await self._refresh(interaction)
+
+        async def _on_sort_title(self, interaction):
+            await self._apply_sort(interaction, "title")
+
+        async def _on_sort_size(self, interaction):
+            await self._apply_sort(interaction, "size")
+
+        async def _on_sort_recent(self, interaction):
+            await self._apply_sort(interaction, "recent")
+
+        async def _on_search(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.send_modal(WikiSearchModal(self))
+
+        async def _on_show_vault(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.mode = "vault"
+            self.page = 1
+            self._notice = None
+            await self._refresh(interaction)
+
+        async def _on_show_list(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.mode = "list"
+            self.page = 1
+            self._notice = None
+            await self._refresh(interaction)
+
+        async def _on_back(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.mode = self._back_mode or "list"
+            self._notice = None
+            await self._refresh(interaction)
+
+        async def _on_select(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            try:
+                slug = interaction.data["values"][0]
+            except Exception:
+                slug = None
+            entry = await asyncio.to_thread(_wiki_entry_by_slug, slug) if slug else None
+            if entry is None:
+                await interaction.followup.send("That article no longer exists.", ephemeral=True)
+                return
+            title, body = await asyncio.to_thread(_wiki_read_entry, entry)
+            self._back_mode = self.mode
+            self.mode = "article"
+            self.article_slug = slug
+            self.article_title = title
+            self.article_body = body
+            self.article_size = entry["size"]
+            self._article_in_vault = (Path(NORMAL_VAULT_DIR) / "story" / f"wiki-{slug}.md").exists()
+            self._notice = None
+            self._build_items()
+            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+
+        async def _mod_gate(self, interaction) -> bool:
+            if await _interaction_is_moderator(interaction):
+                return True
+            await interaction.response.send_message("Only moderators can add/remove wiki articles in the normal vault.", ephemeral=True)
+            return False
+
+        async def _on_add(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            if not await self._mod_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            await asyncio.to_thread(_wiki_add, self.article_slug or "")
+            self._article_in_vault = True
+            self._notice = "Added to the normal vault ✓ (loads in normal mode from the next message)"
+            self._build_items()
+            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+
+        async def _on_remove(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            if not await self._mod_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            await asyncio.to_thread(_wiki_remove, self.article_slug or "")
+            self._article_in_vault = False
+            self._notice = "Removed from the normal vault ✓"
+            self._build_items()
+            await interaction.edit_original_response(embed=self.current_embed(), view=self)
+
+        async def _on_close(self, interaction):
+            if not await self._owner_gate(interaction):
+                return
+            await interaction.response.defer_edit()
+            self.stop()
+            if self.message is not None:
+                try:
+                    await self.message.delete()
+                except Exception:
+                    pass
+
+        async def on_timeout(self):
+            for item in self.children:
+                try:
+                    item.disabled = True
+                except Exception:
+                    pass
+            if self.message is not None:
+                try:
+                    await self.message.edit(view=self)
+                except Exception:
+                    pass
+
+
+    @discord_bot.tree.command(name="wiki", description="Browse the wiki with a button menu; add articles to the normal vault")
+    async def wiki_command(interaction: discord.Interaction) -> None:
+        view = WikiView(owner_id=interaction.user.id)
+        await interaction.response.defer(ephemeral=True)
+        await view._reload()
+        view._build_items()
+        msg = await interaction.followup.send(embed=view.current_embed(), view=view, ephemeral=True)
+        view.message = msg
+
+
     @discord_bot.event
     async def on_ready() -> None:
         if client_id := config.get("client_id"):
@@ -1824,7 +2106,7 @@ data:
         return f"{n / 1024 / 1024:.1f}MB"
 
 
-    def _wiki_list_text(sort="title", page=1, query=""):
+    def _wiki_query(sort="title", page=1, query=""):
         entries = list(_wiki_index())
         if query:
             q = _wiki_norm(query)
@@ -1840,6 +2122,25 @@ data:
         pages = max(1, (total + _WIKI_PAGE_SIZE - 1) // _WIKI_PAGE_SIZE)
         page = min(max(1, page), pages)
         chunk = entries[(page - 1) * _WIKI_PAGE_SIZE: page * _WIKI_PAGE_SIZE]
+        return chunk, total, pages, page, sort
+
+
+    def _wiki_entry_by_slug(slug):
+        for e in _wiki_index():
+            if e["slug"] == slug:
+                return e
+        return None
+
+
+    def _wiki_vault_entries():
+        d = Path(NORMAL_VAULT_DIR) / "story"
+        if not d.is_dir():
+            return []
+        return [{"slug": p.name[5:-3], "title": p.name[5:-3].replace("_", " ")} for p in sorted(d.glob("wiki-*.md"))]
+
+
+    def _wiki_list_text(sort="title", page=1, query=""):
+        chunk, total, pages, page, sort = _wiki_query(sort, page, query)
         lines = [f"**Wiki index** — {total:,} articles sorted by **{sort}**" + (f" matching '{query}'" if query else "") + f" (page {page}/{pages}):"]
         lines += [f"• {e['title']} ({_wiki_fmt_size(e['size'])})" for e in chunk]
         if page < pages:
@@ -1989,13 +2290,20 @@ data:
 
         _wiki_m = re.match(r"!wiki(?:\s+(\S+))?(?:\s+(.*))?$", new_msg.content.strip(), re.DOTALL)
         if _wiki_m and (is_dm or in_vault_channel):
-            _sub = (_wiki_m.group(1) or "list").lower()
+            _sub = (_wiki_m.group(1) or "menu").lower()
             _rest = (_wiki_m.group(2) or "").strip()
             if _sub in ("title", "size", "recent"):
                 _rest = (_sub + " " + _rest).strip()
                 _sub = "list"
             try:
-                if _sub in ("list", "lists", "index"):
+                if _sub == "menu":
+                    _view = WikiView(owner_id=new_msg.author.id)
+                    await _view._reload()
+                    _view._build_items()
+                    _sent = await new_msg.reply(embed=_view.current_embed(), view=_view)
+                    _view.message = _sent
+                    _out = None
+                elif _sub in ("list", "lists", "index"):
                     _sort, _page = "title", 1
                     for _tok in _rest.split():
                         if _tok.lower() in ("title", "size", "recent"):
@@ -2027,13 +2335,14 @@ data:
                     else:
                         _out = await asyncio.to_thread(_wiki_remove, _rest)
                 else:
-                    _out = ("Usage: `!wiki list [title|size|recent] [page]` · `!wiki search <term> [page N]` · `!wiki show <title>` · "
+                    _out = ("Usage: `!wiki` or `/wiki` opens the button menu · `!wiki list [title|size|recent] [page]` · `!wiki search <term> [page N]` · `!wiki show <title>` · "
                             "`!wiki add <title>` (mods) · `!wiki added` · `!wiki remove <title>` (mods)")
             except Exception:
                 logging.exception("wiki command failed")
                 _out = "⚠️ Wiki command failed — see bot logs."
             try:
-                await new_msg.reply(_out[:1900])
+                if _out is not None:
+                    await new_msg.reply(_out[:1900])
             except Exception:
                 pass
             return
