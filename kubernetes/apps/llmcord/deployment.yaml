@@ -55,6 +55,8 @@ spec:
           env:
             - name: LLMCORD_VAULT
               value: /vault
+            - name: LLMCORD_NORMAL_VAULT
+              value: /normal-vault
           envFrom:
             # Created manually by the operator (never in Git):
             #   kubectl -n llmcord create secret generic llmcord-secrets \
@@ -89,6 +91,8 @@ spec:
             - name: wiki-archive
               mountPath: /wiki-archive
               readOnly: true
+            - name: normal-vault
+              mountPath: /normal-vault
       volumes:
         - name: app
           configMap:
@@ -99,3 +103,6 @@ spec:
         - name: wiki-archive
           persistentVolumeClaim:
             claimName: wiki-archive
+        - name: normal-vault
+          persistentVolumeClaim:
+            claimName: llmcord-normal-vault

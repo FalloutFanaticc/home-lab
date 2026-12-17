@@ -65,6 +65,7 @@ data:
     # Every exchange is appended to $LLMCORD_VAULT/logs/<date>-<channel>.md.
     # Vault absence/failure must never break the bot.
     VAULT_DIR = os.environ.get("LLMCORD_VAULT", "/vault")
+    NORMAL_VAULT_DIR = os.environ.get("LLMCORD_NORMAL_VAULT", "/normal-vault")
     _story_cache = {"sig": None, "text": ""}
 
 
@@ -92,18 +93,22 @@ data:
         return tuple(sig)
 
 
-    def load_story_context(channel_id=None) -> str:
-        story_dir = Path(VAULT_DIR) / "story"
+    def load_story_context(channel_id=None, vault_dir=None) -> str:
+        # vault_dir=None -> RP vault (with RP rescinded exclusions applied).
+        # An explicit vault_dir (the normal vault) loads that vault's story/
+        # only, without RP exclusion filtering.
+        root_dir = Path(vault_dir or VAULT_DIR)
+        story_dir = root_dir / "story"
         sig = _vault_signature(story_dir)
         try:
             _rst = _rescinded_path().stat()
-            _rsig = (_rst.st_mtime_ns, _rst.st_size)
+            _rsig = (_rst.st_mtime_ns, _rst.st_size) if vault_dir is None else (0, 0)
         except OSError:
             _rsig = (0, 0)
-        cache_key = (sig, channel_id, _rsig)
+        cache_key = (str(root_dir), sig, channel_id, _rsig)
         if _story_cache.get("key") == cache_key:
             return _story_cache["text"]
-        needles_lower = [n.lower() for n in _active_exclusion_needles(channel_id)]
+        needles_lower = [n.lower() for n in _active_exclusion_needles(channel_id)] if vault_dir is None else []
         parts = []
         total = 0
         for name, _mtime, _size in sig:
@@ -125,6 +130,10 @@ data:
         return combined
 
 
+    def _vault_dir_for_mode(mode) -> str:
+        return NORMAL_VAULT_DIR if mode == "normal" else VAULT_DIR
+
+
     def _human_size(n) -> str:
         size = float(n or 0)
         for unit in ("B", "KiB", "MiB", "GiB"):
@@ -134,10 +143,10 @@ data:
         return f"{size:.1f} GiB"
 
 
-    def _vault_entries():
+    def _vault_entries(root_dir=None):
         # Every regular file under the vault as (relpath, size, mtime), sorted
         # by path. Backs the mods-only /vault listing/dropdown/delete flows.
-        root = Path(VAULT_DIR)
+        root = Path(root_dir or VAULT_DIR)
         entries = []
         if not root.exists():
             return entries
@@ -150,20 +159,20 @@ data:
         return entries
 
 
-    def _vault_list_lines():
+    def _vault_list_lines(root_dir=None):
         # Every regular file under the vault, as "relpath — size — YYYY-MM-DD",
         # sorted by path. Backs the mods-only /vault listing command.
         lines = []
-        for rel, size, mtime in _vault_entries():
+        for rel, size, mtime in _vault_entries(root_dir):
             when = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d")
             lines.append(f"{rel} — {_human_size(size)} — {when}")
         return lines
 
 
-    def _resolve_vault_path(rel):
+    def _resolve_vault_path(rel, root_dir=None):
         # Resolve a user-supplied vault-relative path, refusing anything that
         # escapes the vault. Returns None for unsafe/missing targets.
-        root = Path(VAULT_DIR).resolve()
+        root = Path(root_dir or VAULT_DIR).resolve()
         try:
             candidate = (root / (rel or "")).resolve()
         except (OSError, RuntimeError):
@@ -215,9 +224,9 @@ data:
             logging.exception("vault passive log failed")
 
 
-    def append_vault_note(new_msg, note_text: str) -> None:
+    def append_vault_note(new_msg, note_text: str, vault_dir=None) -> None:
         try:
-            story_dir = Path(VAULT_DIR) / "story"
+            story_dir = Path(vault_dir or VAULT_DIR) / "story"
             story_dir.mkdir(parents=True, exist_ok=True)
             facts = story_dir / "facts.md"
             if not facts.exists():
@@ -237,7 +246,7 @@ data:
         return cleaned[:120] or "file"
 
 
-    async def save_vault_attachments(new_msg) -> list:
+    async def save_vault_attachments(new_msg, vault_dir=None) -> list:
         """Persist message attachments into the vault.
 
         Markdown/text files land in story/ (canon: the story loader picks
@@ -263,13 +272,13 @@ data:
             is_text = fname.lower().endswith((".md", ".markdown", ".txt"))
             folder_name = "story" if is_text else "attachments"
             dest_name = f"{channel_id}-{fname}" if is_text else f"{channel_id}-{stamp}-{fname}"
-            canonical_instructions = is_text and "nrp_gm_instructions_v2" in fname.lower()
+            canonical_instructions = is_text and "nrp_gm_instructions_v2" in fname.lower() and not vault_dir
             if canonical_instructions:
                 # The v2 instructions are the canonical adjudication source of
                 # truth: re-uploads update the single canonical file instead of
                 # creating channel-prefixed duplicates in story/.
                 dest_name = "00-nrp-gm-instructions.md"
-            folder = Path(VAULT_DIR) / folder_name
+            folder = Path(vault_dir or VAULT_DIR) / folder_name
             try:
                 folder.mkdir(parents=True, exist_ok=True)
                 dest = folder / dest_name
@@ -1285,7 +1294,7 @@ data:
         "final answer, and never repeat yourself or restate what the user just said. "
         "Use at most one custom emoji per reply. You are not a roleplay Game Master in this mode: there is no "
         "fictional scenario to adjudicate unless the user explicitly starts one in this conversation, "
-        "Your own name is Sergeant Nate Higgers (also Nathaniel Higgerson) if asked. The RP story vault is not loaded here. If asked about RP vault/story canon, say normal "
+        "Your own name is Sergeant Nate Higgers (also Nathaniel Higgerson) if asked. The RP story vault is not loaded here; instead a separate normal-mode vault may follow below (facts from !note in normal chats and wiki articles via !wiki add — normal-mode memory only, never RP canon). If asked about RP vault/story canon, say normal "
         "mode doesn't load it and suggest switching this chat to RP mode with /mode rp."
     )
 
@@ -1696,8 +1705,14 @@ data:
             return
 
         rel = (path or "").strip()
+        _root = VAULT_DIR
+        _root_label = "Vault"
+        if rel == "normal" or rel.startswith("normal/"):
+            _root = NORMAL_VAULT_DIR
+            _root_label = "Normal vault"
+            rel = rel[6:].lstrip("/") if rel.startswith("normal/") else ""
         if rel:
-            target = _resolve_vault_path(rel)
+            target = _resolve_vault_path(rel, _root)
             if target is None or not target.exists():
                 await interaction.response.send_message(f"No such vault path: `{rel}`", ephemeral=True)
                 return
@@ -1715,7 +1730,7 @@ data:
                 except OSError:
                     await interaction.followup.send(f"Could not read `{rel}`.", ephemeral=True)
                     return
-                shown_rel = target.relative_to(Path(VAULT_DIR).resolve()).as_posix()
+                shown_rel = target.relative_to(Path(_root).resolve()).as_posix()
                 try:
                     text = data.decode("utf-8") if len(data) <= 2 * 1024 * 1024 else None
                 except UnicodeDecodeError:
@@ -1733,8 +1748,8 @@ data:
                 )
                 return
 
-        entries = await asyncio.to_thread(_vault_entries)
-        view = VaultView(title=f"Vault contents ({len(entries)} files)", entries=entries, mode="list")
+        entries = await asyncio.to_thread(_vault_entries, _root)
+        view = VaultView(title=f"{_root_label} contents ({len(entries)} files)", entries=entries, mode="list")
         await interaction.response.send_message(embed=view.current_embed(), view=view, ephemeral=False)
         try:
             view.message = await interaction.original_response()
@@ -1855,7 +1870,7 @@ data:
         excerpt = body[:1600]
         out = f"**{title}** ({_wiki_fmt_size(entry['size'])})\n{excerpt}"
         if len(body) > 1600:
-            out += f"\n…(truncated — `!wiki add {title}` to load the full article into the vault)"
+            out += f"\n…(truncated — `!wiki add {title}` to load the full article into the normal vault)"
         return out
 
 
@@ -1864,22 +1879,22 @@ data:
         if entry is None:
             return _wiki_ambig_text(amb) if amb else f"No wiki article matches '{query}'. Try `!wiki search {query}`."
         title, body = _wiki_read_entry(entry)
-        dest = Path(VAULT_DIR) / "story" / f"wiki-{entry['slug']}.md"
+        dest = Path(NORMAL_VAULT_DIR) / "story" / f"wiki-{entry['slug']}.md"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(f"# Wiki: {title}\n<!-- Added from soyjakwiki.org via !wiki add -->\n\n{title}\n\n{body}\n", encoding="utf-8")
-        return f"Added **{title}** to vault `story/wiki-{entry['slug']}.md` ({len(body):,} chars) — loaded as canon from the next message. Remove with `!wiki remove {title}`."
+        return f"Added **{title}** to normal vault `story/wiki-{entry['slug']}.md` ({len(body):,} chars) — wiki articles go to the normal vault only (never the RP vault) and load in normal mode from the next message. Remove with `!wiki remove {title}`."
 
 
     def _wiki_added_text():
-        d = Path(VAULT_DIR) / "story"
+        d = Path(NORMAL_VAULT_DIR) / "story"
         files = sorted(d.glob("wiki-*.md")) if d.is_dir() else []
         if not files:
-            return "No wiki articles in the vault yet. Browse with `!wiki list`."
-        return "Wiki articles currently in the vault:\n" + "\n".join(f"• {p.name[5:-3].replace('_', ' ')} (`{p.name}`)" for p in files)
+            return "No wiki articles in the normal vault yet. Browse with `!wiki list`."
+        return "Wiki articles currently in the normal vault:\n" + "\n".join(f"• {p.name[5:-3].replace('_', ' ')} (`{p.name}`)" for p in files)
 
 
     def _wiki_remove(query):
-        d = Path(VAULT_DIR) / "story"
+        d = Path(NORMAL_VAULT_DIR) / "story"
         q = _wiki_norm(query)
         exact = None
         hits = []
@@ -1893,10 +1908,10 @@ data:
         if exact is None and len(hits) != 1:
             if hits:
                 return "Multiple matches:\n" + "\n".join(f"• {p.name}" for p in hits[:20])
-            return f"No vault wiki article matches '{query}'. See `!wiki added`."
+            return f"No normal-vault wiki article matches '{query}'. See `!wiki added`."
         target = exact or hits[0]
         target.unlink()
-        return f"Removed `{target.name}` from the vault."
+        return f"Removed `{target.name}` from the normal vault."
 
 
     @discord_bot.event
@@ -1921,20 +1936,22 @@ data:
         in_vault_channel = (not is_dm) and new_msg.channel.id in load_listen_channels()
 
         if is_note_cmd and (is_dm or in_vault_channel):
-            saved_note_atts = await save_vault_attachments(new_msg)
+            _note_vault = _vault_dir_for_mode(_resolve_mode(new_msg.channel.id, in_vault_channel))
+            _vault_label = "normal vault" if _note_vault == NORMAL_VAULT_DIR else "vault"
+            saved_note_atts = await save_vault_attachments(new_msg, _note_vault)
             if note_text:
-                append_vault_note(new_msg, note_text)
+                append_vault_note(new_msg, note_text, _note_vault)
             try:
                 if saved_note_atts:
                     _files = ", ".join(saved_note_atts)
                     if note_text:
-                        _ack = f"Saved to vault story/facts.md (+ {_files})"
+                        _ack = f"Saved to {_vault_label} story/facts.md (+ {_files})"
                     elif any(path.startswith("story/") for path in saved_note_atts):
-                        _ack = f"Saved to vault: {_files} — loaded as canon from the next message."
+                        _ack = f"Saved to {_vault_label}: {_files} — loaded as canon from the next message."
                     else:
-                        _ack = f"Saved to vault: {_files}"
+                        _ack = f"Saved to {_vault_label}: {_files}"
                 elif note_text:
-                    _ack = "Saved to vault story/facts.md"
+                    _ack = f"Saved to {_vault_label} story/facts.md"
                 else:
                     _ack = "Usage: !note <fact> — attach .md/.txt files and they are saved into the vault story too."
                 await new_msg.reply(_ack[:1900])
@@ -1961,7 +1978,7 @@ data:
                 if _mode_m.group(1):
                     _set_channel_mode(new_msg.channel.id, _mode_m.group(1))
                     _mdesc = ("RP mode: roleplay GM with vault story context." if _mode_m.group(1) == "rp"
-                              else "Normal mode: general assistant, same model, no tools, no RP vault context.")
+                              else "Normal mode: general assistant, same model, no tools, normal-vault context only (no RP vault).")
                     await new_msg.reply(f"Mode set to **{_mode_m.group(1)}** for this chat. {_mdesc}")
                 else:
                     _cur_mode = _resolve_mode(new_msg.channel.id, in_vault_channel)
@@ -2052,7 +2069,7 @@ data:
             return
 
         if in_vault_channel and discord_bot.user not in new_msg.mentions:
-            append_vault_passive(new_msg, await save_vault_attachments(new_msg))
+            append_vault_passive(new_msg, await save_vault_attachments(new_msg, _vault_dir_for_mode(_resolve_mode(new_msg.channel.id, in_vault_channel))))
             return
 
         if not is_dm and discord_bot.user not in new_msg.mentions:
@@ -2088,7 +2105,7 @@ data:
         if is_bad_user or is_bad_channel:
             return
 
-        saved_attachments = await save_vault_attachments(new_msg)
+        saved_attachments = await save_vault_attachments(new_msg, _vault_dir_for_mode(_channel_mode))
 
         provider_slash_model = curr_model
         provider, model = provider_slash_model.split("/", 1)
@@ -2236,6 +2253,9 @@ data:
                 "entries conflict, the later (newer) entry supersedes the earlier one."
             )
             system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
+
+        elif not _turn_is_gm and (normal_context := load_story_context(channel_id=new_msg.channel.id, vault_dir=NORMAL_VAULT_DIR)):
+            system_prompt = (system_prompt + "\n\nNormal-vault files (normal-mode memory/canon: facts saved with !note in normal chats and wiki articles added with !wiki add; later !note entries supersede earlier conflicting ones):\n" + normal_context).strip()
 
         if assets_context := build_custom_assets_context(guild=getattr(new_msg, "guild", None)):
             system_prompt = (system_prompt + "\n\n" + assets_context).strip()
