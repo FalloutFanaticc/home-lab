@@ -224,6 +224,29 @@ data:
             logging.exception("vault passive log failed")
 
 
+    def _message_text_for_vault(msg) -> str:
+        # Full readable text of a message for !note capture: content, embed
+        # title/description/footer (the bot replies in embeds), and text
+        # display components.
+        parts = []
+        content = (getattr(msg, "content", "") or "").strip()
+        if content:
+            parts.append(content)
+        for embed in getattr(msg, "embeds", []) or []:
+            for piece in (
+                getattr(embed, "title", None),
+                getattr(embed, "description", None),
+                getattr(getattr(embed, "footer", None), "text", None),
+            ):
+                if piece:
+                    parts.append(str(piece).strip())
+        for comp in getattr(msg, "components", []) or []:
+            text = getattr(comp, "content", None)
+            if text:
+                parts.append(str(text).strip())
+        return "\n".join(p for p in parts if p).strip()
+
+
     def append_vault_note(new_msg, note_text: str, vault_dir=None) -> None:
         try:
             story_dir = Path(vault_dir or VAULT_DIR) / "story"
@@ -234,8 +257,11 @@ data:
                                  "Human-authored canon files (00-*) win any conflict with this file.\n",
                                  encoding="utf-8")
             now = datetime.now().astimezone()
+            # Indent continuation lines so a multi-line note (e.g. the
+            # message it replied to) stays one readable block in facts.md.
+            body = str(note_text).replace("\n", "\n  ")
             with facts.open("a", encoding="utf-8") as f:
-                f.write(f"- [{now:%Y-%m-%d}] {new_msg.author}: {note_text}\n")
+                f.write(f"- [{now:%Y-%m-%d}] {new_msg.author}: {body}\n")
         except Exception:
             logging.exception("vault note append failed")
 
@@ -2576,21 +2602,42 @@ data:
             _note_vault = _vault_dir_for_mode(_resolve_mode(new_msg.channel.id, in_vault_channel))
             _vault_label = "normal vault" if _note_vault == NORMAL_VAULT_DIR else "vault"
             saved_note_atts = await save_vault_attachments(new_msg, _note_vault)
-            if note_text:
-                append_vault_note(new_msg, note_text, _note_vault)
+            # !note as a reply also saves the message it replied to (e.g. the
+            # bot's action output): resolve the reference, fetching it when
+            # Discord did not include it in the payload.
+            _ref_note = ""
+            if new_msg.reference is not None:
+                _ref_msg = new_msg.reference.resolved
+                if not isinstance(_ref_msg, discord.Message) and new_msg.reference.message_id:
+                    try:
+                        _ref_msg = await new_msg.channel.fetch_message(new_msg.reference.message_id)
+                    except Exception:
+                        logging.exception("!note: failed to fetch the replied-to message")
+                        _ref_msg = None
+                if isinstance(_ref_msg, discord.Message):
+                    _ref_text = _message_text_for_vault(_ref_msg)
+                    if _ref_text:
+                        _ref_note = f"(in reply to {_ref_msg.author.display_name}, msg {_ref_msg.id})\n{_ref_text[:8000]}"
+                        if len(_ref_text) > 8000:
+                            _ref_note += "\n…(truncated)"
+            _note_body = "\n\n".join(p for p in (note_text, _ref_note) if p)
+            _ref_hint = " (including the message you replied to)" if _ref_note else ""
+            if _note_body:
+                append_vault_note(new_msg, _note_body, _note_vault)
             try:
                 if saved_note_atts:
                     _files = ", ".join(saved_note_atts)
-                    if note_text:
-                        _ack = f"Saved to {_vault_label} story/facts.md (+ {_files})"
+                    if _note_body:
+                        _ack = f"Saved to {_vault_label} story/facts.md (+ {_files}){_ref_hint}"
                     elif any(path.startswith("story/") for path in saved_note_atts):
                         _ack = f"Saved to {_vault_label}: {_files} — loaded as canon from the next message."
                     else:
                         _ack = f"Saved to {_vault_label}: {_files}"
-                elif note_text:
-                    _ack = f"Saved to {_vault_label} story/facts.md"
+                elif _note_body:
+                    _ack = f"Saved to {_vault_label} story/facts.md{_ref_hint}"
                 else:
-                    _ack = "Usage: !note <fact> — attach .md/.txt files and they are saved into the vault story too."
+                    _ack = ("Usage: !note <fact> — reply to a message to save it too; attach .md/.txt "
+                            "files and they are saved into the vault story as well.")
                 await new_msg.reply(_ack[:1900])
             except Exception:
                 pass
