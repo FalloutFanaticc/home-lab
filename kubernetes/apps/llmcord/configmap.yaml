@@ -421,19 +421,35 @@ data:
     _FLAG_EMOJI_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
     _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}(?:\s+[A-Z]{1,5})*\s*$")
     _SLOGAN_RE = re.compile(r"(?i)\bSieg\s+Heil\b\.?")
-    _THINK_TAG = r"(?:think|thinking|reasoning)"
+    _THINK_TAG = r"(?:think|thinking|thought|reasoning|reason|analysis|scratchpad|reflection)"
     _THINK_BLOCK_RE = re.compile(rf"<{_THINK_TAG}>.*?</{_THINK_TAG}>", re.S | re.I)
     _OPEN_THINK_RE = re.compile(rf"<{_THINK_TAG}>.*", re.S | re.I)
     _CLOSE_THINK_RE = re.compile(rf"</{_THINK_TAG}>", re.I)
+    # Harmony/chat-template channel markers: analysis/commentary text before
+    # the final channel is reasoning, never part of the reply.
+    _HARMONY_ANALYSIS_RE = re.compile(
+        r"<\|channel\|>\s*(?:analysis|commentary|thought)\s*<\|message\|>.*?(?=<\|channel\|>\s*(?:final|answer)\s*<\|message\|>|$)",
+        re.S | re.I,
+    )
+    _HARMONY_FINAL_RE = re.compile(r"<\|channel\|>\s*(?:final|answer)\s*<\|message\|>", re.I)
+    # A leading Markdown heading like "## Thinking" is a reasoning section.
+    _REASONING_HEADING_RE = re.compile(
+        r"^\s{0,3}#{1,6}\s*(?:thinking|reasoning|analysis|thought process|scratchpad|internal monologue|chain of thought)\b[^\n]*\n?",
+        re.I,
+    )
     _LEADING_REASONING_RE = re.compile(
         r"^\s*(?:"
-        r"(?:okay|ok|alright|well)[,.!]?\s+(?:let me|i need to|i should|we need to)"
-        r"|(?:we|i)\s+(?:need|should|must)\s+(?:to\s+)?(?:consider|decide|determine|answer|respond|adjudicate|think)"
-        r"|let me\s+(?:think|consider|see)"
-        r"|thinking\s*:"
-        r"|the\s+(?:user|player)\s+(?:is\s+)?(?:asking|wants|requesting)"
-        r"|as\s+(?:the\s+)?(?:gm|assistant|ai)\s*,\s*i\s+(?:need|should|must|will)"
-        r")\b", re.I)
+        r"(?:okay|ok|alright|well|hmm+)[,.!:]?\s"
+        r"|(?:let me|let's)\b"
+        r"|(?:i|we)\s+(?:need|should|must|have to|will|can|am going to|'m going to)\s+(?:to\s+)?"
+        r"(?:consider|decide|determine|answer|respond|adjudicate|analy[sz]e|check|read|handle|produce|write|format|include|avoid|ensure|make sure|look|use|keep)\b"
+        r"|(?:the|this)\s+(?:message|prompt|request|question)\b"
+        r"|(?:the|this)\s+(?:user|player)\s+(?:is\s+)?(?:asking|wants|requesting|said|says|typed|sent|expects|probably|seems|might|wrote)\b"
+        r"|(?:thinking|reasoning|analysis|thought(?:\s+process)?|scratchpad|plan)\s*:"
+        r"|(?:to\s+(?:answer|respond|adjudicate)|first,?\s|step\s*\d)"
+        r"|(?:looking at|considering)\s+(?:the|this|that)\b"
+        r"|as\s+(?:the\s+)?(?:gm|assistant|ai)\b"
+        r")", re.I)
     _FASCES_WORD_RE = re.compile(r"\bfasces\b", re.I)
 
 
@@ -457,21 +473,32 @@ data:
 
     def strip_thinking(text):
         # Never display raw model reasoning: drop complete <think> blocks,
-        # an unclosed <think> running to end-of-text, and stray closers.
-        t = _THINK_BLOCK_RE.sub("", text or "")
+        # an unclosed <think> running to end-of-text, stray closers, harmony
+        # analysis channels, and a leading Markdown reasoning heading.
+        t = _HARMONY_ANALYSIS_RE.sub("", text or "")
+        t = _HARMONY_FINAL_RE.sub("", t)
+        t = _THINK_BLOCK_RE.sub("", t)
         t = _OPEN_THINK_RE.sub("", t)
-        return _CLOSE_THINK_RE.sub("", t)
+        t = _CLOSE_THINK_RE.sub("", t)
+        return _REASONING_HEADING_RE.sub("", t.lstrip("\n"), count=1)
+
+
+    def _looks_like_meta_reasoning(para):
+        p = " ".join((para or "").split()).strip()
+        if not p or len(p) > 1200:
+            return False
+        return bool(_LEADING_REASONING_RE.match(p))
 
 
     def strip_leading_reasoning(text):
         # Drop leading meta-reasoning paragraphs emitted without tags
         # (the model planning aloud about the request before answering).
         t = text or ""
-        for _ in range(2):
+        for _ in range(4):
             head, sep, rest = t.partition("\n\n")
             if not sep or not rest.strip():
                 return t
-            if _LEADING_REASONING_RE.match(head.strip()):
+            if _looks_like_meta_reasoning(head):
                 t = rest.lstrip("\n")
                 continue
             return t
@@ -505,6 +532,43 @@ data:
         return "\n\n".join(out_paras)
 
 
+    def _truncate_runaway(text, max_chars=16000):
+        # Hard stop for a model that loops: cap the reply length and cut a
+        # tail made of the same block repeated over and over (exact dedupe
+        # below only catches identical paragraphs, not near-repeats).
+        t = text or ""
+        if len(t) > max_chars:
+            t = t[:max_chars].rsplit("\n", 1)[0].rstrip()
+        tail = t[-2400:]
+        for period in (120, 240, 360, 480):
+            if len(tail) >= period * 5 and tail[-period:] * 5 == tail[-period * 5:]:
+                return t[: len(t) - period * 5 + period].rstrip()
+        paras = t.split("\n\n")
+        if len(paras) > 6:
+            last = paras[-1].strip()
+            repeats = 0
+            for para in reversed(paras):
+                if last and para.strip() == last:
+                    repeats += 1
+                else:
+                    break
+            if repeats >= 3 and len(last) >= 20:
+                return "\n\n".join(paras[: len(paras) - repeats + 1]).rstrip()
+        sentences = re.split(r"(?<=[.!?])\s+", t[-4000:])
+        if len(sentences) >= 8:
+            counts = {}
+            for sentence in sentences:
+                key = " ".join(sentence.split()).lower()
+                if len(key) >= 20:
+                    counts[key] = counts.get(key, 0) + 1
+            if counts and max(counts.values()) >= 5:
+                worst = max(counts, key=counts.get)
+                idx = t.lower().find(worst)
+                if idx > 0:
+                    return t[:idx].rstrip()
+        return t
+
+
     def _keep_first_word(text, word_re):
         state = {"seen": False}
 
@@ -529,7 +593,7 @@ data:
 
 
     def clean_response_text(text, emoji_by_name):
-        cleaned = strip_fake_faction_headers(strip_sticker_directives(strip_thinking(text)))
+        cleaned = strip_fake_faction_headers(strip_sticker_directives(_truncate_runaway(strip_thinking(text))))
         cleaned = dedupe_repeated_blocks(strip_leading_reasoning(cleaned))
         cleaned = translate_custom_emojis(cleaned, emoji_by_name)
         cleaned = cap_custom_emoji_repeats(cleaned, emoji_by_name)
@@ -690,7 +754,10 @@ data:
     # bounded continuity instruction, then with a trimmed prompt, and finally
     # replaced by a deterministic in-world opening-stage ruling. This keeps
     # RP moving without ever displaying a refusal or breaking character.
-    _GM_FORMAT_MARKERS = ("results", "what the action was", "under-specified", "under specified", "adjudication")
+    _QUESTION_START_RE = re.compile(
+        r"^(?:what|how|why|who|whom|whose|when|where|which|did|does|do|is|are|was|were|can|could|would|should|will|has|have|had|any|tell me|explain|describe|list|show)\b",
+        re.I,
+    )
     _GM_REFUSAL_MARKERS = (
         "i cannot", "i can't", "i can not", "i'm sorry", "i am sorry",
         "as an ai", "cannot assist", "can't assist", "cannot help",
@@ -706,9 +773,34 @@ data:
         return len(t) < 800 and any(m in t for m in _GM_REFUSAL_MARKERS)
 
 
-    def _gm_needs_continuity_retry(text) -> bool:
-        t = (text or "").lower()
-        return _looks_like_refusal(text) or not any(m in t for m in _GM_FORMAT_MARKERS)
+    def _strip_mention_prefix(text) -> str:
+        return re.sub(r"^\s*<@!?\d+>\s*:?\s*", "", text or "")
+
+
+    def _looks_like_question(text) -> bool:
+        t = (text or "").strip()
+        if not t:
+            return False
+        return t.endswith("?") or bool(_QUESTION_START_RE.match(t))
+
+
+    def _gm_needs_continuity_retry(text, is_question=False) -> bool:
+        # A refusal always fails. A reasoning-only draft always fails. Action
+        # turns must carry a real v2 structure (line-start markers), and a
+        # structured ruling that opened Successes/What the action was must
+        # also deliver the closing Summary. Questions/follow-ups may be
+        # answered directly without the adjudication template.
+        if _looks_like_refusal(text):
+            return True
+        if _looks_like_meta_reasoning(_first_block(text)):
+            return True
+        if is_question:
+            return False
+        t = text or ""
+        if not _has_gm_marker(t):
+            return True
+        low = t.lower()
+        return ("successes" in low or "what the action was" in low) and "summary" not in low
 
 
     def _looks_truncated(text, finish_reason=None) -> bool:
@@ -733,7 +825,7 @@ data:
         if _looks_like_refusal(text):
             return False
         t = (text or "").lower()
-        has_structure = any(m in t for m in ("what the action was", "successes", "results"))
+        has_structure = _has_gm_marker(text)
         if not has_structure:
             return False
         if "summary" not in t:
@@ -757,19 +849,114 @@ data:
         if effort_level == "vague":
             return (
                 "**Results**\n"
-                "The order is noted as under-specified. Staff can begin reconnaissance and "
-                "preparation only; no forces, logistics, or timing were stated, so the main "
-                "objective is not achieved this turn. Opposition reaction and friction will "
-                "be adjudicated once concrete forces and logistics are declared."
+                "The order is noted as under-specified: no forces, logistics, or timing were "
+                "stated, so only reconnaissance and staff preparation begin. The main "
+                "objective is not achieved this turn.\n\n"
+                "**Failures**\n"
+                "Execution stalls on missing detail; opposition reaction is unknown.\n\n"
+                "**Summary**\n"
+                "Limited preparatory progress only. Restate the order with concrete forces "
+                "and logistics for a real ruling."
             )
         return (
             "**Results**\n"
             "The declared operation begins only at the opening stage. Orders and staff work "
             "proceed, but execution immediately meets friction: supply, transport, timing, "
             "and opposition reaction limit progress this turn, so the objective is not "
-            "completed. Costs and follow-on effects will be tracked next turn, and no "
-            "unstated reserves are committed."
+            "completed.\n\n"
+            "**Failures**\n"
+            "No unstated reserves are committed; costs and delays accrue.\n\n"
+            "**Summary**\n"
+            "Partial opening movement only. Follow-on effects will be tracked next turn."
         )
+
+
+    # --- CHUD format/anti-paste guard (homelab patch) ---
+    # No judge model: deterministic checks. A chud reply must open with a short
+    # title quote (<=2 sentences) followed by its own response, and must not be a
+    # verbatim dump of the retrieved article. Failing replies are regenerated once
+    # with a strict format instruction, then repaired deterministically.
+    def _first_block(text):
+        t = (text or "").strip()
+        return re.split(r"\n\s*\n", t, maxsplit=1)[0].strip() if t else ""
+
+
+    def _rest_after_first_block(text):
+        t = (text or "").strip()
+        first = _first_block(t)
+        idx = t.find(first) if first else -1
+        return (t[idx + len(first):].strip() if idx != -1 else "")
+
+
+    def _sentence_count(text):
+        return len([s for s in re.split(r"(?<=[.!?])\s+", " ".join((text or "").split())) if s.strip()])
+
+
+    def _cap_sentences(text, max_sentences=2, max_chars=320):
+        t = " ".join((text or "").split())
+        if not t:
+            return ""
+        out = " ".join(re.split(r"(?<=[.!?])\s+", t)[:max_sentences]).strip()
+        if len(out) > max_chars:
+            out = out[:max_chars].rsplit(" ", 1)[0].rstrip(",;: ") + "…"
+        return out
+
+
+    def _word_shingles(text, n=8):
+        words = re.findall(r"[a-z0-9']+", (text or "").lower())
+        return [tuple(words[i:i + n]) for i in range(max(0, len(words) - n + 1))]
+
+
+    def _verbatim_overlap_ratio(reply, source, n=8):
+        reply_shingles = _word_shingles(reply, n)
+        if not reply_shingles:
+            return 0.0
+        source_shingles = set(_word_shingles(source, n))
+        if not source_shingles:
+            return 0.0
+        return sum(1 for s in reply_shingles if s in source_shingles) / len(reply_shingles)
+
+
+    def _best_wiki_title(source):
+        for line in (source or "").splitlines():
+            if line.startswith("## Wiki article:"):
+                return line.split(":", 1)[1].strip()
+        return ""
+
+
+    def _chud_reply_problem(text, source=""):
+        t = (text or "").strip()
+        if not t:
+            return "empty"
+        low = t.lower()
+        covers_nothing = any(p in low for p in ("doesn't cover", "does not cover", "no article", "wiki doesn't have"))
+        if _looks_like_refusal(t) and not covers_nothing:
+            return "refusal"
+        first = _first_block(t)
+        if _sentence_count(first) > 2 or len(first) > 320:
+            return "title-too-long"
+        if not covers_nothing and len(_rest_after_first_block(t).split()) < 12:
+            return "no-response"
+        if len(t) > 700 and _verbatim_overlap_ratio(t, source) > 0.5:
+            return "paste"
+        return None
+
+
+    def _chud_repair(text, source=""):
+        t = (text or "").strip()
+        title = _best_wiki_title(source)
+        problem = _chud_reply_problem(t, source)
+        capped = _cap_sentences(_first_block(t)) or (f'**"{title}"**' if title else "**Wiki**")
+        rest = _rest_after_first_block(t)
+        if problem == "paste":
+            rest = (f"That's the wiki's own text on {title or 'it'} and I'm not retyping the whole article. "
+                    "Ask a narrower question if you want a specific part.")
+        elif problem == "refusal":
+            rest = ("The wiki doesn't have a clean answer for that one. Try a name or term that "
+                    "actually appears in an article.")
+        elif not rest:
+            rest = "The wiki covers it above; ask a narrower question for the specifics."
+        return (capped + "\n\n" + rest).strip()
 
 
     def _output_budget(prompt_text):
@@ -788,14 +975,40 @@ data:
         return (1200, 900)
 
 
-    def should_display_reply(display_started, accumulated_chars, is_final_edit, total_text=None) -> bool:
-        # Buffering gate (homelab patch): stream only once the reply is long
-        # enough (>700 chars accumulated). Short replies are held whole until
-        # generation finishes, then passed through the deterministic GM
-        # continuity guard before display.
+    _GM_LINE_MARKER_RE = re.compile(
+        r"(?im)^\s*(?:#{1,6}\s*|\*\*\s*)?(?:results|successes|failures|partial successes|summary|what the action was|under[\s-]specified)\b"
+    )
+
+
+    def _has_gm_marker(text) -> bool:
+        # A real adjudication marker at the start of a line (heading/bold),
+        # not a planning sentence that merely mentions the word "results".
+        return bool(_GM_LINE_MARKER_RE.search(text or ""))
+
+
+    def _looks_like_pure_reasoning(text) -> bool:
+        paras = [p for p in re.split(r"\n\s*\n", text or "") if p.strip()]
+        return bool(paras) and all(_looks_like_meta_reasoning(p) for p in paras)
+
+
+    def should_display_reply(display_started, accumulated_chars, is_final_edit, total_text=None, mode="normal", allow_stream=True) -> bool:
+        # Buffering gate (homelab patch): outside RP mode nothing is shown from
+        # this loop at all (the post-generation guard/display path shows the
+        # cleaned reply), so raw reasoning can never flash in chat. RP streams
+        # only once the reply is long enough (>700 chars) AND a real
+        # adjudication marker appeared, so pre-answer reasoning stays hidden;
+        # at the end a reasoning-only draft is withheld for the GM guard.
         if display_started:
             return True
-        return accumulated_chars > 700
+        if not allow_stream:
+            return False
+        if is_final_edit:
+            return bool(accumulated_chars) and not _looks_like_pure_reasoning(total_text)
+        if accumulated_chars <= 700:
+            return False
+        if mode == "rp" and total_text is not None and not _has_gm_marker(total_text):
+            return False
+        return True
 
 
     # --- /log: pending vault logs viewer (homelab patch) ---
@@ -1310,7 +1523,8 @@ data:
         "heading or bold line (e.g. **\"...\"**). It is only a title: never paste the whole article into it, and "
         "never discuss it afterwards; (2) THEN your own response, generated from the article content: write your "
         "own take and summary in your own words, faithful to the wiki's terminology and framing, hitting the "
-        "article's definition, main claims, notable specifics and examples. Do not analyze the quote itself and do "
+        "article's definition, main claims, notable specifics and examples. Never copy more than two consecutive "
+        "sentences from the article; paraphrase everything after the title. Do not analyze the quote itself and do "
         "not say what the quote says — the quote is decoration, your response is the point. Before answering, "
         "work through the ENTIRE provided article text (all sections, not just the lead). Never skim: do not "
         "answer from a couple of words when whole articles are provided. Cite article titles for claims "
@@ -2698,7 +2912,7 @@ data:
             if _wiki_ctx:
                 system_prompt = (system_prompt + "\n\nWIKI RETRIEVAL (authoritative and sole source for this reply — mirror these articles' actual wording and characterization exactly; do not sanitize, soften or add polite framing; cite their titles):\n" + _wiki_ctx).strip()
             else:
-                system_prompt = (system_prompt + "\n\nWIKI RETRIEVAL: no wiki articles matched this prompt's terms. Answer only from the normal-vault wiki files above, or say the wiki doesn't cover it — do not invent facts.").strip()
+                system_prompt = (system_prompt + "\n\nWIKI RETRIEVAL: no wiki articles matched this prompt's terms. Say briefly that the wiki doesn't cover it instead of guessing — do not invent facts.").strip()
 
         if assets_context := build_custom_assets_context(guild=getattr(new_msg, "guild", None)):
             system_prompt = (system_prompt + "\n\n" + assets_context).strip()
@@ -2809,6 +3023,13 @@ data:
 
                     response_contents[-1] += new_content
 
+                    _runaway_trimmed = _truncate_runaway(response_contents[-1])
+                    if _runaway_trimmed != response_contents[-1]:
+                        logging.warning("runaway repetition detected while streaming; truncating reply and stopping generation")
+                        response_contents[-1] = _runaway_trimmed
+                        finish_reason = finish_reason or "stop"
+                        break
+
                     if not use_plain_responses:
                         time_delta = datetime.now().timestamp() - last_task_time
 
@@ -2820,7 +3041,7 @@ data:
                         if start_next_msg or ready_to_edit or is_final_edit:
                             _cleaned_current = clean_response_text(response_contents[-1], response_emoji_by_name)
                             _accumulated = sum(len(c) for c in response_contents)
-                            if should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents)):
+                            if should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents), mode=_channel_mode, allow_stream=(_channel_mode == "rp")):
                                 display_started = True
                                 embed.description = _cleaned_current if is_final_edit else (_cleaned_current + STREAMING_INDICATOR)
                                 embed.color = EMBED_COLOR_COMPLETE if msg_split_incoming or is_good_finish else EMBED_COLOR_INCOMPLETE
@@ -2900,6 +3121,38 @@ data:
         _used_fallback = False
         if response_contents and not use_plain_responses:
             _raw_reply = "".join(response_contents)
+            # CHUD format/anti-paste guard: one regeneration with a strict
+            # format instruction, then a deterministic repair (cap the title
+            # quote at two sentences, replace pasted article text).
+            if _channel_mode == "chud":
+                _wiki_source = _wiki_ctx or ""
+                _chud_problem = _chud_reply_problem(_raw_reply, _wiki_source)
+                if _chud_problem:
+                    logging.warning(f"CHUD reply failed format guard ({_chud_problem}); retrying with format instruction")
+                    _chud_instruction = (
+                        "FORMAT INSTRUCTION: Reply in CHUD mode format only. First line: the title quote, at most "
+                        "TWO sentences copied from the best wiki article (bold or heading), never a whole section or "
+                        "the whole article. One blank line. Then your own response in your own words: do not copy more "
+                        "than two consecutive sentences from the article, paraphrase the rest, cite the article "
+                        "title. Stay crude and offensive. Never output reasoning or analysis."
+                    )
+                    _chud_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+                    _chud_kwargs["max_tokens"] = _gm_max_tokens
+                    try:
+                        _chud_messages = [dict(m) for m in messages[::-1]]
+                        _chud_messages.append(dict(role="system", content=_chud_instruction))
+                        _chud_messages.append(dict(role="user", content="(Reply to my last message now, in CHUD format.)"))
+                        _chud_resp = await openai_client.chat.completions.create(
+                            model=model, messages=_chud_messages, stream=False, **_chud_kwargs)
+                        _chud_text = (_chud_resp.choices[0].message.content or "").strip() if _chud_resp.choices else ""
+                    except Exception:
+                        logging.exception("CHUD format retry failed")
+                        _chud_text = ""
+                    if _chud_text and not _chud_reply_problem(_chud_text, _wiki_source):
+                        _raw_reply = _chud_text
+                    else:
+                        _raw_reply = _chud_repair(_chud_text or _raw_reply, _wiki_source)
+                    response_contents = [_raw_reply]
             # Truncation continuation (same model, no judge): if the reply was
             # cut off by the token cap or never reached its Summary, continue
             # it seamlessly (bounded, at most two continuations) so Failures
@@ -2950,12 +3203,14 @@ data:
                 # For local vllm/Qwen, truncation continuation stays off, but
                 # format/refusal failures (essay/history-summary instead of a
                 # ruling) still get the guard retries below.
-                return bool(t) and not _looks_like_refusal(t) and not _gm_needs_continuity_retry(t) and (provider == "vllm" or not _gm_reply_incomplete(t))
+                return bool(t) and not _looks_like_refusal(t) and not _gm_needs_continuity_retry(t, _rp_question_turn) and (provider == "vllm" or not _gm_reply_incomplete(t))
 
-            if _turn_is_gm and (_gm_needs_continuity_retry(_raw_reply) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply))):
+            _rp_question_turn = _looks_like_question(_strip_mention_prefix(_latest_text))
+            if _turn_is_gm and (_gm_needs_continuity_retry(_raw_reply, _rp_question_turn) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply))):
                 logging.warning("GM reply failed continuity guard (refusal/format/incomplete); retrying with continuity instruction")
                 _continuity_instruction = (
-                    "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Produce a Results "
+                    "CONTINUITY INSTRUCTION: Reply as the GM only, in-world. Start directly with "
+                    "the Results section (no preamble, no title, no history lesson). Produce a Results "
                     "section adjudicating the latest declared action, following the v2 structure "
                     "(What the action was; Successes / Partial Successes / Failures as applicable; "
                     "Summary of results and consequences). Stay within the output budget in the "
@@ -2988,7 +3243,7 @@ data:
                         _raw_reply = _text
                 except Exception:
                     logging.exception("continuity retry (full context) failed")
-                if _gm_needs_continuity_retry(_raw_reply) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply)):
+                if _gm_needs_continuity_retry(_raw_reply, _rp_question_turn) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply)):
                     logging.warning("continuity retry still failed; retrying once with trimmed prompt")
                     try:
                         _trimmed_messages = [
@@ -3005,7 +3260,7 @@ data:
                             _raw_reply = _text2
                     except Exception:
                         logging.exception("continuity retry (trimmed prompt) failed")
-                if _gm_needs_continuity_retry(_raw_reply) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply)):
+                if _gm_needs_continuity_retry(_raw_reply, _rp_question_turn) or (provider != "vllm" and _gm_reply_incomplete(_raw_reply)):
                     _used_fallback = True
                     _gm_fallback_streak += 1
                     if _gm_fallback_streak >= 2:
