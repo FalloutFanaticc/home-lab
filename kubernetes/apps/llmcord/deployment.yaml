@@ -86,6 +86,9 @@ spec:
               readOnly: true
             - name: vault
               mountPath: /vault
+            - name: wiki-archive
+              mountPath: /wiki-archive
+              readOnly: true
       volumes:
         - name: app
           configMap:
@@ -93,3 +96,6 @@ spec:
         - name: vault
           persistentVolumeClaim:
             claimName: llmcord-vault
+        - name: wiki-archive
+          persistentVolumeClaim:
+            claimName: wiki-archive

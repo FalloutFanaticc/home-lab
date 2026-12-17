@@ -412,9 +412,20 @@ data:
     _FLAG_EMOJI_RE = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
     _FAKE_CODE_LINE_RE = re.compile(r"^\s*[A-Z]{2,5}(?:\s+[A-Z]{1,5})*\s*$")
     _SLOGAN_RE = re.compile(r"(?i)\bSieg\s+Heil\b\.?")
-    _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.S | re.I)
-    _OPEN_THINK_RE = re.compile(r"<think>.*", re.S | re.I)
-    _CLOSE_THINK_RE = re.compile(r"</think>", re.I)
+    _THINK_TAG = r"(?:think|thinking|reasoning)"
+    _THINK_BLOCK_RE = re.compile(rf"<{_THINK_TAG}>.*?</{_THINK_TAG}>", re.S | re.I)
+    _OPEN_THINK_RE = re.compile(rf"<{_THINK_TAG}>.*", re.S | re.I)
+    _CLOSE_THINK_RE = re.compile(rf"</{_THINK_TAG}>", re.I)
+    _LEADING_REASONING_RE = re.compile(
+        r"^\s*(?:"
+        r"(?:okay|ok|alright|well)[,.!]?\s+(?:let me|i need to|i should|we need to)"
+        r"|(?:we|i)\s+(?:need|should|must)\s+(?:to\s+)?(?:consider|decide|determine|answer|respond|adjudicate|think)"
+        r"|let me\s+(?:think|consider|see)"
+        r"|thinking\s*:"
+        r"|the\s+(?:user|player)\s+(?:is\s+)?(?:asking|wants|requesting)"
+        r"|as\s+(?:the\s+)?(?:gm|assistant|ai)\s*,\s*i\s+(?:need|should|must|will)"
+        r")\b", re.I)
+    _FASCES_WORD_RE = re.compile(r"\bfasces\b", re.I)
 
 
     def strip_fake_faction_headers(text):
@@ -443,9 +454,77 @@ data:
         return _CLOSE_THINK_RE.sub("", t)
 
 
+    def strip_leading_reasoning(text):
+        # Drop leading meta-reasoning paragraphs emitted without tags
+        # (the model planning aloud about the request before answering).
+        t = text or ""
+        for _ in range(2):
+            head, sep, rest = t.partition("\n\n")
+            if not sep or not rest.strip():
+                return t
+            if _LEADING_REASONING_RE.match(head.strip()):
+                t = rest.lstrip("\n")
+                continue
+            return t
+        return t
+
+
+    def dedupe_repeated_blocks(text):
+        # Drop verbatim-repeated paragraphs and consecutive repeated long
+        # lines: the small local model loops by restating a block.
+        seen = set()
+        kept = []
+        for para in (text or "").split("\n\n"):
+            key = re.sub(r"\s+", " ", para.strip().lower())
+            if len(key) >= 40:
+                if key in seen:
+                    continue
+                seen.add(key)
+            kept.append(para)
+        out_paras = []
+        prev_key = None
+        for para in kept:
+            out_lines = []
+            for line in para.splitlines():
+                key = re.sub(r"\s+", " ", line.strip().lower())
+                if len(key) >= 40 and key == prev_key:
+                    continue
+                if key:
+                    prev_key = key
+                out_lines.append(line)
+            out_paras.append("\n".join(out_lines))
+        return "\n\n".join(out_paras)
+
+
+    def _keep_first_word(text, word_re):
+        state = {"seen": False}
+
+        def _repl(m):
+            if state["seen"]:
+                return ""
+            state["seen"] = True
+            return m.group(0)
+
+        return word_re.sub(_repl, text or "")
+
+
+    def cap_custom_emoji_repeats(text, emoji_by_name):
+        # At most one use of any single custom emoji per reply.
+        t = text or ""
+        for emoji in (emoji_by_name or {}).values():
+            s = str(emoji)
+            if s and t.count(s) > 1:
+                first, _, rest = t.partition(s)
+                t = first + s + rest.replace(s, "")
+        return t
+
+
     def clean_response_text(text, emoji_by_name):
         cleaned = strip_fake_faction_headers(strip_sticker_directives(strip_thinking(text)))
-        return translate_custom_emojis(cleaned, emoji_by_name)
+        cleaned = dedupe_repeated_blocks(strip_leading_reasoning(cleaned))
+        cleaned = translate_custom_emojis(cleaned, emoji_by_name)
+        cleaned = cap_custom_emoji_repeats(cleaned, emoji_by_name)
+        return _keep_first_word(cleaned, _FASCES_WORD_RE)
 
 
     def build_custom_assets_context(guild=None, guilds=None):
@@ -1203,7 +1282,8 @@ data:
         "You are a helpful assistant in a Discord chat. Answer questions directly and concisely, "
         "carry on normal conversation. Never output internal reasoning or narrate your thought "
         "process (no 'Okay, let's see…', no deliberation about what to say): reply only with the "
-        "final answer. You are not a roleplay Game Master in this mode: there is no "
+        "final answer, and never repeat yourself or restate what the user just said. "
+        "Use at most one custom emoji per reply. You are not a roleplay Game Master in this mode: there is no "
         "fictional scenario to adjudicate unless the user explicitly starts one in this conversation, "
         "Your own name is Sergeant Nate Higgers (also Nathaniel Higgerson) if asked. The RP story vault is not loaded here. If asked about RP vault/story canon, say normal "
         "mode doesn't load it and suggest switching this chat to RP mode with /mode rp."
@@ -1676,6 +1756,149 @@ data:
         await discord_bot.tree.sync()
 
 
+    WIKI_TEXT_DIR = Path(os.environ.get("LLMCORD_WIKI_DIR", "/wiki-archive")) / "text"
+    _WIKI_PAGE_SIZE = 20
+    _wiki_index_cache = {"at": 0.0, "entries": []}
+
+
+    def _wiki_index():
+        now = datetime.now().timestamp()
+        if _wiki_index_cache["entries"] and now - _wiki_index_cache["at"] < 300:
+            return _wiki_index_cache["entries"]
+        entries = []
+        try:
+            for p in WIKI_TEXT_DIR.iterdir():
+                if p.suffix == ".txt" and p.is_file():
+                    try:
+                        st = p.stat()
+                    except OSError:
+                        continue
+                    slug = p.name[:-4]
+                    entries.append({"slug": slug, "title": slug.replace("_", " "), "size": st.st_size, "mtime": st.st_mtime, "path": p})
+        except OSError:
+            logging.exception("wiki index scan failed")
+        _wiki_index_cache.update(at=now, entries=entries)
+        return entries
+
+
+    def _wiki_norm(s):
+        return re.sub(r"_+", " ", (s or "")).strip().lower()
+
+
+    def _wiki_find(query):
+        # Returns (entry, ambiguous): one unique entry, or a list of candidates.
+        q = _wiki_norm(query)
+        if not q:
+            return None, []
+        entries = _wiki_index()
+        for e in entries:
+            if _wiki_norm(e["title"]) == q or _wiki_norm(e["slug"]) == q:
+                return e, []
+        hits = [e for e in entries if q in _wiki_norm(e["title"])]
+        if len(hits) == 1:
+            return hits[0], []
+        hits.sort(key=lambda e: _wiki_norm(e["title"]))
+        return None, hits[:20]
+
+
+    def _wiki_fmt_size(n):
+        if n < 1024:
+            return f"{n}B"
+        if n < 1024 * 1024:
+            return f"{n / 1024:.1f}KB"
+        return f"{n / 1024 / 1024:.1f}MB"
+
+
+    def _wiki_list_text(sort="title", page=1, query=""):
+        entries = list(_wiki_index())
+        if query:
+            q = _wiki_norm(query)
+            entries = [e for e in entries if q in _wiki_norm(e["title"])]
+        if sort == "size":
+            entries.sort(key=lambda e: -e["size"])
+        elif sort == "recent":
+            entries.sort(key=lambda e: -e["mtime"])
+        else:
+            sort = "title"
+            entries.sort(key=lambda e: _wiki_norm(e["title"]))
+        total = len(entries)
+        pages = max(1, (total + _WIKI_PAGE_SIZE - 1) // _WIKI_PAGE_SIZE)
+        page = min(max(1, page), pages)
+        chunk = entries[(page - 1) * _WIKI_PAGE_SIZE: page * _WIKI_PAGE_SIZE]
+        lines = [f"**Wiki index** — {total:,} articles sorted by **{sort}**" + (f" matching '{query}'" if query else "") + f" (page {page}/{pages}):"]
+        lines += [f"• {e['title']} ({_wiki_fmt_size(e['size'])})" for e in chunk]
+        if page < pages:
+            lines.append(f"Next: `!wiki list {sort} {page + 1}`" + (f" · search page: `!wiki search {query} page {page + 1}`" if query else ""))
+        lines.append("Show: `!wiki show <title>` · Add to vault: `!wiki add <title>` (mods)")
+        return "\n".join(lines)
+
+
+    def _wiki_read_entry(entry):
+        text = entry["path"].read_text(encoding="utf-8", errors="replace")
+        title = entry["title"]
+        lines = text.splitlines()
+        if lines and lines[0].startswith("# "):
+            title = lines[0][2:].strip() or title
+            return title, "\n".join(lines[1:]).strip()
+        return title, text.strip()
+
+
+    def _wiki_ambig_text(amb):
+        return "Multiple matches — narrow it down:\n" + "\n".join(f"• {e['title']}" for e in amb)
+
+
+    def _wiki_show_text(query):
+        entry, amb = _wiki_find(query)
+        if entry is None:
+            return _wiki_ambig_text(amb) if amb else f"No wiki article matches '{query}'. Try `!wiki search {query}`."
+        title, body = _wiki_read_entry(entry)
+        excerpt = body[:1600]
+        out = f"**{title}** ({_wiki_fmt_size(entry['size'])})\n{excerpt}"
+        if len(body) > 1600:
+            out += f"\n…(truncated — `!wiki add {title}` to load the full article into the vault)"
+        return out
+
+
+    def _wiki_add(query):
+        entry, amb = _wiki_find(query)
+        if entry is None:
+            return _wiki_ambig_text(amb) if amb else f"No wiki article matches '{query}'. Try `!wiki search {query}`."
+        title, body = _wiki_read_entry(entry)
+        dest = Path(VAULT_DIR) / "story" / f"wiki-{entry['slug']}.md"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(f"# Wiki: {title}\n<!-- Added from soyjakwiki.org via !wiki add -->\n\n{title}\n\n{body}\n", encoding="utf-8")
+        return f"Added **{title}** to vault `story/wiki-{entry['slug']}.md` ({len(body):,} chars) — loaded as canon from the next message. Remove with `!wiki remove {title}`."
+
+
+    def _wiki_added_text():
+        d = Path(VAULT_DIR) / "story"
+        files = sorted(d.glob("wiki-*.md")) if d.is_dir() else []
+        if not files:
+            return "No wiki articles in the vault yet. Browse with `!wiki list`."
+        return "Wiki articles currently in the vault:\n" + "\n".join(f"• {p.name[5:-3].replace('_', ' ')} (`{p.name}`)" for p in files)
+
+
+    def _wiki_remove(query):
+        d = Path(VAULT_DIR) / "story"
+        q = _wiki_norm(query)
+        exact = None
+        hits = []
+        for p in sorted(d.glob("wiki-*.md")):
+            slug = p.name[5:-3]
+            if _wiki_norm(slug) == q:
+                exact = p
+                break
+            if q in _wiki_norm(slug):
+                hits.append(p)
+        if exact is None and len(hits) != 1:
+            if hits:
+                return "Multiple matches:\n" + "\n".join(f"• {p.name}" for p in hits[:20])
+            return f"No vault wiki article matches '{query}'. See `!wiki added`."
+        target = exact or hits[0]
+        target.unlink()
+        return f"Removed `{target.name}` from the vault."
+
+
     @discord_bot.event
     async def on_message(new_msg: discord.Message) -> None:
         global last_task_time, _gm_fallback_streak
@@ -1745,6 +1968,57 @@ data:
                     await new_msg.reply(f"This chat is in **{_cur_mode}** mode. Switch with !mode rp or !mode normal (or /mode).")
             except Exception:
                 logging.exception("mode command failed")
+            return
+
+        _wiki_m = re.match(r"!wiki(?:\s+(\S+))?(?:\s+(.*))?$", new_msg.content.strip(), re.DOTALL)
+        if _wiki_m and (is_dm or in_vault_channel):
+            _sub = (_wiki_m.group(1) or "list").lower()
+            _rest = (_wiki_m.group(2) or "").strip()
+            if _sub in ("title", "size", "recent"):
+                _rest = (_sub + " " + _rest).strip()
+                _sub = "list"
+            try:
+                if _sub in ("list", "lists", "index"):
+                    _sort, _page = "title", 1
+                    for _tok in _rest.split():
+                        if _tok.lower() in ("title", "size", "recent"):
+                            _sort = _tok.lower()
+                        elif _tok.isdigit():
+                            _page = int(_tok)
+                    _out = await asyncio.to_thread(_wiki_list_text, _sort, _page, "")
+                elif _sub == "search":
+                    _page = 1
+                    _pm = re.match(r"^(.*?)\s+page\s+(\d+)$", _rest, re.I)
+                    if _pm:
+                        _rest, _page = _pm.group(1).strip(), int(_pm.group(2))
+                    _out = await asyncio.to_thread(_wiki_list_text, "title", _page, _rest) if _rest else "Usage: !wiki search <term>"
+                elif _sub == "show":
+                    _out = await asyncio.to_thread(_wiki_show_text, _rest) if _rest else "Usage: !wiki show <article title>"
+                elif _sub == "added":
+                    _out = await asyncio.to_thread(_wiki_added_text)
+                elif _sub in ("add", "remove"):
+                    _is_mod = is_dm
+                    if not _is_mod:
+                        _cfg = await asyncio.to_thread(get_config)
+                        _is_mod = _member_is_moderator(new_msg.author, _cfg)
+                    if not _is_mod:
+                        _out = "⚠️ Only moderators can change which wiki articles are in the vault. Browse freely with !wiki list / !wiki show."
+                    elif not _rest:
+                        _out = f"Usage: !wiki {_sub} <article title>"
+                    elif _sub == "add":
+                        _out = await asyncio.to_thread(_wiki_add, _rest)
+                    else:
+                        _out = await asyncio.to_thread(_wiki_remove, _rest)
+                else:
+                    _out = ("Usage: `!wiki list [title|size|recent] [page]` · `!wiki search <term> [page N]` · `!wiki show <title>` · "
+                            "`!wiki add <title>` (mods) · `!wiki added` · `!wiki remove <title>` (mods)")
+            except Exception:
+                logging.exception("wiki command failed")
+                _out = "⚠️ Wiki command failed — see bot logs."
+            try:
+                await new_msg.reply(_out[:1900])
+            except Exception:
+                pass
             return
 
         _cmd_parts = new_msg.content.strip().split(None, 1)
@@ -1847,7 +2121,11 @@ data:
 
         extra_headers = provider_config.get("extra_headers")
         extra_query = provider_config.get("extra_query")
-        extra_body = (provider_config.get("extra_body") or {}) | (model_parameters or {}) or None
+        extra_body = (provider_config.get("extra_body") or {}) | (model_parameters or {})
+        if provider == "vllm":
+            # Local Qwen loops and repeats verbatim without penalties.
+            extra_body = {"presence_penalty": 0.3, "frequency_penalty": 0.2} | extra_body
+        extra_body = extra_body or None
 
         max_text = config.get("max_text", 100000)
         max_images = config.get("max_images", 5)
@@ -2007,6 +2285,8 @@ data:
                              "one separately in full (own Results section per action, in posting order); never "
                              "merge actions and never summarize an action as history instead of ruling on it.").strip()
 
+        if system_prompt:
+            system_prompt = (system_prompt + "\n\nOUTPUT RULES (hard): Never output reasoning, analysis, chain-of-thought, or meta commentary about the request — only the final reply, with no thinking shown. Never repeat yourself: do not restate the user's message, do not repeat any sentence or paragraph from earlier in this reply or from your previous replies, and do not loop; say each thing once and advance or stop. Do not use fasces imagery/symbols or salutes unless the player explicitly asked about that exact emblem (at most one brief mention, never as decoration), and do not spam emojis or symbols (at most one custom emoji per reply).").strip()
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
 
