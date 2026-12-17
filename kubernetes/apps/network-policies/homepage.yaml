@@ -125,3 +125,70 @@ spec:
       ports:
         - protocol: TCP
           port: 8787
+    # In-cluster service widgets (config.yaml): use svc DNS instead of
+    # hairpinning via *.home.lab -> nodeIP:80. When Homepage runs on
+    # control (.66), pod->own-nodeIP:80 is refused (post-DNAT policy
+    # evaluation / local hostPort path), which broke the Seerr widget
+    # with ECONNREFUSED whenever DNS returned .66.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+      ports:
+        - protocol: TCP
+          port: 5055
+        - protocol: TCP
+          port: 8096
+        - protocol: TCP
+          port: 7878
+        - protocol: TCP
+          port: 8989
+        - protocol: TCP
+          port: 9696
+        - protocol: TCP
+          port: 8686
+        - protocol: TCP
+          port: 8265
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 3000
+        - protocol: TCP
+          port: 9090
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: downloaders
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 5030
+    # Self-ping via in-cluster Service (was homepage.home.lab hairpin)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-self
+  namespace: homepage
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+      ports:
+        - protocol: TCP
+          port: 3000
