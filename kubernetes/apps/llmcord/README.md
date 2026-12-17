@@ -160,6 +160,10 @@ Hand-writing story files is optional. The bot gathers context itself:
   bare `!note` with `.md`/`.txt` attachments saves the files into
   `story/` as canon and the acknowledgement lists the saved paths
   (bare `!note` with neither text nor files replies with usage).
+  Used as a Discord reply, `!note` also saves the message it replied
+  to (text, bot embed output, up to 8000 chars) into the same facts
+  entry, so replying `!note` to a bot adjudication stores that
+  action in the vault.
 - **Rescinding statements** — `!rescind exclude|delete|chat <text>`
   (listen channel or DM; case-insensitive substring, line-level;
   `!rescind list` shows active exclusions, `!unrescind exclude|chat
