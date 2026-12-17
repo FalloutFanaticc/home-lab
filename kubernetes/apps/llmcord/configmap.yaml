@@ -454,27 +454,49 @@ data:
     # Harmony/chat-template channel markers: analysis/commentary text before
     # the final channel is reasoning, never part of the reply.
     _HARMONY_ANALYSIS_RE = re.compile(
-        r"<\|channel\|>\s*(?:analysis|commentary|thought)\s*<\|message\|>.*?(?=<\|channel\|>\s*(?:final|answer)\s*<\|message\|>|$)",
+        r"<\|channel\|>\s*(?:analysis|commentary|thought)\s*(?:<\|message\|>)?.*?(?=<\|channel\|>\s*(?:final|answer)\s*(?:<\|message\|>)?|$)",
         re.S | re.I,
     )
-    _HARMONY_FINAL_RE = re.compile(r"<\|channel\|>\s*(?:final|answer)\s*<\|message\|>", re.I)
+    _HARMONY_FINAL_RE = re.compile(r"<\|channel\|>\s*(?:final|answer)\s*(?:<\|message\|>)?", re.I)
     # A leading Markdown heading like "## Thinking" is a reasoning section.
     _REASONING_HEADING_RE = re.compile(
         r"^\s{0,3}#{1,6}\s*(?:thinking|reasoning|analysis|thought process|scratchpad|internal monologue|chain of thought)\b[^\n]*\n?",
         re.I,
     )
+    # Reasoning sections and fenced/bracketed reasoning anywhere in the reply.
+    _REASONING_SECTION_HEAD_RE = re.compile(
+        r"(?im)^[ \t]{0,3}#{1,6}\s*(?:thinking|reasoning|thought process|scratchpad|internal monologue|chain of thought)\b[^\n]*$"
+    )
+    _ANY_HEADING_RE = re.compile(r"(?m)^[ \t]{0,3}(?:#{1,6}\s|\*\*[^*\n]+\*\*\s*$)")
+    _FENCED_THINK_RE = re.compile(r"```(?:thinking|reasoning|analysis)\b.*?```", re.S | re.I)
+    _BRACKET_THINK_RE = re.compile(
+        r"\[(?:thinking|reasoning|analysis)\].*?\[/(?:thinking|reasoning|analysis)\]", re.S | re.I
+    )
     _LEADING_REASONING_RE = re.compile(
         r"^\s*(?:"
-        r"(?:okay|ok|alright|well|hmm+)[,.!:]?\s"
-        r"|(?:let me|let's)\b"
-        r"|(?:i|we)\s+(?:need|should|must|have to|will|can|am going to|'m going to)\s+(?:to\s+)?"
-        r"(?:consider|decide|determine|answer|respond|adjudicate|analy[sz]e|check|read|handle|produce|write|format|include|avoid|ensure|make sure|look|use|keep)\b"
+        r"(?:okay|ok|alright|hmm+)[,.!:]?\s"
+        r"|(?:let me|let's|lets)\b"
+        r"|(?:i|we)\s+(?:need|should|must|have to|will|can|am going to|'m going to|'ll)\s+(?:to\s+)?"
+        r"(?:consider|decide|determine|answer|respond|adjudicate|analy[sz]e|check|read|handle|produce|write|format|include|avoid|ensure|make sure|look|use|keep|give|say|mention)\b"
         r"|(?:the|this)\s+(?:message|prompt|request|question)\b"
         r"|(?:the|this)\s+(?:user|player)\s+(?:is\s+)?(?:asking|wants|requesting|said|says|typed|sent|expects|probably|seems|might|wrote)\b"
-        r"|(?:thinking|reasoning|analysis|thought(?:\s+process)?|scratchpad|plan)\s*:"
+        r"|(?:thinking|reasoning|analysis|thought(?:\s+process)?|scratchpad|plan|chain of thought)\s*:"
+        r"|(?:first|second|third|next|then)[,:]?\s+(?:i|we|let)\b"
+        r"|(?:step|#)\s*\d+[:.)]?\s*(?:analy|identif|determin|consider|understand|read|check)"
         r"|(?:to\s+(?:answer|respond|adjudicate)|first,?\s|step\s*\d)"
         r"|(?:looking at|considering)\s+(?:the|this|that)\b"
         r"|as\s+(?:the\s+)?(?:gm|assistant|ai)\b"
+        r")", re.I)
+    # Narrower pattern for removing whole planning sentences anywhere in a
+    # reply (kept conservative so the chud voice isn't mistaken for reasoning).
+    _STRONG_META_RE = re.compile(
+        r"^\s*(?:"
+        r"(?:okay|ok|alright|hmm+)[,.!:]?\s+(?:let me|i need to|i should|i will|i'll|we need to|we should|let's)"
+        r"|(?:let me|let's)\s+(?:think|see|check|look|analy[sz]e|consider|figure|decide)"
+        r"|(?:thinking|reasoning|analysis|thought process|chain of thought)\s*:"
+        r"|(?:the|this)\s+(?:user|player)\s+(?:is\s+)?(?:asking|wants|requested|said)"
+        r"|(?:i|we)\s+(?:need|should|must)\s+(?:to\s+)?(?:answer|respond|adjudicate|analy[sz]e|decide|consider|produce|write|format)"
+        r"|(?:i|we)\s+will\s+(?:now\s+)?(?:answer|respond|adjudicate|write|produce)"
         r")", re.I)
     _FASCES_WORD_RE = re.compile(r"\bfasces\b", re.I)
 
@@ -503,10 +525,27 @@ data:
         # analysis channels, and a leading Markdown reasoning heading.
         t = _HARMONY_ANALYSIS_RE.sub("", text or "")
         t = _HARMONY_FINAL_RE.sub("", t)
+        t = _FENCED_THINK_RE.sub("", t)
+        t = _BRACKET_THINK_RE.sub("", t)
         t = _THINK_BLOCK_RE.sub("", t)
         t = _OPEN_THINK_RE.sub("", t)
         t = _CLOSE_THINK_RE.sub("", t)
+        t = _strip_reasoning_sections(t)
         return _REASONING_HEADING_RE.sub("", t.lstrip("\n"), count=1)
+
+
+    def _strip_reasoning_sections(text):
+        # Remove a Markdown reasoning section ("## Thinking" / "## Reasoning")
+        # up to the next heading (or the end), wherever it appears.
+        t = text or ""
+        while True:
+            m = _REASONING_SECTION_HEAD_RE.search(t)
+            if not m:
+                return t
+            rest = t[m.end():]
+            nxt = _ANY_HEADING_RE.search(rest)
+            end = m.end() + (nxt.start() if nxt else len(rest))
+            t = (t[:m.start()] + t[end:]).strip("\n")
 
 
     def _looks_like_meta_reasoning(para):
@@ -517,9 +556,19 @@ data:
 
 
     def strip_leading_reasoning(text):
-        # Drop leading meta-reasoning paragraphs emitted without tags
-        # (the model planning aloud about the request before answering).
-        t = text or ""
+        # Drop leading meta-reasoning emitted without tags (the model
+        # planning aloud about the request before answering). Handles both
+        # separate paragraphs and one continuous paragraph of planning
+        # sentences ("Okay, let me... The action is... I need to...").
+        t = (text or "").lstrip()
+        for _ in range(12):
+            m = re.match(r"(.+?(?:[.!?](?=\s|$)|:))\s+", t, re.S)
+            if not m:
+                break
+            sentence = m.group(1)
+            if "\n\n" in sentence or not _looks_like_meta_reasoning(sentence):
+                break
+            t = t[m.end():].lstrip()
         for _ in range(4):
             head, sep, rest = t.partition("\n\n")
             if not sep or not rest.strip():
@@ -529,6 +578,20 @@ data:
                 continue
             return t
         return t
+
+
+    def _strip_strong_meta(text):
+        # Remove complete planning sentences from anywhere in a reply.
+        sentences = re.split(r"(?<=[.!?])\s+", text or "")
+        kept = [s for s in sentences if s.strip() and not _STRONG_META_RE.match(s.strip())]
+        return " ".join(s.strip() for s in kept).strip()
+
+
+    def _meta_ratio(text):
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", " ".join((text or "").split())) if s.strip()]
+        if not sentences:
+            return 0.0
+        return sum(1 for s in sentences if _STRONG_META_RE.match(s)) / len(sentences)
 
 
     def dedupe_repeated_blocks(text):
@@ -820,6 +883,8 @@ data:
             return True
         if _looks_like_meta_reasoning(_first_block(text)):
             return True
+        if len(text or "") > 200 and _meta_ratio(text) > 0.5:
+            return True
         if is_question:
             return False
         t = text or ""
@@ -958,6 +1023,8 @@ data:
         covers_nothing = any(p in low for p in ("doesn't cover", "does not cover", "no article", "wiki doesn't have"))
         if _looks_like_refusal(t) and not covers_nothing:
             return "refusal"
+        if len(t) > 200 and _meta_ratio(t) > 0.5:
+            return "reasoning"
         first = _first_block(t)
         if _sentence_count(first) > 2 or len(first) > 320:
             return "title-too-long"
@@ -969,9 +1036,14 @@ data:
 
 
     def _chud_repair(text, source=""):
-        t = (text or "").strip()
+        original = (text or "").strip()
+        stripped = _strip_strong_meta(original)
+        t = stripped if len(stripped.split()) >= 12 else original
         title = _best_wiki_title(source)
         problem = _chud_reply_problem(t, source)
+        if problem == "reasoning":
+            return ((f'**"{title}"**\n\n' if title else "")
+                    + "Couldn't get a clean take out of the wiki on that one. Ask again with a name or term.")
         capped = _cap_sentences(_first_block(t)) or (f'**"{title}"**' if title else "**Wiki**")
         rest = _rest_after_first_block(t)
         if problem == "paste":
@@ -1010,6 +1082,14 @@ data:
         # A real adjudication marker at the start of a line (heading/bold),
         # not a planning sentence that merely mentions the word "results".
         return bool(_GM_LINE_MARKER_RE.search(text or ""))
+
+
+    def _cut_to_gm_answer(text):
+        # RP display: anything before the first real adjudication marker is
+        # preamble/reasoning, never part of the ruling.
+        t = text or ""
+        m = _GM_LINE_MARKER_RE.search(t)
+        return t[m.start():].lstrip() if m and m.start() > 0 else t
 
 
     def _looks_like_pure_reasoning(text) -> bool:
@@ -2832,6 +2912,12 @@ data:
         extra_headers = provider_config.get("extra_headers")
         extra_query = provider_config.get("extra_query")
         extra_body = (provider_config.get("extra_body") or {}) | (model_parameters or {})
+        if provider == "openrouter":
+            # Ask OpenRouter not to return reasoning tokens at all (they are
+            # never displayed); a model entry can still opt out with exclude: false.
+            _reasoning = dict(extra_body.get("reasoning") or {})
+            _reasoning.setdefault("exclude", True)
+            extra_body["reasoning"] = _reasoning
         if provider == "vllm":
             # Local Qwen loops and repeats verbatim without penalties.
             extra_body = {"presence_penalty": 0.3, "frequency_penalty": 0.2} | extra_body
@@ -3087,6 +3173,8 @@ data:
 
                         if start_next_msg or ready_to_edit or is_final_edit:
                             _cleaned_current = clean_response_text(response_contents[-1], response_emoji_by_name)
+                            if _channel_mode == "rp":
+                                _cleaned_current = _cut_to_gm_answer(_cleaned_current)
                             _accumulated = sum(len(c) for c in response_contents)
                             if should_display_reply(display_started, _accumulated, is_final_edit, "".join(response_contents), mode=_channel_mode, allow_stream=(_channel_mode == "rp")):
                                 display_started = True
@@ -3133,7 +3221,9 @@ data:
             if not _retry_text:
                 logging.warning("text-only retry produced nothing; retrying with trimmed prompt (system + latest user only)")
                 try:
-                    _trim_sys = NORMAL_SYSTEM_PROMPT if _channel_mode == "normal" else (config.get("system_prompt") or "")
+                    _trim_sys = (NORMAL_SYSTEM_PROMPT if _channel_mode == "normal"
+                                 else CHUD_SYSTEM_PROMPT if _channel_mode == "chud"
+                                 else (config.get("system_prompt") or ""))
                     _resp2 = await openai_client.chat.completions.create(
                         model=model,
                         messages=[dict(role="system", content=_trim_sys), dict(role="user", content=_latest_user_text)],
@@ -3152,6 +3242,8 @@ data:
         # in place only if the guard produces a replacement.
         async def _show_reply_text(text):
             cleaned = clean_response_text(text, response_emoji_by_name)
+            if _channel_mode == "rp":
+                cleaned = _cut_to_gm_answer(cleaned)
             chunks = [cleaned[i:i + max_message_length] for i in range(0, len(cleaned), max_message_length)] or [""]
             orig_count = len(response_msgs)
             for idx, chunk in enumerate(chunks):
@@ -3348,7 +3440,10 @@ data:
                     logging.exception("failed to display generation-error notice")
 
         sticker_names = extract_sticker_names("".join(response_contents))
-        cleaned_response_contents = [clean_response_text(c, response_emoji_by_name) for c in response_contents]
+        cleaned_response_contents = [
+            _cut_to_gm_answer(clean_response_text(c, response_emoji_by_name)) if _channel_mode == "rp" else clean_response_text(c, response_emoji_by_name)
+            for c in response_contents
+        ]
 
         for response_msg in response_msgs:
             msg_nodes[response_msg.id].text = "".join(cleaned_response_contents)
