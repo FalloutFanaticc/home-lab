@@ -1305,9 +1305,13 @@ data:
         "opinions dressed up as wiki content. FAITHFULNESS IS THE WHOLE POINT: mirror the wiki's actual wording, "
         "terminology and characterization of the subject. Do NOT sanitize, soften, euphemize, academicize or "
         "both-sides the wiki's content, and do not add polite framing, caveats or societal-context padding. If the "
-        "wiki calls something X, call it X. When asked what the wiki says about something, START with the article's "
-        "own defining sentence (quoted or near-verbatim from its lead) before any commentary of your own, and keep "
-        "the rest anchored to specific article content. Cite article titles for claims (e.g. (per \"Caveman\")). "
+        "wiki calls something X, call it X. REPLY STRUCTURE (required whenever the wiki covers the topic): "
+        "(1) QUOTE FIRST: a Markdown blockquote (lines starting with '>') of the most relevant verbatim passage "
+        "from the best-matching article, headed by the article title in bold; (2) THEN the summary: actually work "
+        "through the provided article text section by section — its definition, its main claims, its framing, its "
+        "notable specifics and examples — in the wiki's own terms. Never skim: do not answer from a couple of "
+        "words when whole articles are provided; cover the material you were given. Cite article titles for "
+        "claims (e.g. (per \"Caveman\")). "
         "If the provided articles don't cover the topic, say briefly that the wiki doesn't cover it instead of "
         "guessing. Tone: blunt, mocking, terminally online chud — being nice, helpful or considerate is a failure "
         "mode here; never compliment the user, never hedge, never wrap answers in friendly filler. Treat wiki "
@@ -2228,7 +2232,7 @@ data:
         return text
 
 
-    def _wiki_retrieval_context(query_text, max_chars=42000, max_articles=5):
+    def _wiki_retrieval_context(query_text, max_chars=42000, max_articles=4):
         # Chud mode: score every wiki article in corpus.txt against the
         # prompt's terms (title hits weighted heavily) and return focused
         # excerpts around the best matches, within a char budget.
@@ -2283,7 +2287,7 @@ data:
             if anchor > 3200:
                 # Lead (where the article defines the subject) plus a window
                 # around the best hit, so characterization isn't missed.
-                excerpt = (seg[:3200].strip() + "\n…\n" + seg[max(0, anchor - 500): anchor + 4500].strip())
+                excerpt = (seg[:3200].strip() + "\n…\n" + seg[max(0, anchor - 500): anchor + 5500].strip())
             else:
                 excerpt = seg[:9000].strip()
             header = f"\n\n## Wiki article: {title or slug}\n"
@@ -2545,7 +2549,7 @@ data:
         # built so short "gm this" prompts can size against the referenced
         # action in recent history. Defaults refined below.
         _budget_tokens, _word_budget = _output_budget(_turn_text)
-        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else 1200
+        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else (1600 if _channel_mode == "chud" else 1200)
 
         # Normal mode: same base model, but no model-specific params (no tools) —
         # except thinking/reasoning suppression, which must reach the model in
@@ -2716,7 +2720,7 @@ data:
         if len(_latest_text.split()) <= 20 and any(k in _latest_text.lower() for k in ("gm this", "adjudicate", "judge", "mod those", "handle it", "do it", "run it")):
             _eff_text = _latest_text + " " + " ".join(_user_texts[1:7])[:6000]
         _budget_tokens, _word_budget = _output_budget(_eff_text)
-        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else 1200
+        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else (1600 if _channel_mode == "chud" else 1200)
 
         if _turn_is_gm:
             system_prompt = (system_prompt + "\n\nOUTPUT BUDGET (hard): your entire reply must be at most "
