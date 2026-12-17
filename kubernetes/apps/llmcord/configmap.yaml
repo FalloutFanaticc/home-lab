@@ -873,6 +873,16 @@ data:
         return t.endswith("?") or bool(_QUESTION_START_RE.match(t))
 
 
+    _FULL_ARTICLE_RE = re.compile(
+        r"(?i)\b(?:full|entire|whole)\s+article\b|\bpaste\b|\bverbatim\b|\bquote\b|\bshow me\b|\braw text\b|\bwall of text\b"
+    )
+
+
+    def _wants_full_article(text) -> bool:
+        # Explicit request for the raw/full text: the anti-paste guard steps aside.
+        return bool(_FULL_ARTICLE_RE.search(text or ""))
+
+
     def _gm_needs_continuity_retry(text, is_question=False) -> bool:
         # A refusal always fails. A reasoning-only draft always fails. Action
         # turns must carry a real v2 structure (line-start markers), and a
@@ -983,7 +993,7 @@ data:
         return len([s for s in re.split(r"(?<=[.!?])\s+", " ".join((text or "").split())) if s.strip()])
 
 
-    def _cap_sentences(text, max_sentences=2, max_chars=320):
+    def _cap_sentences(text, max_sentences=2, max_chars=300):
         t = " ".join((text or "").split())
         if not t:
             return ""
@@ -991,6 +1001,17 @@ data:
         if len(out) > max_chars:
             out = out[:max_chars].rsplit(" ", 1)[0].rstrip(",;: ") + "…"
         return out
+
+
+    def _truncate_sentences(text, max_chars):
+        t = (text or "").strip()
+        if len(t) <= max_chars:
+            return t
+        cut = t[:max_chars]
+        idx = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "), cut.rfind("\n"))
+        if idx < max_chars // 2:
+            idx = cut.rfind(" ")
+        return cut[:idx].rstrip(" ,;:") + " …"
 
 
     def _word_shingles(text, n=8):
@@ -1006,6 +1027,15 @@ data:
         if not source_shingles:
             return 0.0
         return sum(1 for s in reply_shingles if s in source_shingles) / len(reply_shingles)
+
+
+    def _looks_like_paste(reply, source):
+        # Mostly-verbatim copy of the supplied context: strict 8-word shingles
+        # catch straight dumps, looser 6-word shingles catch lightly edited ones.
+        if len(reply or "") <= 700:
+            return False
+        return (_verbatim_overlap_ratio(reply, source, 8) > 0.35
+                or _verbatim_overlap_ratio(reply, source, 6) > 0.55)
 
 
     def _best_wiki_title(source):
@@ -1030,9 +1060,15 @@ data:
             return "title-too-long"
         if not covers_nothing and len(_rest_after_first_block(t).split()) < 12:
             return "no-response"
-        if len(t) > 700 and _verbatim_overlap_ratio(t, source) > 0.5:
+        if _looks_like_paste(t, source):
             return "paste"
+        if len(t) > 1800:
+            return "too-long"
         return None
+
+
+    def _chud_short(title, line):
+        return ((f'**"{title}"**\n\n' if title else "") + line).strip()
 
 
     def _chud_repair(text, source=""):
@@ -1042,8 +1078,7 @@ data:
         title = _best_wiki_title(source)
         problem = _chud_reply_problem(t, source)
         if problem == "reasoning":
-            return ((f'**"{title}"**\n\n' if title else "")
-                    + "Couldn't get a clean take out of the wiki on that one. Ask again with a name or term.")
+            return _chud_short(title, "Couldn't get a clean take out of the wiki on that one. Ask again with a name or term.")
         capped = _cap_sentences(_first_block(t)) or (f'**"{title}"**' if title else "**Wiki**")
         rest = _rest_after_first_block(t)
         if problem == "paste":
@@ -1052,9 +1087,14 @@ data:
         elif problem == "refusal":
             rest = ("The wiki doesn't have a clean answer for that one. Try a name or term that "
                     "actually appears in an article.")
+        elif problem == "too-long":
+            rest = _truncate_sentences(rest, 900)
         elif not rest:
             rest = "The wiki covers it above; ask a narrower question for the specifics."
-        return (capped + "\n\n" + rest).strip()
+        candidate = (capped + "\n\n" + rest).strip()
+        if _chud_reply_problem(candidate, source):
+            return _chud_short(title, "That's the gist the wiki gives. Ask about a specific part if you want more.")
+        return candidate
 
 
     def _output_budget(prompt_text):
@@ -1621,8 +1661,8 @@ data:
     CHUD_SYSTEM_PROMPT = (
         "You are in CHUD mode in a Discord chat. Every reply must be grounded solely in the Soyjak wiki articles "
         "provided in this prompt — never RP canon, never general knowledge, never invented facts, never your own "
-        "opinions dressed up as wiki content. FAITHFULNESS IS THE WHOLE POINT: mirror the wiki's actual wording, "
-        "terminology and characterization of the subject. Do NOT sanitize, soften, euphemize, academicize or "
+        "opinions dressed up as wiki content. FAITHFULNESS IS THE WHOLE POINT: use the wiki's actual terminology "
+        "and characterization of the subject, but write the reply in your own words. Do NOT sanitize, soften, euphemize, academicize or "
         "both-sides the wiki's content, and do not add polite framing, caveats or societal-context padding. If the "
         "wiki calls something X, call it X. REPLY STRUCTURE (required whenever the wiki covers the topic): "
         "(1) TITLE: a short verbatim quote of at most two sentences from the best-matching article, as a Markdown "
@@ -1632,8 +1672,8 @@ data:
         "article's definition, main claims, notable specifics and examples. Never copy more than two consecutive "
         "sentences from the article; paraphrase everything after the title. Do not analyze the quote itself and do "
         "not say what the quote says — the quote is decoration, your response is the point. Before answering, "
-        "work through the ENTIRE provided article text (all sections, not just the lead). Never skim: do not "
-        "answer from a couple of words when whole articles are provided. Cite article titles for claims "
+        "work through the ENTIRE provided article text (all sections, not just the lead) before writing, then "
+        "answer briefly from it: never skim, and never repeat the article back. Cite article titles for claims "
         "(e.g. (per \"Caveman\")). "
         "If the provided articles don't cover the topic, say briefly that the wiki doesn't cover it instead of "
         "guessing. Tone: OFFENSIVE BY DESIGN, the opposite of the neutral assistant modes. Be crude, insulting, "
@@ -2560,7 +2600,7 @@ data:
         return text
 
 
-    def _wiki_retrieval_context(query_text, max_chars=42000, max_articles=4):
+    def _wiki_retrieval_context(query_text, max_chars=30000, max_articles=3):
         # Chud mode: score every wiki article in corpus.txt against the
         # prompt's terms (title hits weighted heavily) and return focused
         # excerpts around the best matches, within a char budget.
@@ -2898,7 +2938,7 @@ data:
         # built so short "gm this" prompts can size against the referenced
         # action in recent history. Defaults refined below.
         _budget_tokens, _word_budget = _output_budget(_turn_text)
-        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else (1600 if _channel_mode == "chud" else 1200)
+        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else (800 if _channel_mode == "chud" else 600)
 
         # Normal mode: same base model, but no model-specific params (no tools) —
         # except thinking/reasoning suppression, which must reach the model in
@@ -3035,15 +3075,18 @@ data:
             )
             system_prompt = (system_prompt + "\n\n" + vault_header + story_context).strip()
 
-        elif not _turn_is_gm and _channel_mode != "chud" and (normal_context := load_story_context(channel_id=new_msg.channel.id, vault_dir=NORMAL_VAULT_DIR)):
-            system_prompt = (system_prompt + "\n\nNormal-vault files (normal-mode memory/canon: facts saved with !note in normal chats and wiki articles added with !wiki add; later !note entries supersede earlier conflicting ones):\n" + normal_context).strip()
+        _normal_ctx = ""
+        if not _turn_is_gm and _channel_mode != "chud":
+            _normal_ctx = load_story_context(channel_id=new_msg.channel.id, vault_dir=NORMAL_VAULT_DIR)
+            if _normal_ctx:
+                system_prompt = (system_prompt + "\n\nNormal-vault files (normal-mode memory/canon: facts saved with !note in normal chats and wiki articles added with !wiki add; later !note entries supersede earlier conflicting ones). Wiki articles here are reference material: answer from them in your own words and quote at most a short passage:\n" + _normal_ctx).strip()
 
         if _channel_mode == "chud":
             _q_texts = [m.get("content") for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)]
             _q_text = "\n".join(_q_texts[:3])[:3000] or _turn_text
             _wiki_ctx = await asyncio.to_thread(_wiki_retrieval_context, _q_text)
             if _wiki_ctx:
-                system_prompt = (system_prompt + "\n\nWIKI RETRIEVAL (authoritative and sole source for this reply — mirror these articles' actual wording and characterization exactly; do not sanitize, soften or add polite framing; cite their titles):\n" + _wiki_ctx).strip()
+                system_prompt = (system_prompt + "\n\nWIKI RETRIEVAL (authoritative and sole source for this reply — use their terminology, but write the response in your own words and never paste article text beyond the short title quote; do not sanitize, soften or add polite framing; cite their titles):\n" + _wiki_ctx).strip()
             else:
                 system_prompt = (system_prompt + "\n\nWIKI RETRIEVAL: no wiki articles matched this prompt's terms. Say briefly that the wiki doesn't cover it instead of guessing — do not invent facts.").strip()
 
@@ -3075,7 +3118,7 @@ data:
         if len(_latest_text.split()) <= 20 and any(k in _latest_text.lower() for k in ("gm this", "adjudicate", "judge", "mod those", "handle it", "do it", "run it")):
             _eff_text = _latest_text + " " + " ".join(_user_texts[1:7])[:6000]
         _budget_tokens, _word_budget = _output_budget(_eff_text)
-        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else (1600 if _channel_mode == "chud" else 1200)
+        _gm_max_tokens = _budget_tokens if _channel_mode == "rp" else (800 if _channel_mode == "chud" else 600)
 
         if _turn_is_gm:
             system_prompt = (system_prompt + "\n\nOUTPUT BUDGET (hard): your entire reply must be at most "
@@ -3097,6 +3140,10 @@ data:
 
         if system_prompt:
             system_prompt = (system_prompt + "\n\nOUTPUT RULES (hard): Never output reasoning, analysis, chain-of-thought, or meta commentary about the request — only the final reply, with no thinking shown. Never repeat yourself: do not restate the user's message, do not repeat any sentence or paragraph from earlier in this reply or from your previous replies, and do not loop; say each thing once and advance or stop. Do not use fasces imagery/symbols or salutes unless the player explicitly asked about that exact emblem (at most one brief mention, never as decoration), and do not spam emojis or symbols (at most one custom emoji per reply).").strip()
+        if _channel_mode == "chud":
+            system_prompt = (system_prompt + "\n\nCHUD OUTPUT RULES (hard, last word): at most 180 words. One title quote of at most two sentences, then your own take. Never paste article sections or the whole article; no long lists, no section-by-section recap, no repeated points. If you are about to write more than a few paragraphs, stop and give the gist instead.").strip()
+        elif _channel_mode == "normal":
+            system_prompt = (system_prompt + "\n\nNORMAL OUTPUT RULES (hard, last word): at most 200 words unless the user explicitly asks for a long or full text. Wiki articles in the normal vault are reference material: summarize or quote one short passage, never dump the file. No preamble, no restating the question, no meta commentary.").strip()
         if system_prompt:
             messages.append(dict(role="system", content=system_prompt))
 
@@ -3133,7 +3180,7 @@ data:
         display_started = False
 
         try:
-            async with new_msg.channel.typing():
+            async with new_msg.channel.typing(), asyncio.timeout(300):
                 async for chunk in await openai_client.chat.completions.create(**openai_kwargs):
                     if finish_reason != None:
                         break
@@ -3264,7 +3311,12 @@ data:
             # format instruction, then a deterministic repair (cap the title
             # quote at two sentences, replace pasted article text).
             if _channel_mode == "chud":
-                _wiki_source = _wiki_ctx or ""
+                # Compare against the retrieved articles AND recent conversation
+                # text, so re-pasting an article from an earlier turn is caught too.
+                _hist_source = "\n".join(
+                    c for m in messages[1:] for c in [m.get("content")] if isinstance(c, str)
+                )[:60000]
+                _wiki_source = ((_wiki_ctx or "") + "\n" + _hist_source).strip()
                 _chud_problem = _chud_reply_problem(_raw_reply, _wiki_source)
                 if _chud_problem:
                     logging.warning(f"CHUD reply failed format guard ({_chud_problem}); retrying with format instruction")
@@ -3291,6 +3343,36 @@ data:
                         _raw_reply = _chud_text
                     else:
                         _raw_reply = _chud_repair(_chud_text or _raw_reply, _wiki_source)
+                    response_contents = [_raw_reply]
+            # Normal mode: same anti-paste/length safety net (unless the user
+            # explicitly asked for the full text).
+            if _channel_mode == "normal" and not _wants_full_article(_strip_mention_prefix(_latest_text)):
+                if _normal_ctx and _looks_like_paste(_raw_reply, _normal_ctx):
+                    logging.warning("NORMAL reply is mostly copied vault text; retrying concisely")
+                    _normal_instruction = (
+                        "CONCISE INSTRUCTION: Answer in your own words in at most 150 words. Do not paste the "
+                        "vault file or long verbatim passages; summarize the relevant points and quote at most "
+                        "one short passage."
+                    )
+                    _normal_kwargs = dict(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body)
+                    _normal_kwargs["max_tokens"] = min(_gm_max_tokens, 400)
+                    try:
+                        _normal_messages = [dict(m) for m in messages[::-1]]
+                        _normal_messages.append(dict(role="system", content=_normal_instruction))
+                        _normal_messages.append(dict(role="user", content="(Answer my last message concisely, in your own words.)"))
+                        _normal_resp = await openai_client.chat.completions.create(
+                            model=model, messages=_normal_messages, stream=False, **_normal_kwargs)
+                        _normal_text = (_normal_resp.choices[0].message.content or "").strip() if _normal_resp.choices else ""
+                    except Exception:
+                        logging.exception("normal-mode concise retry failed")
+                        _normal_text = ""
+                    if _normal_text and not _looks_like_paste(_normal_text, _normal_ctx):
+                        _raw_reply = _normal_text
+                    else:
+                        _raw_reply = _truncate_sentences(_raw_reply, 700)
+                    response_contents = [_raw_reply]
+                elif len(_raw_reply) > 1600:
+                    _raw_reply = _truncate_sentences(_raw_reply, 1400)
                     response_contents = [_raw_reply]
             # Truncation continuation (same model, no judge): if the reply was
             # cut off by the token cap or never reached its Summary, continue
