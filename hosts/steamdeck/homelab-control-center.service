@@ -36,7 +36,7 @@ ExecStart=/usr/bin/cage -s -d -- /usr/bin/chromium \
   --disable-features=Translate,MediaRouter,OptimizationHints \
   --window-size=1280,800 --window-position=0,0 \
   --enable-logging=stderr --v=0 \
-  http://grafana.home.lab/
+  http://grafana-kiosk.home.lab/
 Restart=always
 RestartSec=3
 NoNewPrivileges=yes

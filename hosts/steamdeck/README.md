@@ -7,8 +7,8 @@ Steam Deck hardware running Proxmox VE 9.3.1, third cluster member
 
 A single-purpose **Grafana kiosk** runs on tty1: cage (tiny wlroots
 Wayland compositor) + Chromium in `--kiosk` mode pointing only at
-`http://grafana.home.lab/` (Grafana has no `websecure` IngressRoute; use
-HTTP). The panel's native 800x1280 portrait output is rotated 270° to a
+`http://grafana-kiosk.home.lab/` (a forward-auth-exempt, read-only route;
+the main `grafana.home.lab` is behind Authentik SSO). The panel's native 800x1280 portrait output is rotated 270° to a
 landscape 1280x800 area after every start.
 
 - Service: `hosts/steamdeck/homelab-control-center.service` →

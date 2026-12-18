@@ -7,21 +7,33 @@ spec:
   entryPoints:
     - web
   routes:
-    # Steamdeck Grafana kiosk (cage + chromium on tty1 of the Proxmox
-    # host 192.168.0.74): it relies on Grafana anonymous Viewer and has
-    # nobody to complete an SSO login, so its source IP skips forward
-    # auth. Everything else still authenticates.
-    - kind: Rule
-      match: Host(`grafana.home.lab`) && ClientIP(`192.168.0.74`)
-      priority: 200
-      services:
-        - name: grafana
-          port: 3000
-          passHostHeader: true
     - kind: Rule
       match: Host(`grafana.home.lab`)
       middlewares:
         - name: authentik-forwardauth
+      services:
+        - name: grafana
+          port: 3000
+          passHostHeader: true
+---
+# Read-only kiosk endpoint for the steamdeck tty1 display (cage +
+# chromium on the Proxmox host 192.168.0.74). It is deliberately exempt
+# from forward auth because nobody is present to complete an SSO login;
+# Grafana runs with anonymous Viewer enabled, so this only exposes
+# dashboards read-only. Admin access stays on grafana.home.lab behind
+# Authentik. A ClientIP exemption is impossible here: svclb masquerades
+# LAN clients to the svclb pod IP before Traefik sees them.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: grafana-kiosk
+  namespace: monitoring
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`grafana-kiosk.home.lab`)
       services:
         - name: grafana
           port: 3000
