@@ -18,6 +18,11 @@ spec:
     - websecure
   tls:
     certResolver: le
+    # DuckDNS only serves the ACME TXT record at the registered domain
+    # (_acme-challenge.fanaticc.duckdns.org), so per-host certs for
+    # sub-subdomains can never validate. Request the wildcard instead.
+    domains:
+      - main: "*.fanaticc.duckdns.org"
   routes:
     # Login/flow endpoints get the stricter brute-force rate limit.
     - kind: Rule

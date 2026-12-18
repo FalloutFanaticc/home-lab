@@ -197,6 +197,10 @@ spec:
     - websecure
   tls:
     certResolver: le
+    # Wildcard: DuckDNS cannot serve the TXT record for a per-host
+    # challenge on a sub-subdomain (see infrastructure/authentik).
+    domains:
+      - main: "*.fanaticc.duckdns.org"
   routes:
     - kind: Rule
       match: Host(`jellyfin.fanaticc.duckdns.org`) && (PathPrefix(`/emby/Users/Authenticate`) || PathPrefix(`/Users/Authenticate`))
