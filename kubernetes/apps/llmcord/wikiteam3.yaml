@@ -1,290 +1,188 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: wiki-archive
-  namespace: llmcord
-  labels:
-    app.kubernetes.io/name: wikiteam3
-    app.kubernetes.io/part-of: personal
+    name: wiki-archive
+    namespace: llmcord
+    labels:
+        app.kubernetes.io/name: wikiteam3
+        app.kubernetes.io/part-of: personal
 spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: nfs-kubernetes
-  resources:
-    requests:
-      storage: 20Gi
+    accessModes:
+        - ReadWriteOnce
+    storageClassName: nfs-kubernetes
+    resources:
+        requests:
+            storage: 20Gi
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBNVFNid2c0OVY4d0I2S1g2
+            aGVIbVRYWldSNWZKanFJUlNRRUlqM2ZTZ3owCnB3RUpSV0diSC9rLzVGVXdPMGp5
+            RExSdmFjeHZwRXB5aWlKYVJSMWgrSHcKLS0tIE55MFc2SUE3ZWdhRjFFWEJ4OWE1
+            Mk8zVWVvaDJpYjVJZlE5WDlWNlBneTAKhANm96+ax0SHdcJtqCPSUwvQnpXuY7mU
+            nPce6EXYZieB1E0uYiwtNurETZ1O7YOQC7ju1wuSuxbzSIG12/BFnQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1n5qgpdmg936maepsgldpshfhcw2wdqh6hpjjwd7f0rmvr5p4huzs0qcu83
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-18T02:58:14Z"
+    mac: ENC[AES256_GCM,data:x35dbYEmyMjN6GtC7ZqeleAtuffHRq8gDTVCuP/Cm2CCDDHgq1QZWEJatVUlgVQwu6iqEqCUmUGO634usZFsQjHmTOXiQ3HSLMXgfCwaQ/mAMSBkf6YkeJrZwI1m+XySZLDofIesuRvnv687YBDofHemMTxeqkGBzRwti71NgEo=,iv:OV3A9kseHrv1csOzRIBuivwNwQCGxxfgANAW0nGn+Hg=,tag:Hbr98qdwB+tGmZbi0E7Bdw==,type:str]
+    version: 3.13.3
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: wikiteam3-target
-  namespace: llmcord
-  labels:
-    app.kubernetes.io/name: wikiteam3
-    app.kubernetes.io/part-of: personal
+    name: wikiteam3-target
+    namespace: llmcord
+    labels:
+        app.kubernetes.io/name: wikiteam3
+        app.kubernetes.io/part-of: personal
 data:
-  # MediaWiki to archive. Output stays on the wiki-archive PVC only —
-  # do NOT copy into the llmcord vault/LLM context without operator say-so.
-  wiki-url: "https://soyjakwiki.org"
+    #ENC[AES256_GCM,data:uYLp0LR55BmUbFZ6qlcS3OLJuq1q9y1/tHjkUo7tsCVDoHxj4zgku48zeO5e9HcZudYXwE9w0Bn98cAqQPNnisbaFzg=,iv:Q8mtK5pFGjbO5dtEgngGpvWheM5xWotAEtvAPlAdr2k=,tag:Obd/9uo5m53TFfDbRSPkjg==,type:comment]
+    #ENC[AES256_GCM,data:Y00uZjETCP5n1pMXrJhLH7jCoabp2LgQsTFGpHqoeOh5EQe0Gy/cpr1IhrEB9k2RMdh3/yCVNGYSIgjXQk9pWVG+ajzcGL55,iv:Xx+vbqGS1flFsh0v0GrEwJjE6v3+HQUvU5vbxPbT6To=,tag:hR2OqKbIf3BSHylLhm2Wqw==,type:comment]
+    wiki-url: ENC[AES256_GCM,data:y8XzJXVxplKANHQDZARQNZDR2RcLFg==,iv:ZcsxhvabvO7Gj3Kr053qpeQuw65+qUScMsDW8bwkG9w=,tag:OT4DVse2Zee0yeJE8AVX4Q==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBNVFNid2c0OVY4d0I2S1g2
+            aGVIbVRYWldSNWZKanFJUlNRRUlqM2ZTZ3owCnB3RUpSV0diSC9rLzVGVXdPMGp5
+            RExSdmFjeHZwRXB5aWlKYVJSMWgrSHcKLS0tIE55MFc2SUE3ZWdhRjFFWEJ4OWE1
+            Mk8zVWVvaDJpYjVJZlE5WDlWNlBneTAKhANm96+ax0SHdcJtqCPSUwvQnpXuY7mU
+            nPce6EXYZieB1E0uYiwtNurETZ1O7YOQC7ju1wuSuxbzSIG12/BFnQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1n5qgpdmg936maepsgldpshfhcw2wdqh6hpjjwd7f0rmvr5p4huzs0qcu83
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-18T02:58:14Z"
+    mac: ENC[AES256_GCM,data:x35dbYEmyMjN6GtC7ZqeleAtuffHRq8gDTVCuP/Cm2CCDDHgq1QZWEJatVUlgVQwu6iqEqCUmUGO634usZFsQjHmTOXiQ3HSLMXgfCwaQ/mAMSBkf6YkeJrZwI1m+XySZLDofIesuRvnv687YBDofHemMTxeqkGBzRwti71NgEo=,iv:OV3A9kseHrv1csOzRIBuivwNwQCGxxfgANAW0nGn+Hg=,tag:Hbr98qdwB+tGmZbi0E7Bdw==,type:str]
+    version: 3.13.3
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: wikiteam3-converter
-  namespace: llmcord
-  labels:
-    app.kubernetes.io/name: wikiteam3
-    app.kubernetes.io/part-of: personal
+    name: wikiteam3-converter
+    namespace: llmcord
+    labels:
+        app.kubernetes.io/name: wikiteam3
+        app.kubernetes.io/part-of: personal
 data:
-  convert.py: |
-    import html
-    import re
-    import sys
-    import xml.etree.ElementTree as ET
-    from pathlib import Path
-
-    try:
-        import zstandard
-    except ImportError:
-        zstandard = None
-
-
-    def open_xml(path):
-        raw = open(path, "rb")
-        if str(path).endswith(".zst"):
-            if zstandard is None:
-                raise RuntimeError("zstandard module missing for .zst dump")
-            return zstandard.ZstdDecompressor().stream_reader(raw)
-        return raw
-
-
-    def clean_wikitext(text):
-        t = text or ""
-        # Templates (iterative for nesting), file embeds, refs, comments.
-        for _ in range(20):
-            new = re.sub(r"\{\{[^{}]*\}\}", "", t)
-            if new == t:
-                break
-            t = new
-        t = re.sub(r"<ref[^>]*>.*?</ref>", "", t, flags=re.S)
-        t = re.sub(r"<ref[^>]*/>", "", t)
-        t = re.sub(r"<!--.*?-->", "", t, flags=re.S)
-        t = re.sub(r"\[\[(?:File|Datei|Image|Media):.*?\]\]", "", t, flags=re.S)
-        t = re.sub(r"\[\[[^\]|]+\|([^\]]*)\]\]", r"\1", t)
-        t = re.sub(r"\[\[([^\]]*)\]\]", r"\1", t)
-        t = re.sub(r"\[https?://\S+ ([^\]]*)\]", r"\1", t)
-        t = re.sub(r"<[^>]+>", "", t)
-        t = html.unescape(t)
-        out = []
-        for line in t.splitlines():
-            s = line.strip()
-            if s.startswith("{|") or s.startswith("|-") or s.startswith("||"):
-                continue
-            if s.startswith("|") and "||" not in s:
-                # table cell row: keep text after first bar
-                s = s.lstrip("|").strip()
-                if not s:
-                    continue
-            s = s.replace("'''", "").replace("''", "")
-            out.append(s.rstrip())
-        return "\n".join(out).strip()
-
-
-    def slugify(title, fallback):
-        slug = re.sub(r"[^\w.\-]+", "_", title, flags=re.UNICODE).strip("_")
-        return (slug or fallback)[:120]
-
-
-    def main():
-        raw_dir, out_dir, corpus_path = (Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
-        out_dir.mkdir(parents=True, exist_ok=True)
-        xml_files = sorted(raw_dir.rglob("*.xml")) + sorted(raw_dir.rglob("*.xml.zst"))
-        if not xml_files:
-            raise SystemExit(f"no XML dump files under {raw_dir}")
-        count = 0
-        with open(corpus_path, "w", encoding="utf-8") as corpus:
-            for xf in xml_files:
-                print(f"parsing {xf}")
-                context = ET.iterparse(open_xml(xf), events=("end",))
-                for _event, elem in context:
-                    tag = elem.tag.rsplit("}", 1)[-1]
-                    if tag != "page":
-                        continue
-                    title = ""
-                    text = ""
-                    for child in elem:
-                        ctag = child.tag.rsplit("}", 1)[-1]
-                        if ctag == "title":
-                            title = child.text or ""
-                        elif ctag == "revision":
-                            for sub in child:
-                                if sub.tag.rsplit("}", 1)[-1] == "text" and sub.text:
-                                    text = sub.text
-                    elem.clear()
-                    if not title:
-                        continue
-                    cleaned = clean_wikitext(text)
-                    fname = f"{slugify(title, f'page_{count}')}.txt"
-                    body = f"# {title}\n\n{cleaned}\n"
-                    (out_dir / fname).write_text(body, encoding="utf-8")
-                    corpus.write(body + "\n\n=====\n\n")
-                    count += 1
-        print(f"converted {count} pages -> {out_dir} and {corpus_path}")
-
-
-    if __name__ == "__main__":
-        main()
-  dumper.py: |
-    import json
-    import sys
-    import time
-    import urllib.request
-    from xml.sax.saxutils import escape
-
-    from curl_cffi import requests as creq
-
-    BASE = sys.argv[1].rstrip("/")
-    OUT = sys.argv[2]
-    FLARE = "http://flaresolverr.media.svc.cluster.local:8191/v1"
-
-
-    def get_clearance():
-        body = json.dumps({"cmd": "request.get", "url": BASE + "/", "maxTimeout": 180000}).encode()
-        req = urllib.request.Request(FLARE, data=body, headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=220) as r:
-            sol = json.loads(r.read().decode()).get("solution") or {}
-        ua = sol.get("userAgent") or ""
-        cookie = "; ".join(f"{c.get('name')}={c.get('value')}" for c in (sol.get("cookies") or []) if c.get("name"))
-        print(f"flaresolverr clearance: ua_len={len(ua)} cookies={len(sol.get('cookies') or [])}", flush=True)
-        return ua, cookie
-
-
-    ua, cookie = get_clearance()
-    session = creq.Session(impersonate="chrome")
-    session.headers.update({"User-Agent": ua, "Cookie": cookie})
-
-
-    def api_get(params):
-        global ua, cookie
-        for attempt in range(3):
-            r = session.get(BASE + "/api.php", params=params, timeout=90)
-            if r.status_code == 200 and "Just a moment" not in r.text:
-                return r.json()
-            print(f"api attempt {attempt} status={r.status_code}; refreshing clearance", flush=True)
-            ua, cookie = get_clearance()
-            session.headers.update({"User-Agent": ua, "Cookie": cookie})
-            time.sleep(5)
-        raise RuntimeError(f"api failed: {params}")
-
-
-    count = 0
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write('<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/">\n')
-        cont = {}
-        while True:
-            params = {"action": "query", "generator": "allpages", "gapnamespace": 0, "gaplimit": "max", "prop": "revisions", "rvprop": "content", "rvslots": "main", "format": "json", "formatversion": 2, **cont}
-            data = api_get(params)
-            if "error" in data:
-                raise RuntimeError(f"api error: {str(data['error'])[:300]}")
-            pages = (data.get("query") or {}).get("pages") or []
-            for page in pages:
-                revs = page.get("revisions") or []
-                if not revs:
-                    continue
-                text = ((revs[0].get("slots") or {}).get("main") or {}).get("content") or ""
-                f.write("<page><title>" + escape(page.get("title") or "") + "</title><revision><text>" + escape(text) + "</text></revision></page>\n")
-                count += 1
-            print(f"pages so far: {count}", flush=True)
-            cont = data.get("continue") or {}
-            if not cont:
-                break
-            time.sleep(1.5)
-        f.write("</mediawiki>\n")
-    print("wrote", count, "pages to", OUT)
+    convert.py: ENC[AES256_GCM,data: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,iv:8wcd+rWk7nJwz/jKo1wjbEQIdNMmQdn7s2YqmDCdH64=,tag:KXNteSrMAmQR7cMzWB2+uA==,type:str]
+    dumper.py: ENC[AES256_GCM,data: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,iv:YVPDozyU1z6tCG2pDfBmV/YIQRf83mbjUFAXcY9VQu8=,tag:ZHDEkryTm11ITOh30GYdAg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBNVFNid2c0OVY4d0I2S1g2
+            aGVIbVRYWldSNWZKanFJUlNRRUlqM2ZTZ3owCnB3RUpSV0diSC9rLzVGVXdPMGp5
+            RExSdmFjeHZwRXB5aWlKYVJSMWgrSHcKLS0tIE55MFc2SUE3ZWdhRjFFWEJ4OWE1
+            Mk8zVWVvaDJpYjVJZlE5WDlWNlBneTAKhANm96+ax0SHdcJtqCPSUwvQnpXuY7mU
+            nPce6EXYZieB1E0uYiwtNurETZ1O7YOQC7ju1wuSuxbzSIG12/BFnQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1n5qgpdmg936maepsgldpshfhcw2wdqh6hpjjwd7f0rmvr5p4huzs0qcu83
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-18T02:58:14Z"
+    mac: ENC[AES256_GCM,data:x35dbYEmyMjN6GtC7ZqeleAtuffHRq8gDTVCuP/Cm2CCDDHgq1QZWEJatVUlgVQwu6iqEqCUmUGO634usZFsQjHmTOXiQ3HSLMXgfCwaQ/mAMSBkf6YkeJrZwI1m+XySZLDofIesuRvnv687YBDofHemMTxeqkGBzRwti71NgEo=,iv:OV3A9kseHrv1csOzRIBuivwNwQCGxxfgANAW0nGn+Hg=,tag:Hbr98qdwB+tGmZbi0E7Bdw==,type:str]
+    version: 3.13.3
 ---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: wikiteam3-dump
-  namespace: llmcord
-  labels:
-    app.kubernetes.io/name: wikiteam3
-    app.kubernetes.io/part-of: personal
-spec:
-  # Weekly refresh (Mondays 05:00); or run on demand:
-  #   kubectl -n llmcord create job --from=cronjob/wikiteam3-dump wikiteam3-run
-  schedule: "0 5 * * 1"
-  suspend: false
-  concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 3
-  failedJobsHistoryLimit: 3
-  jobTemplate:
-    metadata:
-      labels:
+    name: wikiteam3-dump
+    namespace: llmcord
+    labels:
         app.kubernetes.io/name: wikiteam3
-    spec:
-      backoffLimit: 1
-      activeDeadlineSeconds: 86400
-      template:
+        app.kubernetes.io/part-of: personal
+spec:
+    # Weekly refresh (Mondays 05:00); or run on demand:
+    #   kubectl -n llmcord create job --from=cronjob/wikiteam3-dump wikiteam3-run
+    schedule: 0 5 * * 1
+    suspend: false
+    concurrencyPolicy: Forbid
+    successfulJobsHistoryLimit: 3
+    failedJobsHistoryLimit: 3
+    jobTemplate:
         metadata:
-          labels:
-            app.kubernetes.io/name: wikiteam3
+            labels:
+                app.kubernetes.io/name: wikiteam3
         spec:
-          automountServiceAccountToken: false
-          restartPolicy: Never
-          securityContext:
-            seccompProfile:
-              type: RuntimeDefault
-            fsGroup: 65534
-          containers:
-            - name: wikiteam3
-              image: python:3.13-slim
-              imagePullPolicy: IfNotPresent
-              command:
-                - /bin/sh
-                - -c
-                - |
-                  set -eu
-                  pip install --no-cache-dir curl-cffi zstandard
-                  mkdir -p /archive/raw /archive/text
-                  echo "dumping $WIKI_URL via flaresolverr clearance + curl_cffi"
-                  python3 /app/dumper.py "$WIKI_URL" /archive/raw/soyjakwiki-current.xml
-                  python3 /app/convert.py /archive/raw /archive/text /archive/corpus.txt
-                  ls -lh /archive/corpus.txt
-                  wc -l /archive/text/*.txt 2>/dev/null | tail -1
-              env:
-                - name: HOME
-                  value: "/tmp"
-                - name: PATH
-                  value: "/tmp/.local/bin:/usr/local/bin:/usr/bin:/bin"
-                - name: WIKI_URL
-                  valueFrom:
-                    configMapKeyRef:
-                      name: wikiteam3-target
-                      key: wiki-url
-              securityContext:
-                allowPrivilegeEscalation: false
-                capabilities:
-                  drop: [ALL]
-                runAsNonRoot: true
-                runAsUser: 65534
-              resources:
-                requests:
-                  cpu: 250m
-                  memory: 512Mi
-                limits:
-                  cpu: "2"
-                  memory: 2Gi
-              volumeMounts:
-                - name: converter
-                  mountPath: /app
-                  readOnly: true
-                - name: archive
-                  mountPath: /archive
-          volumes:
-            - name: converter
-              configMap:
-                name: wikiteam3-converter
-            - name: archive
-              persistentVolumeClaim:
-                claimName: wiki-archive
+            backoffLimit: 1
+            activeDeadlineSeconds: 86400
+            template:
+                metadata:
+                    labels:
+                        app.kubernetes.io/name: wikiteam3
+                spec:
+                    automountServiceAccountToken: false
+                    restartPolicy: Never
+                    securityContext:
+                        seccompProfile:
+                            type: RuntimeDefault
+                        fsGroup: 65534
+                    containers:
+                        - name: wikiteam3
+                          image: python:3.13-slim
+                          imagePullPolicy: IfNotPresent
+                          command:
+                            - /bin/sh
+                            - -c
+                            - |
+                              set -eu
+                              pip install --no-cache-dir curl-cffi zstandard
+                              mkdir -p /archive/raw /archive/text
+                              echo "dumping $WIKI_URL via flaresolverr clearance + curl_cffi"
+                              python3 /app/dumper.py "$WIKI_URL" /archive/raw/soyjakwiki-current.xml
+                              python3 /app/convert.py /archive/raw /archive/text /archive/corpus.txt
+                              ls -lh /archive/corpus.txt
+                              wc -l /archive/text/*.txt 2>/dev/null | tail -1
+                          env:
+                            - name: HOME
+                              value: /tmp
+                            - name: PATH
+                              value: /tmp/.local/bin:/usr/local/bin:/usr/bin:/bin
+                            - name: WIKI_URL
+                              valueFrom:
+                                configMapKeyRef:
+                                    name: wikiteam3-target
+                                    key: wiki-url
+                          securityContext:
+                            allowPrivilegeEscalation: false
+                            capabilities:
+                                drop:
+                                    - ALL
+                            runAsNonRoot: true
+                            runAsUser: 65534
+                          resources:
+                            requests:
+                                cpu: 250m
+                                memory: 512Mi
+                            limits:
+                                cpu: "2"
+                                memory: 2Gi
+                          volumeMounts:
+                            - name: converter
+                              mountPath: /app
+                              readOnly: true
+                            - name: archive
+                              mountPath: /archive
+                    volumes:
+                        - name: converter
+                          configMap:
+                            name: wikiteam3-converter
+                        - name: archive
+                          persistentVolumeClaim:
+                            claimName: wiki-archive
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBNVFNid2c0OVY4d0I2S1g2
+            aGVIbVRYWldSNWZKanFJUlNRRUlqM2ZTZ3owCnB3RUpSV0diSC9rLzVGVXdPMGp5
+            RExSdmFjeHZwRXB5aWlKYVJSMWgrSHcKLS0tIE55MFc2SUE3ZWdhRjFFWEJ4OWE1
+            Mk8zVWVvaDJpYjVJZlE5WDlWNlBneTAKhANm96+ax0SHdcJtqCPSUwvQnpXuY7mU
+            nPce6EXYZieB1E0uYiwtNurETZ1O7YOQC7ju1wuSuxbzSIG12/BFnQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1n5qgpdmg936maepsgldpshfhcw2wdqh6hpjjwd7f0rmvr5p4huzs0qcu83
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-18T02:58:14Z"
+    mac: ENC[AES256_GCM,data:x35dbYEmyMjN6GtC7ZqeleAtuffHRq8gDTVCuP/Cm2CCDDHgq1QZWEJatVUlgVQwu6iqEqCUmUGO634usZFsQjHmTOXiQ3HSLMXgfCwaQ/mAMSBkf6YkeJrZwI1m+XySZLDofIesuRvnv687YBDofHemMTxeqkGBzRwti71NgEo=,iv:OV3A9kseHrv1csOzRIBuivwNwQCGxxfgANAW0nGn+Hg=,tag:Hbr98qdwB+tGmZbi0E7Bdw==,type:str]
+    version: 3.13.3
