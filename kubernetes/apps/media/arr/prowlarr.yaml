@@ -119,6 +119,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`prowlarr.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: prowlarr
           port: 9696

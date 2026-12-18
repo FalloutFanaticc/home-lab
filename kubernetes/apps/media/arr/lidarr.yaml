@@ -130,6 +130,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`lidarr.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: lidarr
           port: 8686

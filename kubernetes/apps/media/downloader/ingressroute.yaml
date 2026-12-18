@@ -9,6 +9,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`qbittorrent.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: qbittorrent
           port: 8080
@@ -25,6 +27,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`slskd.home.lab`) || Host(`soularr.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: slskd
           port: 5030

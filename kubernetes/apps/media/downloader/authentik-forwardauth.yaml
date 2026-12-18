@@ -1,0 +1,55 @@
+# Forward-auth wiring for the downloader admin UIs (qBittorrent, slskd,
+# Soularr) and a matching /outpost.goauthentik.io route. See
+# kubernetes/apps/media/authentik-forwardauth.yaml for the pattern.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: downloaders
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 9000
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: downloaders
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local:9000/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: downloaders
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^(qbittorrent|slskd|soularr)\.home\.lab$`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 100
+      services:
+        - name: authentik-outpost
+          port: 9000

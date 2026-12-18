@@ -1,0 +1,65 @@
+# Forward-auth wiring for admin pages in the media namespace.
+#
+# - Middleware: asks the authentik embedded outpost whether the request is
+#   authenticated (domain-level forward auth, see authentik blueprint).
+# - ExternalName Service: lets this namespace's IngressRoute reach the
+#   outpost running in the authentik namespace (Traefik resolves service
+#   references within the IngressRoute's own namespace).
+# - IngressRoute: routes /outpost.goauthentik.io/* on protected hosts to
+#   the outpost so the login/callback flow works.
+#
+# Jellyfin and Seerr are intentionally NOT listed: Jellyfin keeps TV
+# clients working (use the Jellyfin SSO plugin for web clients) and Seerr
+# is a user-facing request portal with its own accounts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: media
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 9000
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: media
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local:9000/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: media
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^(sonarr|radarr|lidarr|prowlarr|tdarr)\.home\.lab$`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 100
+      services:
+        - name: authentik-outpost
+          port: 9000

@@ -4,6 +4,7 @@ resources:
   - ./storage/nfs-csi
   - ./configs/coredns-custom.yaml
   - ./security
+  - ./authentik
   - ./traefik
   - ./ddns-updater
   - ./default-denied

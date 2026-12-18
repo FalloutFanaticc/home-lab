@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - middlewares.yaml
+  - authentik-forwardauth.yaml
   - pvc.yaml
   - downloader
   - arr

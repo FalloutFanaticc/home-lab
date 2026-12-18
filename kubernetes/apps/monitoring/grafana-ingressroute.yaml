@@ -9,6 +9,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`grafana.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: grafana
           port: 3000
@@ -25,6 +27,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`prometheus.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: prometheus
           port: 9090

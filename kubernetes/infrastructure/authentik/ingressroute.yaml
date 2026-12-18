@@ -1,0 +1,59 @@
+# Public HTTPS entrypoint for authentik itself.
+#
+# This is the SSO login surface for every forward-auth protected admin
+# page, so it is deliberately the only *.fanaticc.duckdns.org host that
+# serves a login form. TLS is issued by Traefik's ACME resolver "le"
+# (DuckDNS DNS-01), the same resolver used by jellyfin-tls.
+#
+# Note: /outpost.goauthentik.io/* is served by the embedded outpost on
+# the server's port 9000, so the catch-all rule below already covers the
+# forward-auth login/callback flow for this host.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik
+  namespace: authentik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    certResolver: le
+  routes:
+    # Login/flow endpoints get the stricter brute-force rate limit.
+    - kind: Rule
+      match: Host(`authentik.fanaticc.duckdns.org`) && (PathPrefix(`/flows/`) || PathPrefix(`/if/`) || PathPrefix(`/-/`))
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-auth
+      services:
+        - name: authentik-server
+          port: 80
+    - kind: Rule
+      match: Host(`authentik.fanaticc.duckdns.org`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-general
+      services:
+        - name: authentik-server
+          port: 80
+---
+# Plain-HTTP requests for the public hostname are redirected to HTTPS.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-http-redirect
+  namespace: authentik
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`authentik.fanaticc.duckdns.org`)
+      priority: 1000
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: authentik-server
+          port: 80

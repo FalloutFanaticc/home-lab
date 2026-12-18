@@ -152,12 +152,16 @@ spec:
   routes:
     - kind: Rule
       match: Host(`tdarr.home.lab`) && PathPrefix(`/api`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: tdarr
           port: 8266
           passHostHeader: true
     - kind: Rule
       match: Host(`tdarr.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
       services:
         - name: tdarr
           port: 8265

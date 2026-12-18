@@ -1,0 +1,59 @@
+# Forward-auth provider for Traefik, applied automatically by authentik's
+# blueprint engine at startup (mounted via blueprints.configMaps in the
+# HelmRelease).
+#
+# Domain-level forward auth: one provider/app/outpost assignment covers
+# every host under home.lab. Authentication happens on the public
+# authentik hostname; the session cookie is scoped to home.lab, which is
+# the parent domain of all protected admin pages.
+#
+# Protected pages attach the per-namespace `authentik-forwardauth`
+# Middleware (see kubernetes/apps/*/authentik-forwardauth.yaml). Jellyfin
+# is deliberately NOT protected this way (TV clients would break); its
+# web clients should use the Jellyfin SSO plugin instead. See
+# docs/runbooks/authentik.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-forward-auth
+  namespace: authentik
+  labels:
+    app.kubernetes.io/name: authentik
+    app.kubernetes.io/component: blueprint
+    blueprints.goauthentik.io/instantiate: "true"
+data:
+  forward-auth.yaml: |
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: traefik-forward-auth
+      labels:
+        blueprints.goauthentik.io/instantiate: "true"
+    entries:
+      - model: authentik_providers_proxy.proxyprovider
+        state: present
+        identifiers:
+          name: traefik-forward-auth
+        attrs:
+          name: traefik-forward-auth
+          mode: forward_domain
+          external_host: https://authentik.fanaticc.duckdns.org
+          cookie_domain: home.lab
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        state: present
+        identifiers:
+          slug: traefik-forward-auth
+        attrs:
+          name: Traefik Forward Auth
+          provider: !Find [authentik_providers_proxy.proxyprovider, [name, traefik-forward-auth]]
+      # Attach the provider to the embedded outpost that runs inside the
+      # server pods (same 9000/9443 ports).
+      - model: authentik_outposts.outpost
+        state: present
+        identifiers:
+          name: authentik Embedded Outpost
+        attrs:
+          providers:
+            - !Find [authentik_providers_proxy.proxyprovider, [name, traefik-forward-auth]]

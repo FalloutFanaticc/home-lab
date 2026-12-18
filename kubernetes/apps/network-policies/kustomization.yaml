@@ -7,3 +7,4 @@ resources:
   - media.yaml
   - downloaders.yaml
   - llmcord.yaml
+  - authentik.yaml
