@@ -79,7 +79,7 @@ spec:
   policyTypes: [Egress]
   egress:
     # FlareSolverr in media ns: obtains Cloudflare clearance for the
-    # wikiteam3-dump CronJob (soyjakwiki.org is CF-fronted).
+    # wikiteam3-dump CronJob (target wiki is CF-fronted).
     - to:
         - namespaceSelector:
             matchLabels:
