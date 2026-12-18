@@ -19,7 +19,8 @@ kubernetes/apps/
 │   └── tdarr/         → transcoding automation
 ├── monitoring/        → Prometheus/Grafana/Loki/Alertmanager
 ├── network-policies/  → NetworkPolicies for the app namespaces
-├── personal/          → personal services (placeholder)
+├── personal/          → personal services
+│   └── vaultwarden/   → password manager
 └── utilities/         → lightweight utilities (placeholder)
 ```
 
@@ -38,7 +39,8 @@ kubernetes/apps/
 | [`media/tdarr/`](media/tdarr/) | [Tdarr](http://tdarr.home.lab) transcoder | Automatically re-encoding the media libraries |
 | [`monitoring/`](monitoring/) | Observability stack | Metrics, dashboards, logs, and alerts for the cluster |
 | [`network-policies/`](network-policies/) | Namespace NetworkPolicies | Default-deny plus explicit allow-lists for app traffic |
-| [`personal/`](personal/) | Personal services | Placeholder (e.g. Nextcloud, Immich, RomM) |
+| [`personal/`](personal/) | Personal services | Placeholder for personal apps |
+| [`personal/vaultwarden/`](personal/vaultwarden/) | [Vaultwarden](https://vault.fanaticc.duckdns.org) password manager | Bitwarden-compatible vault for browser/mobile/desktop clients |
 | [`utilities/`](utilities/) | Utility apps | Placeholder for small helper applications |
 
 ## Edge authentication

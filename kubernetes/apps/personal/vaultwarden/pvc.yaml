@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vaultwarden-data
+  namespace: vaultwarden
+  labels:
+    app.kubernetes.io/name: vaultwarden
+    app.kubernetes.io/part-of: personal
+spec:
+  accessModes:
+    - ReadWriteOnce
+  # SQLite database (db.sqlite3): node-local storage, pod pinned to worker.
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

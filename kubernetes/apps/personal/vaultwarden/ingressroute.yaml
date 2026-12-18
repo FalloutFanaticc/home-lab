@@ -1,0 +1,50 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    certResolver: le
+    domains:
+      - main: "*.fanaticc.duckdns.org"
+  routes:
+    # Login/registration and admin endpoints get the stricter rate limit.
+    - kind: Rule
+      match: Host(`vault.fanaticc.duckdns.org`) && (PathPrefix(`/identity/`) || PathPrefix(`/api/accounts/`) || PathPrefix(`/admin`))
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-auth
+      services:
+        - name: vaultwarden
+          port: 80
+    - kind: Rule
+      match: Host(`vault.fanaticc.duckdns.org`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-general
+      services:
+        - name: vaultwarden
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vaultwarden-http-redirect
+  namespace: vaultwarden
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`vault.fanaticc.duckdns.org`)
+      priority: 1000
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: vaultwarden
+          port: 80
