@@ -1,15 +1,20 @@
 # Media workloads
 
+**Definition:** the media stack - servers, library managers, downloaders, and automation.
+**Use:** acquire, organize, transcode, serve, and request movies, TV, music, and books.
+
 ## Migration status
 
 | Group | Scope | Status |
 |---|---|---|
-| 1 | Gluetun, qBittorrent, slskd (`downloader/`) | Deployed |
-| 2 | Prowlarr, Sonarr, Radarr, Lidarr, FlareSolverr (`arr/`) | Deployed |
-| 3 | Seerr (`seerr/`) | Deployed |
-| 4 | Jellyfin (`jellyfin/`) | Deployed |
-| 5 | Tdarr (`tdarr/`) | Deployed |
-| 6 | Remaining CT101 media services: soularr, rsoul, recyclarr, threadfin, books stack (`group6/`) | Defined, not started |
+| 1 | Gluetun, qBittorrent, slskd ([`downloader/`](downloader/)) | Deployed |
+| 2 | Prowlarr, Sonarr, Radarr, Lidarr, FlareSolverr ([`arr/`](arr/)) | Deployed |
+| 3 | Seerr ([`seerr/`](seerr/)) | Deployed |
+| 4 | Jellyfin ([`jellyfin/`](jellyfin/)) | Deployed |
+| 5 | Tdarr ([`tdarr/`](tdarr/)) | Deployed |
+| 6 | Remaining CT101 media services: soularr, rsoul, recyclarr, threadfin, books stack ([`group6/`](group6/)) | Defined, not started |
+
+Admin UIs are behind Authentik forward auth **except** Jellyfin (TV clients) and Seerr (own accounts) - see [`docs/runbooks/authentik.md`](../../../docs/runbooks/authentik.md).
 
 The old Docker services on CT101 remain stopped, with their appdata untouched, as a rollback copy until each replacement is verified.
 

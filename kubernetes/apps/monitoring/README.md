@@ -1,5 +1,8 @@
 # Monitoring
 
+**Definition:** the observability stack for the cluster.
+**Use:** collect metrics (Prometheus), visualize them ([Grafana](http://grafana.home.lab)), aggregate logs (Loki), and route alerts (Alertmanager → Telegram); [Prometheus](http://prometheus.home.lab) is browsable directly. Grafana and Prometheus are behind Authentik forward auth.
+
 ## Deployed monitoring stack
 
 The GitOps monitoring stack is managed by Flux in the `monitoring` namespace.

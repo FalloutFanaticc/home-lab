@@ -1,5 +1,8 @@
 # Tdarr (transcoding)
 
+**Definition:** [Tdarr](http://tdarr.home.lab) is a distributed transcode automation suite for media libraries.
+**Use:** re-encode files to save space or fix compatibility, using hardware encoding.
+
 Group 5 of the media migration: transcode automation for the media libraries, with hardware encoding.
 
 ## Workload

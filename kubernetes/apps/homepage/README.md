@@ -1,12 +1,15 @@
 # Homepage
 
+**Definition:** [Homepage](https://gethomepage.dev) is a self-hosted application dashboard.
+**Use:** one start page that links every homelab service with live widgets (system resources, Kubernetes, media apps).
+
 Homepage is deployed independently from the monitoring stack in the `homepage` namespace.
 
 ## Deployment
 
 - Image is pinned to `ghcr.io/gethomepage/homepage:v2.9.1`.
 - Flux manages the ConfigMap, Deployment, Service, ServiceAccount, and read-only cluster discovery permissions.
-- NodePort `30005` is exposed on both K3s nodes. The existing reverse-proxy hostname `homepage.homelab` can continue to target this port.
+- NodePort `30005` is exposed on the K3s nodes; the Traefik route is [`homepage.home.lab`](http://homepage.home.lab) (behind Authentik forward auth).
 - No Docker socket is mounted. Docker-backed Portainer cards remain configured as external Portainer widgets.
 - Kubernetes Ingress discovery is enabled. The Homepage ServiceAccount can list namespaces, pods, nodes, Ingresses, and metrics; it cannot modify cluster resources.
 - Runtime logs use an ephemeral `emptyDir`; dashboard configuration is declarative in this directory.

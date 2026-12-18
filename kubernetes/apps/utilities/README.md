@@ -1,3 +1,3 @@
 # Utilities
 
-Place lightweight dashboards and utility applications here. Avoid making cluster recovery depend on applications deployed inside the cluster itself.
+**Definition/use:** lightweight dashboards and utility applications. Avoid making cluster recovery depend on applications deployed inside the cluster itself.

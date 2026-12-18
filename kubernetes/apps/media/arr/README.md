@@ -1,15 +1,18 @@
 # Indexers and automation (`arr` stack)
 
+**Definition:** the `*arr` suite - Prowlarr (indexer manager), Sonarr (TV), Radarr (movies), Lidarr (music) - plus FlareSolverr for Cloudflare-protected indexers.
+**Use:** search indexers, grab releases from the download client, and file them into the media libraries.
+
 Group 2 of the media migration: Prowlarr, Sonarr, Radarr, Lidarr, plus FlareSolverr as a Prowlarr dependency.
 
 ## Workloads
 
 | App | Image (pinned) | Service / DNS | Config PVC | Media mounts |
 |---|---|---|---|---|
-| Prowlarr | `linuxserver/prowlarr:sha256:1295cff…` | `prowlarr:9696`, `prowlarr.home.lab` | `prowlarr-config` | none |
-| Sonarr | `linuxserver/sonarr:sha256:24acea2…` | `sonarr:8989`, `sonarr.home.lab` | `sonarr-config` | `/tv` ← `tv`, `/downloads` ← `downloads/qbittorrent` |
-| Radarr | `linuxserver/radarr:sha256:a45b5ab…` | `radarr:7878`, `radarr.home.lab` | `radarr-config` | `/movies` ← `movies`, `/downloads` ← `downloads/qbittorrent` |
-| Lidarr | `linuxserver/lidarr:sha256:c74c324…` | `lidarr:8686`, `lidarr.home.lab` | `lidarr-config` | `/music` ← `music`, `/downloads` ← `downloads/slskd` |
+| Prowlarr | `linuxserver/prowlarr:sha256:1295cff…` | `prowlarr:9696`, [`prowlarr.home.lab`](http://prowlarr.home.lab) | `prowlarr-config` | none |
+| Sonarr | `linuxserver/sonarr:sha256:24acea2…` | `sonarr:8989`, [`sonarr.home.lab`](http://sonarr.home.lab) | `sonarr-config` | `/tv` ← `tv`, `/downloads` ← `downloads/qbittorrent` |
+| Radarr | `linuxserver/radarr:sha256:a45b5ab…` | `radarr:7878`, [`radarr.home.lab`](http://radarr.home.lab) | `radarr-config` | `/movies` ← `movies`, `/downloads` ← `downloads/qbittorrent` |
+| Lidarr | `linuxserver/lidarr:sha256:c74c324…` | `lidarr:8686`, [`lidarr.home.lab`](http://lidarr.home.lab) | `lidarr-config` | `/music` ← `music`, `/downloads` ← `downloads/slskd` |
 | FlareSolverr | `flaresolverr/flaresolverr:sha256:139dfee…` | `flaresolverr:8191` (internal) | none | none |
 
 All config PVCs use the node-local `local-path` StorageClass (RWO, 5Gi). Media mounts use the existing `media/media-data` RWX PVC, whose root is the NFS `media` share. Container paths intentionally match the old Docker layout (`/tv`, `/movies`, `/music`, `/downloads`) so application configs are preserved and hardlink imports keep working.

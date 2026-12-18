@@ -1,18 +1,21 @@
 # Downloader migration
 
+**Definition:** a single Pod running qBittorrent and slskd inside Gluetun's VPN network namespace.
+**Use:** torrent and Soulseek downloads with a VPN kill-switch (ProtonVPN/WireGuard).
+
 ## Current live state (verified 2026-12-11)
 
 The downloader stack is running in the `downloaders` namespace as a single Pod (`downloader-stack`) with three containers sharing Gluetun's network namespace:
 
-- `gluetun`: `qmcgaw/gluetun:latest` (WireGuard/ProtonVPN, port forwarding enabled, firewall enabled). Requires `NET_ADMIN` and `/dev/net/tun`.
+- `gluetun`: `qmcgaw/gluetun:v3.41.3` (WireGuard/ProtonVPN, port forwarding enabled, firewall enabled). Requires `NET_ADMIN` and `/dev/net/tun`.
 - `qbittorrent`: `lscr.io/linuxserver/qbittorrent@sha256:304b19cf94bf4fda534e0b086cab9c5f1a9e139a8180c05c0ad7d2ba1526fa99` (v5.2.3, WebUI on 8080). Config PVC `qbittorrent-config` mounted at `/config`; downloads at `/downloads` (subPath `downloads/qbittorrent` on the shared media PVC).
-- `slskd`: `slskd/slskd@sha256:ecd4026d4f8fb504e2cc55323efa2c1f5b56d20d3686b018249cc36b48ea17a` (web 5030). Config PVC `slskd-config` mounted at `/app`; downloads/music/books via shared media PVC subPaths.
+- `slskd`: `slskd/slskd:latest` (floating tag - pin it; web 5030). Config PVC `slskd-config` mounted at `/app`; downloads/music/books via shared media PVC subPaths.
 
 Services (NodePort, selector `app=downloader-stack`):
 - `qbittorrent` `8080:30080/TCP`
 - `slskd` `5030:30030/TCP`, `5031:30031/TCP`, `50300:30032/TCP`
 
-Ingress (Traefik, entryPoint `web`): `qbittorrent.home.lab` -> service `qbittorrent:8080`.
+Ingress (Traefik, entryPoint `web`): [`qbittorrent.home.lab`](http://qbittorrent.home.lab) -> service `qbittorrent:8080`, [`slskd.home.lab`](http://slskd.home.lab) / [`soularr.home.lab`](http://soularr.home.lab) -> service `slskd:5030`. Both are behind Authentik forward auth.
 
 ### qBittorrent WebUI behind Traefik (important)
 

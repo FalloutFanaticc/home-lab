@@ -1,5 +1,10 @@
 # Jellyfin (media server)
 
+**Definition:** [Jellyfin](http://jellyfin.home.lab) is a self-hosted media server (movies, TV, books, music) with hardware transcoding.
+**Use:** stream and watch the media libraries from browsers, phones, and TV/native clients. Public hostname: [`jellyfin.fanaticc.duckdns.org`](https://jellyfin.fanaticc.duckdns.org).
+
+Jellyfin is deliberately excluded from Authentik forward auth so TV/native clients keep working; for the web UI, use the Jellyfin SSO plugin instead (see [`docs/runbooks/authentik.md`](../../../../docs/runbooks/authentik.md)).
+
 Group 4 of the media migration: the media server for movies, TV, books, and music, with hardware transcoding.
 
 ## Workload

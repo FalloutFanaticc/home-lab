@@ -4,9 +4,9 @@ This directory contains the Kubernetes resources reconciled by Flux in the `home
 
 ## Layout
 
-- `clusters/homelab/`: Flux bootstrap resources and cluster-level Kustomizations.
-- `infrastructure/`: shared controllers, storage integration, and cluster configuration.
-- `apps/`: application workloads grouped by purpose.
+- [`clusters/homelab/`](clusters/homelab/): Flux bootstrap resources and cluster-level Kustomizations.
+- [`infrastructure/`](infrastructure/): shared controllers, storage integration, identity provider, and cluster configuration.
+- [`apps/`](apps/): application workloads grouped by purpose.
 
 ## Current cluster
 

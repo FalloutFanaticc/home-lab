@@ -1,5 +1,8 @@
 # Seerr (media requests)
 
+**Definition:** [Seerr](http://seerr.home.lab) is a request and discovery portal for media.
+**Use:** users request movies/TV and see what is already available; it talks to Radarr, Sonarr, and Jellyfin. Excluded from forward auth because it has its own accounts.
+
 Group 3 of the media migration: the request/discovery front end that talks to Radarr, Sonarr, and Jellyfin.
 
 ## Workload
