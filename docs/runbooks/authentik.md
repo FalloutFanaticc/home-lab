@@ -9,11 +9,14 @@ runs in the `authentik` namespace and is managed by Flux from
 | Purpose | URL |
 | --- | --- |
 | Authentik web UI / admin | `https://authentik.fanaticc.duckdns.org` |
-| Forward-auth check (internal) | `http://authentik-server.authentik.svc.cluster.local:9000/outpost.goauthentik.io/auth/traefik` |
+| Forward-auth browser flows | `http://auth.home.lab` |
+| Forward-auth check (internal) | `http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik` |
 
-TLS is issued by Traefik's ACME resolver `le` (DuckDNS DNS-01), the same
-mechanism used by the Jellyfin public hostname. Only the Authentik hostname
-is public; protected admin pages remain LAN-only on `*.home.lab` over HTTP.
+The forward-auth URL must live under the cookie domain (`home.lab`), because
+the outpost callback session cookie is scoped to `home.lab`; a callback on the
+DuckDNS host silently loses the cookie and returns 400. Protected admin pages
+stay LAN-only on `*.home.lab`; only the Authentik admin UI itself is public,
+over HTTPS.
 
 ## What is protected
 
