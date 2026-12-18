@@ -7,6 +7,17 @@ spec:
   entryPoints:
     - web
   routes:
+    # Steamdeck Grafana kiosk (cage + chromium on tty1 of the Proxmox
+    # host 192.168.0.74): it relies on Grafana anonymous Viewer and has
+    # nobody to complete an SSO login, so its source IP skips forward
+    # auth. Everything else still authenticates.
+    - kind: Rule
+      match: Host(`grafana.home.lab`) && ClientIP(`192.168.0.74`)
+      priority: 200
+      services:
+        - name: grafana
+          port: 3000
+          passHostHeader: true
     - kind: Rule
       match: Host(`grafana.home.lab`)
       middlewares:
