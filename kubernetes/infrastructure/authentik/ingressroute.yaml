@@ -44,7 +44,24 @@ spec:
         - name: authentik-server
           port: 80
 ---
-# Plain-HTTP requests for the public hostname are redirected to HTTPS.
+# Forward-auth browser endpoint (LAN). Must be a home.lab host so the
+# outpost's session cookie (cookie domain home.lab) is valid across the
+# protected apps and this host.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-lan
+  namespace: authentik
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`auth.home.lab`)
+      services:
+        - name: authentik-server
+          port: 80
+---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:

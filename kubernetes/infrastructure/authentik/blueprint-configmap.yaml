@@ -37,7 +37,11 @@ data:
         attrs:
           name: traefik-forward-auth
           mode: forward_domain
-          external_host: https://authentik.fanaticc.duckdns.org
+          # Forward-auth browser flows must run under the cookie domain:
+          # the callback session cookie is scoped to home.lab, so the
+          # auth URL has to be a home.lab host too. The public host
+          # (authentik.fanaticc.duckdns.org) remains the admin UI.
+          external_host: http://auth.home.lab
           cookie_domain: home.lab
           authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
