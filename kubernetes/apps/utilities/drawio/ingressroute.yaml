@@ -1,0 +1,18 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: drawio
+  namespace: drawio
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`drawio.home.lab`)
+      middlewares:
+        - name: authentik-forwardauth
+        - name: security-headers
+      services:
+        - name: drawio
+          port: 8080
+          passHostHeader: true

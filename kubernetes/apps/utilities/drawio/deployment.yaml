@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drawio
+  namespace: drawio
+  labels:
+    app.kubernetes.io/name: drawio
+    app.kubernetes.io/part-of: utilities
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: drawio
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: drawio
+        app.kubernetes.io/part-of: utilities
+    spec:
+      containers:
+        - name: drawio
+          image: jgraph/drawio:33.0.3@sha256:f9ef8906a8079f5f87fe0ccdf26a15af323d6e41988cc03f768d2b939a9e6933
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DRAWIO_SELF_CONTAINED
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

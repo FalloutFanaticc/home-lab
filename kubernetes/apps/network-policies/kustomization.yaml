@@ -9,3 +9,4 @@ resources:
   - llmcord.yaml
   - authentik.yaml
   - vaultwarden.yaml
+  - drawio.yaml

@@ -21,7 +21,8 @@ kubernetes/apps/
 ├── network-policies/  → NetworkPolicies for the app namespaces
 ├── personal/          → personal services
 │   └── vaultwarden/   → password manager
-└── utilities/         → lightweight utilities (placeholder)
+└── utilities/         → utility apps
+    └── drawio/        → diagram editor
 ```
 
 ## Services
@@ -41,7 +42,8 @@ kubernetes/apps/
 | [`network-policies/`](network-policies/) | Namespace NetworkPolicies | Default-deny plus explicit allow-lists for app traffic |
 | [`personal/`](personal/) | Personal services | Placeholder for personal apps |
 | [`personal/vaultwarden/`](personal/vaultwarden/) | [Vaultwarden](https://vault.fanaticc.duckdns.org) password manager | Bitwarden-compatible vault for browser/mobile/desktop clients |
-| [`utilities/`](utilities/) | Utility apps | Placeholder for small helper applications |
+| [`utilities/`](utilities/) | Utility apps | Small helper applications |
+| [`utilities/drawio/`](utilities/drawio/) | [draw.io](http://drawio.home.lab) diagram editor | Viewing/editing the architecture diagrams |
 
 ## Edge authentication
 
