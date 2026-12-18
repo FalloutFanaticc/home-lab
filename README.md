@@ -10,16 +10,20 @@ This is the active desired-state repository. It contains operating-system config
 
 | Layer | Implementation |
 |---|---|
-| Virtualization | Two Proxmox VE hosts |
+| Virtualization | Three Proxmox VE hosts (grayson, pve, steamdeck) |
 | Guest operating systems | NixOS |
-| Workload orchestration | Two-node K3s cluster |
+| Workload orchestration | Three-node K3s cluster with embedded etcd (HA) |
 | GitOps | Flux CD tracking `main` over HTTPS |
 | Persistent storage | NFS CSI |
 | Secret encryption | SOPS with age |
-| Monitoring baseline | Prometheus, Grafana, Loki |
+| Identity / SSO | Authentik (forward auth for admin UIs) |
+| Edge | Traefik with Let's Encrypt wildcard TLS, CrowdSec |
+| Monitoring baseline | Prometheus, Grafana, Loki, Alloy, Alertmanager |
 | Backup | Restic; current scope and limitations are documented below |
 
-The K3s cluster has one server/control-plane node and one worker. It is **not highly available**. Loss of the server interrupts Kubernetes API availability until recovery.
+The K3s cluster has three server/control-plane nodes with embedded etcd
+(quorum 2/3). Any single node loss is tolerated; see
+`docs/architecture.md` and `docs/runbooks/dr-rebuild.md`.
 
 ## Repository layout
 

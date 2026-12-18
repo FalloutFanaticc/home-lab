@@ -14,6 +14,7 @@ checks can pass traffic that will later be denied (and vice versa).
 | monitoring | apps | `kubernetes/apps/network-policies/monitoring.yaml` |
 | homepage | apps | `kubernetes/apps/network-policies/homepage.yaml` |
 | crowdsec | apps | `kubernetes/apps/network-policies/crowdsec.yaml` |
+| authentik | apps | `kubernetes/apps/network-policies/authentik.yaml` |
 | default | infrastructure | `kubernetes/infrastructure/default-denied/` (deny + DNS/API egress) |
 | kube-system | infrastructure | `kubernetes/infrastructure/kube-system/` (deny scoped to coredns/metrics/local-path/ddns; **traefik/svclb/CSI excluded — see below**) |
 | kube-node-lease, kube-public | infrastructure | `kube-system/empty-ns-netpol.yaml` (deny-all, no pods) |

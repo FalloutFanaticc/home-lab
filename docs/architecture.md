@@ -17,13 +17,14 @@
 
 | Node | Address | Kubernetes role |
 |---|---:|---|
-| `control` | `192.168.0.66` | K3s server/control plane |
-| `worker` | `192.168.0.67` | K3s agent |
+| `control` | `192.168.0.66` | K3s server / etcd member (VM 121 on grayson) |
+| `worker` | `192.168.0.67` | K3s server / etcd member (VM 123 on pve) |
+| `server3` | `192.168.0.68` | K3s server / etcd member (VM 124 on steamdeck) |
 | Proxmox/NFS host | `192.168.0.35` | Hypervisor and NFS export |
 
-The cluster runs K3s v1.35.10+k3s1 on NixOS 26.05 (last recorded verification: 2026-12-08). Flux tracks this repository's `main` branch.
+The cluster runs K3s v1.35.10+k3s1 on NixOS 26.05 (last recorded verification: 2026-12-18, live). Flux tracks this repository's `main` branch.
 
-This is a two-node cluster, **not an HA control plane**. There is one K3s server. The worker does not provide Kubernetes API quorum or control-plane failover.
+This is an **HA control plane**: all three nodes are K3s servers with embedded etcd (quorum 2/3), so any single member loss is tolerated. It has not always been this way - the cluster started as a single server plus one agent and was converted on 2026-12-13; see `docs/runbooks/dr-rebuild.md`.
 
 ## Storage
 
@@ -33,9 +34,13 @@ Do not assume that a PVC is backed up merely because it is on NFS. PVC data and 
 
 ## Monitoring
 
-The deployed monitoring baseline includes Prometheus, Grafana, and Loki with persistent volumes. The repository also contains manifests for a Proxmox exporter, Alertmanager, and Grafana Alloy. Treat these additions as pending live verification until their Deployments, targets, log ingestion, and notification path are checked in the cluster.
+The deployed monitoring baseline includes Prometheus, Grafana, Loki, Grafana Alloy, Alertmanager, node-exporter, cAdvisor, kube-state-metrics, blackbox-exporter, pushgateway, a Proxmox (pve) exporter, and a read-only security-audit CronJob-style Deployment. All of these were observed running on 2026-12-18.
 
 The previous Docker monitoring stack is retained during migration and must not be removed until parity and recovery are verified.
+
+## Identity and SSO
+
+Authentik (`authentik` namespace, `https://authentik.fanaticc.duckdns.org`) is the identity provider. Admin UIs on `*.home.lab` are protected with Traefik forward auth (`authentik-forwardauth` Middleware per namespace) against a domain-level proxy provider; login/callback flows use `http://auth.home.lab` so the session cookie is valid under the `home.lab` cookie domain. Jellyfin and Seerr are deliberately excluded - Jellyfin keeps native/TV clients working (web clients can use the Jellyfin SSO plugin), Seerr has its own accounts. TOTP/MFA for the Authentik admin account is a recommended follow-up. See `docs/runbooks/authentik.md`.
 
 ## Backup and recovery
 
@@ -49,7 +54,8 @@ The recovery design still needs an independent backup destination, application-c
 - Keep the SOPS age private key outside Git and the Nix store, with a separate secure recovery copy.
 - The public age recipient in `.sops.yaml` is not a secret.
 - The K3s worker expects its join token at `/etc/rancher/k3s/token`. Provision it out-of-band with root-only permissions; never put it in Git, a derivation, or a world-readable NixOS option.
-- OpenSSH is enabled on both nodes. Root login is disabled by NixOS configuration. Password authentication remains a deployment decision until verified SSH public keys are installed for the administrator account; do not disable password authentication before confirming key-based access works.
+- OpenSSH is enabled on all three nodes. Root login is disabled by NixOS configuration. Key-based access for the administrator account works from the admin workstation (verified 2026-12-18). Password authentication is currently still enabled on at least `worker`; disable it only after key access is confirmed on every node and in every admin account.
+- Authentik provides SSO/forward auth for the admin web UIs; see the Identity and SSO section above and `docs/runbooks/authentik.md`.
 
 ## Deployment flow
 
