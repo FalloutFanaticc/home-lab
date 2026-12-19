@@ -75,7 +75,7 @@ spec:
           # Must end with a valid public suffix or LE rejects account
           # creation (verified live: admin@home.lab -> invalidContact).
           # Replace with a real monitored inbox before prod cutover.
-          email: traefik@fanaticc.duckdns.org
+          email: falloutfanaticc@tutamail.com
           storage: /data/acme.json
           caServer: https://acme-v02.api.letsencrypt.org/directory
           dnsChallenge:
