@@ -177,8 +177,22 @@ are replaced by containers), `pbs-client`/backup, `sshd-hardening`,
   temporary staging copy during migration, not independent DR.
 - Media is intentionally **not** in any backup; if it must move with the
   cluster, budget ~1 TB for a temporary copy (tv 715G, movies 234G, etc.).
-- Recommended staging: external 3 TB disk on a host, copy `restic-k8s` repo +
-  password, age key, kubeconfigs, PMXCFS config tarball, and optionally media.
+- **No spare disk (2026-12-18 decision):** all migration staging lives on the
+  single 2.7T media disk on pve (`/mnt/media`, 1.4T free). The Restic repo
+  `restic-k8s` (3.1G) is there, and the PBS datastore from CT 100 on grayson
+  is being copied to `/mnt/media/pbs-backup/` (datastore.tar, pbs-config.tar,
+  snapshot-manifest.txt). This is a **temporary same-disk staging copy** —
+  not independent DR. Accept that risk for the migration window.
+- **PBS datastore:** 118G in CT 100 on grayson (`/mnt/datastore`, mostly
+  `.chunks`); 8/9/7 VM snapshots for 121/123/124 and 16 CT snapshots. The
+  CT rootfs is 306G with 120G used, on grayson's local-lvm. Copy stream is
+  grayson `pct exec 100 -- tar -C /mnt/datastore` → pve
+  `/mnt/media/pbs-backup/datastore.tar`. Verify with `tar -tf` before cutover.
+- Media is intentionally **not** in any backup; since there is no spare disk,
+  plan to leave `/mnt/media/kubernetes/media` in place and point the new
+  RHEL cluster's NFS CSI at the same export rather than copying it. (The
+  Proxmox host holding `sdc` therefore must stay alive until the new storage
+  is ready — flag this as a sequencing constraint.)
 
 ## 6. Credentials / access checklist
 
@@ -195,9 +209,11 @@ are replaced by containers), `pbs-client`/backup, `sshd-hardening`,
 ## 7. Readiness verdict
 
 Ready to **plan** the migration: all topology, configs, state, credentials, and
-backup locations are inventoried above. Not ready to **execute**: three
-prerequisites remain — (1) independent/staging disk for the backup, (2)
-verified recent PBS snapshots for the three VMs, (3) PBS API credentials. After
-those, the order is: build RHEL VMs + Ansible roles → join a non-voting
-k3s agent → prove parity → migrate local-path data → replace etcd members one
+backup locations are inventoried above. No spare disk is needed now — everything
+is staged on the one media disk. Remaining prerequisites: (1) verify the PBS tar
+copy completes and is readable (`tar -tf`), (2) confirm recent PBS snapshots for
+VMs 121/123/124 (watchdog said ~21h old), (3) get PBS API credentials. Leaving
+media on `sdc` means old pve must stay up until new storage is ready. After
+those, the order is: build RHEL VMs + Ansible roles → join a non-voting k3s
+agent → prove parity → migrate local-path data → replace etcd members one
 at a time → decommission Proxmox/NixOS. No live changes have been made.
