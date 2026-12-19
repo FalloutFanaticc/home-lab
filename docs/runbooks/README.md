@@ -6,6 +6,8 @@ Operational procedures to follow before making production changes.
 
 | Runbook | Definition | Use it for |
 |---|---|---|
+| [RHEL node migration plan](rhel-node-migration-plan.md) | Ordered, reversible node-by-node NixOS→RHEL conversion | Executing the migration with hold points and rollback |
+| [RHEL migration readiness](rhel-migration-readiness.md) | Evidence-based recon, target design and decisions | Understanding hardware, state, credentials and scope |
 | [Authentik SSO / forward auth](authentik.md) | Identity provider and forward-auth setup | Adding/removing protected admin pages, logging in, troubleshooting SSO redirects; Jellyfin exclusion |
 | [Disaster recovery / rebuild](dr-rebuild.md) | Cluster rebuild and etcd recovery procedure | Rebuilding nodes, converting the datastore, restoring etcd snapshots |
 | [Flux bootstrap recovery](flux-bootstrap-recovery.md) | Re-bootstrapping Flux | Recovering GitOps reconciliation after a cluster loss |
