@@ -1,5 +1,7 @@
 # Backup strategy
 
+> **Current state (2026-12-18):** the Restic repository is now `/mnt/media/restic-k8s` (3.1G, media excluded, snapshot `ad3fa092`, `restic check` clean). The old `/mnt/media/restic-repo` was removed after its data was verified. See `docs/runbooks/rhel-migration-readiness.md`.
+
 Git preserves declarative configuration; it does not protect application databases, PVC contents, media, or other mutable state.
 
 ## Current Restic job

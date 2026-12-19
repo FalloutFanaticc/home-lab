@@ -1,0 +1,229 @@
+### OS
+pve-manager/9.3.1/4cbab754a7da645d (running kernel: 7.0.14-30-pve)
+7.0.14-30-pve
+### CPU
+CPU(s):                                  8
+On-line CPU(s) list:                     0-7
+Model name:                              AMD Custom APU 0405
+CPU(s) scaling MHz:                      94%
+NUMA node0 CPU(s):                       0-7
+### MEM
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       6.6Gi       3.6Gi       162Mi       1.8Gi       4.9Gi
+### STORAGE
+Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)        %
+local             dir     active        71017632        12474392        54890020   17.57%
+local-lvm     lvmthin     active       148086784        12794698       135292085    8.64%
+media             dir   disabled               0               0               0      N/A
+pbss              pbs     active       319824308       129118808       177561256   40.37%
+### USERS
+┌────────────────┬──────────────────────┬─────────────────────────┬────────┬────────┬───────────┬────────┬──────┬──────────┬────────────┬──────────────────┬────────┬─────────────┐
+│ userid         │ comment              │ email                   │ enable │ expire │ firstname │ groups │ keys │ lastname │ realm-type │ tfa-locked-until │ tokens │ totp-locked │
+╞════════════════╪══════════════════════╪═════════════════════════╪════════╪════════╪═══════════╪════════╪══════╪══════════╪════════════╪══════════════════╪════════╪═════════════╡
+│ ai@pve         │                      │                         │ 1      │      0 │           │        │      │          │ pve        │                  │        │             │
+├────────────────┼──────────────────────┼─────────────────────────┼────────┼────────┼───────────┼────────┼──────┼──────────┼────────────┼──────────────────┼────────┼─────────────┤
+│ api@pam        │                      │                         │ 1      │      0 │           │        │      │          │ pam        │                  │        │             │
+├────────────────┼──────────────────────┼─────────────────────────┼────────┼────────┼───────────┼────────┼──────┼──────────┼────────────┼──────────────────┼────────┼─────────────┤
+│ hermes@pve     │                      │                         │ 1      │      0 │           │        │      │          │ pve        │                  │        │             │
+├────────────────┼──────────────────────┼─────────────────────────┼────────┼────────┼───────────┼────────┼──────┼──────────┼────────────┼──────────────────┼────────┼─────────────┤
+│ homelab-ai@pve │ Homelab-AI read-only │                         │ 1      │      0 │           │        │      │          │ pve        │                  │        │             │
+├────────────────┼──────────────────────┼─────────────────────────┼────────┼────────┼───────────┼────────┼──────┼──────────┼────────────┼──────────────────┼────────┼─────────────┤
+│ prometheus@pve │                      │                         │ 1      │      0 │           │        │      │          │ pve        │                  │        │             │
+├────────────────┼──────────────────────┼─────────────────────────┼────────┼────────┼───────────┼────────┼──────┼──────────┼────────────┼──────────────────┼────────┼─────────────┤
+│ root@pam       │                      │ graysonkulish@gmail.com │ 1      │      0 │           │        │      │          │ pam        │                  │        │             │
+└────────────────┴──────────────────────┴─────────────────────────┴────────┴────────┴───────────┴────────┴──────┴──────────┴────────────┴──────────────────┴────────┴─────────────┘
+### ACL
+┌──────┬────────────┬───────┬─────────────────────────┬───────────┐
+│ path │ roleid     │ type  │ ugid                    │ propagate │
+╞══════╪════════════╪═══════╪═════════════════════════╪═══════════╡
+│ /    │ PVEAuditor │ user  │ homelab-ai@pve          │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ user  │ hermes@pve              │ 0         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ user  │ prometheus@pve          │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ group │ api-ro-users            │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ token │ ai@pve!ai               │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ token │ homelab-ai@pve!ro       │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ token │ prometheus@pve!exporter │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ token │ api@pam!homepage        │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /    │ PVEAuditor │ token │ hermes@pve!agent        │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /vms │ PVEAuditor │ user  │ hermes@pve              │ 1         │
+├──────┼────────────┼───────┼─────────────────────────┼───────────┤
+│ /vms │ PVEAuditor │ token │ hermes@pve!agent        │ 1         │
+└──────┴────────────┴───────┴─────────────────────────┴───────────┘
+### FIREWALL CLUSTER
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT
+### FIREWALL HOST
+# DRAFT — NOT APPLIED. Shared cluster host firewall for pve + grayson + steamdeck.
+# Target: /etc/pve/firewall/host.fw (pmxcfs-replicated, same on all nodes)
+# Enablement also requires `firewall: 1` in datacenter.cfg — see README.md
+# in this directory for the activation order and rollback procedure.
+# Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
+# steamdeck 192.168.0.74. K8s nodes: control .66, worker .67,
+# server3 .68 (VM 124 on steamdeck, third etcd member).
+[OPTIONS]
+enable: 1
+
+[RULES]
+# Loopback (host services on 127.0.0.1: pvedaemon 85, postfix 25)
+IN ACCEPT -source 127.0.0.1 -dest 127.0.0.1
+# SSH: management workstation + cluster peers (key-only since Phase 1)
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 22 -log nolog
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 22 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 22 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 22 -log nolog
+# PVE API/UI (8006): workstation, peers, K8s nodes (pve-exporter),
+# and in-cluster pods generally (exporter connects from pod IPs)
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 8006 -log nolog
+# SPICE proxy (3128): management sources only
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 3128 -log nolog
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 3128 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 3128 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 3128 -log nolog
+# Kubernetes API (6443, apiserver on grayson/control): pods use the
+# node-IP endpoint (svc-IP path is unreliable here); kubelets use it too;
+# workstation kubectl for LAN administration.
+IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.38 -p tcp -dport 6443 -log nolog
+# Kubelet API (10250): any member's apiserver talks to every kubelet
+# (exec/logs/metrics/port-forward) in the 3-server HA cluster.
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 10250 -log nolog
+# Embedded etcd (2379 client / 2380 peer): server members only.
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 2379:2380 -log nolog
+# Flannel VXLAN node<->node (pod overlay between the three servers)
+IN ACCEPT -source 192.168.0.28 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.35 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.74 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.66 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.67 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 8472 -log nolog
+# Corosync knet cluster mesh (peers only, UDP+TCP 5405-5412)
+IN ACCEPT -source 192.168.0.28 -p udp -dport 5405:5412 -log nolog
+IN ACCEPT -source 192.168.0.35 -p udp -dport 5405:5412 -log nolog
+IN ACCEPT -source 192.168.0.74 -p udp -dport 5405:5412 -log nolog
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 5405:5412 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 5405:5412 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 5405:5412 -log nolog
+# Proxmox live migration data channel: peer ephemeral TCP (negotiated
+# per migration; API initiation rides on 8006 above).
+IN ACCEPT -source 192.168.0.28 -p tcp -dport 32768:60999 -log nolog
+IN ACCEPT -source 192.168.0.35 -p tcp -dport 32768:60999 -log nolog
+IN ACCEPT -source 192.168.0.74 -p tcp -dport 32768:60999 -log nolog
+# Prometheus scrapes to hostNetwork DaemonSets on node IPs
+# (node-exporter :9100, cAdvisor :8080; sources are cluster pods)
+IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 9100 -log nolog
+IN ACCEPT -source 10.42.0.0/16 -p tcp -dport 8080 -log nolog
+# NFS server (pve only actually listens; rules harmless on grayson and
+# steamdeck): rpcbind + nfsd + PINNED mountd/statd (32767/32766 via
+# systemd drop-ins on pve, applied 2026-12-13 — hosts/pve/nfs-*-pinned-port.conf).
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.66 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.67 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.66 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.67 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.66 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.67 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.68 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.66 -p udp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.67 -p udp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.68 -p udp -dport 32766:32767 -log nolog
+### JOBS
+vzdump: backup-ccc94744-162c
+	compress zstd
+	enabled 1
+	fleecing 0
+	mode snapshot
+	notes-template {{guestname}}
+	notification-mode notification-system
+	prune-backups keep-daily=4,keep-last=7,keep-monthly=6
+	schedule 21:00
+	storage pbss
+	vmid 102,101,104,105,107,108,110,103,109,116,115,121,123,124
+
+### SSHD
+maxauthtries 3
+permitrootlogin without-password
+passwordauthentication no
+kbdinteractiveauthentication no
+ciphers chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr
+macs umac-64-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha1-etm@openssh.com,umac-64@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512,hmac-sha1
+kexalgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521
+### AUTHORIZED_KEYS FINGERPRINTS
+4096 SHA256:ZR7OeCdWwbtPaQHbNba7u+9r7prchCIT3sV+iEdfdGk root@pve (RSA)
+4096 SHA256:y6Y7S1YQ3OtNligynSLfDoHIoz1USgkVek2Q84p3pf4 root@proxmoxgrayson (RSA)
+256 SHA256:NJ+ADbU0rtRi+jzCBgTomyyW1OdDJd1+5llBo2NBS2Q root@pve (ED25519)
+256 SHA256:cwYQTpDM90qmJIRrfJLohtse7nT1Q3txpVOS2EsVgG8 falloutfanaticc@cachyos-x8664 (ED25519)
+256 SHA256:Ht+gS90R+kJ/1rtpyMu+eqP4z0Dwg7G0JOVQl9gRB3Q root@docker (ED25519)
+256 SHA256:vgGRvJe+M4LMoP4IsMU0iW3V5IxcHwYBr4nw32D/r+I root@proxmoxgrayson (ED25519)
+256 SHA256:CxggaKO5AhcmATn7alyyWUHHv1B3EZ/o90dgOfI1H9M homelab-ops (ED25519)
+256 SHA256:qkhALkfmHr7TF7cqleF1JzG48pEuq5eOPhUPc8FRWeU homelab-proxmox-2026-11-30 (ED25519)
+256 SHA256:wyvYweeowu+wxbgltyQzzlGN0PxmNlmUBIe/jS4tFIo drill-extract (ED25519)
+4096 SHA256:jjRlemS3gZ3yS80Q7lgIdD0lyU6a/7Y9Y2QTYVPl0Ww root@steamdeck (RSA)
+256 SHA256:2HwR765OOuBTBIMB0YgWlUxkGd1aJLjqcoDGcyzuM6Q k3s-cold-relay-temp (ED25519)
+256 SHA256:NJ+ADbU0rtRi+jzCBgTomyyW1OdDJd1+5llBo2NBS2Q root@pve (ED25519)
+256 SHA256:cwYQTpDM90qmJIRrfJLohtse7nT1Q3txpVOS2EsVgG8 falloutfanaticc@cachyos-x8664 (ED25519)
+256 SHA256:Ht+gS90R+kJ/1rtpyMu+eqP4z0Dwg7G0JOVQl9gRB3Q root@docker (ED25519)
+256 SHA256:vgGRvJe+M4LMoP4IsMU0iW3V5IxcHwYBr4nw32D/r+I root@proxmoxgrayson (ED25519)
+256 SHA256:CxggaKO5AhcmATn7alyyWUHHv1B3EZ/o90dgOfI1H9M homelab-ops (ED25519)
+256 SHA256:qkhALkfmHr7TF7cqleF1JzG48pEuq5eOPhUPc8FRWeU homelab-proxmox-2026-11-30 (ED25519)
+256 SHA256:wyvYweeowu+wxbgltyQzzlGN0PxmNlmUBIe/jS4tFIo drill-extract (ED25519)
+256 SHA256:NQpr00gMvDg1ghdM045IEYHymqSGY9bkKHZOTdXqAa0 k8s-dash-relay-temp (ED25519)
+256 SHA256:NJ+ADbU0rtRi+jzCBgTomyyW1OdDJd1+5llBo2NBS2Q root@pve (ED25519)
+256 SHA256:cwYQTpDM90qmJIRrfJLohtse7nT1Q3txpVOS2EsVgG8 falloutfanaticc@cachyos-x8664 (ED25519)
+256 SHA256:Ht+gS90R+kJ/1rtpyMu+eqP4z0Dwg7G0JOVQl9gRB3Q root@docker (ED25519)
+256 SHA256:vgGRvJe+M4LMoP4IsMU0iW3V5IxcHwYBr4nw32D/r+I root@proxmoxgrayson (ED25519)
+256 SHA256:CxggaKO5AhcmATn7alyyWUHHv1B3EZ/o90dgOfI1H9M homelab-ops (ED25519)
+256 SHA256:qkhALkfmHr7TF7cqleF1JzG48pEuq5eOPhUPc8FRWeU homelab-proxmox-2026-11-30 (ED25519)
+256 SHA256:wyvYweeowu+wxbgltyQzzlGN0PxmNlmUBIe/jS4tFIo drill-extract (ED25519)
+256 SHA256:2HwR765OOuBTBIMB0YgWlUxkGd1aJLjqcoDGcyzuM6Q k3s-cold-relay-temp (ED25519)
+256 SHA256:NJ+ADbU0rtRi+jzCBgTomyyW1OdDJd1+5llBo2NBS2Q root@pve (ED25519)
+256 SHA256:cwYQTpDM90qmJIRrfJLohtse7nT1Q3txpVOS2EsVgG8 falloutfanaticc@cachyos-x8664 (ED25519)
+256 SHA256:Ht+gS90R+kJ/1rtpyMu+eqP4z0Dwg7G0JOVQl9gRB3Q root@docker (ED25519)
+256 SHA256:vgGRvJe+M4LMoP4IsMU0iW3V5IxcHwYBr4nw32D/r+I root@proxmoxgrayson (ED25519)
+256 SHA256:CxggaKO5AhcmATn7alyyWUHHv1B3EZ/o90dgOfI1H9M homelab-ops (ED25519)
+256 SHA256:qkhALkfmHr7TF7cqleF1JzG48pEuq5eOPhUPc8FRWeU homelab-proxmox-2026-11-30 (ED25519)
+256 SHA256:wyvYweeowu+wxbgltyQzzlGN0PxmNlmUBIe/jS4tFIo drill-extract (ED25519)
+256 SHA256:NJ+ADbU0rtRi+jzCBgTomyyW1OdDJd1+5llBo2NBS2Q root@pve (ED25519)
+256 SHA256:cwYQTpDM90qmJIRrfJLohtse7nT1Q3txpVOS2EsVgG8 falloutfanaticc@cachyos-x8664 (ED25519)
+256 SHA256:Ht+gS90R+kJ/1rtpyMu+eqP4z0Dwg7G0JOVQl9gRB3Q root@docker (ED25519)
+256 SHA256:vgGRvJe+M4LMoP4IsMU0iW3V5IxcHwYBr4nw32D/r+I root@proxmoxgrayson (ED25519)
+256 SHA256:CxggaKO5AhcmATn7alyyWUHHv1B3EZ/o90dgOfI1H9M homelab-ops (ED25519)
+256 SHA256:qkhALkfmHr7TF7cqleF1JzG48pEuq5eOPhUPc8FRWeU homelab-proxmox-2026-11-30 (ED25519)
+256 SHA256:J+dhU77cWQdVHALU7++XXJef9qkZ1J391nXnOiTn/HA Proxmox (ED25519)

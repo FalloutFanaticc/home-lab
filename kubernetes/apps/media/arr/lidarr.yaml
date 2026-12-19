@@ -131,6 +131,8 @@ spec:
     - kind: Rule
       match: Host(`lidarr.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: lidarr

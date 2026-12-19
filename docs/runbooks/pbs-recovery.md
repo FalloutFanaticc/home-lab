@@ -1,5 +1,7 @@
 # PBS backup & recovery
 
+> **Current state (2026-12-18):** a verified copy of the PBS datastore now exists at `/mnt/media/pbs-backup/datastore.tar` (118G) with `pbs-config.tar` and `snapshot-manifest.txt`. The Restic repo is `/mnt/media/restic-k8s` (media excluded). DNS on `.42` is **pihole** (with unbound on `.24`), not AdGuard; NPMplus CT 107 is retired and pending decommission.
+
 Backup systems in this homelab (see `docs/audits/storage-remediation.md` for the full storage picture):
 
 - **Proxmox Backup Server** — CT 100 `proxmox-backup-server` on grayson (`192.168.0.28`), static IP `192.168.0.25`, datastore `pbss`. Nightly vzdump job (`/etc/pve/jobs.cfg`, cluster-shared): 21:00, snapshot mode, zstd, keep-daily=4 / keep-last=7 / keep-monthly=6. Includes VM 121 (control) and VM 123 (worker) plus CTs 101–116.

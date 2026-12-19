@@ -1,5 +1,7 @@
 # Kubernetes NetworkPolicy Audit (2026-12-13)
 
+> **Correction (2026-12-18):** the cluster has been a **three-server embedded-etcd HA cluster** since 2026-12-13 (`control`, `worker`, `server3`); this audit was written when it had one server plus one agent. The policies themselves remain valid; see `docs/runbooks/networkpolicy.md`.
+
 Scope: all namespaces, workloads, Services, existing policies, and
 observed traffic paths in the production K3s cluster (control + worker).
 Enforcement: K3s embedded kube-router (per-pod FORWARD chains with

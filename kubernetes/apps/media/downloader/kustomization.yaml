@@ -8,4 +8,5 @@ resources:
   - service.yaml
   - service-slskd.yaml
   - ingressroute.yaml
+  - middlewares.yaml
   - authentik-forwardauth.yaml

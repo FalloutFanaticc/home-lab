@@ -117,6 +117,9 @@ spec:
   routes:
     - kind: Rule
       match: Host(`seerr.home.lab`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
       services:
         - name: seerr
           port: 5055

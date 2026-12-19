@@ -85,6 +85,9 @@ spec:
   routes:
     - kind: Rule
       match: Host(`pushgateway.home.lab`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
       services:
         - name: pushgateway
           port: 9091

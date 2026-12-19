@@ -120,6 +120,8 @@ spec:
     - kind: Rule
       match: Host(`prowlarr.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: prowlarr

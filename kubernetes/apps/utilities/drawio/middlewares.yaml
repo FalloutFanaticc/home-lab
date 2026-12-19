@@ -1,0 +1,23 @@
+# Namespace-local CrowdSec bouncer (security-headers already lives in this
+# namespace's authentik-forwardauth.yaml). Traefik does not resolve
+# cross-namespace Middleware references here.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: crowdsec-bouncer
+  namespace: drawio
+spec:
+  plugin:
+    crowdsecBouncer:
+      enabled: true
+      crowdsecMode: live
+      crowdsecLapiScheme: http
+      crowdsecLapiHost: crowdsec-service.crowdsec.svc.cluster.local:8080
+      crowdsecLapiKey: ${CROWDSEC_BOUNCER_KEY}
+      updateIntervalSeconds: 60
+      forwardedHeadersCustomName: X-Forwarded-For
+      crowdsecAppsecEnabled: true
+      crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc.cluster.local:7422
+      crowdsecAppsecScheme: http
+      crowdsecAppsecFailureBlock: false
+      crowdsecAppsecUnreachableBlock: false

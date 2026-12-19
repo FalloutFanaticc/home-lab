@@ -1,5 +1,7 @@
 # Disaster recovery: rebuilding VMs and the cluster from Git
 
+> **Current state (2026-12-18):** Restic repo is `/mnt/media/restic-k8s` (not `restic-repo`); DNS on `.42` is pihole (not AdGuard); cluster is three servers with embedded etcd, not two nodes. Node rebuild target is now RHEL 9 per `docs/runbooks/rhel-node-migration-plan.md`.
+
 Companion runbooks: `pbs-recovery.md` (backup systems), `flux-bootstrap-recovery.md` (Flux itself), `public-edge.md` (public traffic). Automation: `scripts/bootstrap-flux.sh`, `scripts/verify-cluster.sh`, `scripts/restore-restic.sh`, plus the hypervisor timers in `hosts/pve/`.
 
 **Tested vs documented.** PBS restore-to-boot is *tested* (VM 121 and 123, 2026-12-12/13: restore → boot → guest-agent ping → destroy clone). Fresh VM creation from a NixOS build is *tested end-to-end twice* (VM 998 drill and VM 124 server3, 2026-12-13: ISO + `nixos-install` → boot → cluster join). Flux bootstrap is scripted and dry-run tested; the script was not run against a from-scratch cluster.

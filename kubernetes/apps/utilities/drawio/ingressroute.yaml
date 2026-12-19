@@ -10,8 +10,9 @@ spec:
     - kind: Rule
       match: Host(`drawio.home.lab`)
       middlewares:
-        - name: authentik-forwardauth
+        - name: crowdsec-bouncer
         - name: security-headers
+        - name: authentik-forwardauth
       services:
         - name: drawio
           port: 8080

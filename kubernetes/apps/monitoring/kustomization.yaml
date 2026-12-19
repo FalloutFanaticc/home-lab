@@ -20,6 +20,7 @@ resources:
   - alloy.yaml
   - geoip.yaml
   - grafana-ingressroute.yaml
+  - middlewares.yaml
   - authentik-forwardauth.yaml
   - node-exporter.yaml
   - kube-state-metrics.yaml

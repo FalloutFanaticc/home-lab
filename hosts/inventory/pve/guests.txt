@@ -1,0 +1,150 @@
+### /etc/pve/qemu-server/123.conf
+agent: enabled=1
+balloon: 8080
+bios: ovmf
+boot: order=scsi0;ide2;net0
+cores: 2
+cpu: x86-64-v2-AES
+efidisk0: local-lvm:vm-123-disk-0,efitype=4m,ms-cert=2023,pre-enrolled-keys=1,size=4M
+hostpci0: 0000:00:02.0,pcie=1
+ide2: local:iso/latest-nixos-graphical-x86_64-linux.iso,media=cdrom,size=3813744K
+machine: q35
+memory: 8080
+meta: creation-qemu=11.0.3,ctime=1796756184
+name: nix-apps-k8s
+net0: virtio=BC:24:11:57:10:D5,bridge=vmbr0,firewall=0
+numa: 0
+onboot: 1
+ostype: l26
+scsi0: local-lvm:vm-123-disk-1,iothread=1,size=44G
+scsihw: virtio-scsi-single
+smbios1: uuid=075a2573-374e-4e25-a75a-8806482a7c32
+sockets: 2
+vmgenid: 2ab9d928-d6ce-4312-b57b-1a74fcf69908
+### /etc/pve/qemu-server/998.conf
+agent: enabled=1
+bios: ovmf
+boot: order=scsi0
+cores: 2
+cpu: x86-64-v2-AES
+efidisk0: local-lvm:vm-998-disk-2,efitype=4m,size=4M
+machine: q35
+memory: 4096
+meta: creation-qemu=11.0.3,ctime=1797164347
+name: fresh-control-test
+net0: virtio=BC:24:11:57:10:D8,bridge=vmbr0,firewall=0
+ostype: l26
+scsi0: local-lvm:vm-998-disk-1,size=32G
+scsihw: virtio-scsi-single
+smbios1: uuid=9da26846-ad4a-4533-b67b-65586e17153c
+sockets: 2
+unused0: local-lvm:vm-998-disk-0
+unused1: local-lvm:vm-998-disk-4
+vmgenid: 47668da5-108c-470d-aada-df9da0d13b01
+### /etc/pve/lxc/101.conf
+arch: amd64
+cores: 2
+features: nesting=1,keyctl=1
+hostname: CT101
+memory: 8096
+mp0: /mnt/media,mp=/mnt/media
+nameserver: 192.168.0.42
+net0: name=eth0,bridge=vmbr0,gw=192.168.0.1,hwaddr=BC:24:11:66:47:38,ip=192.168.0.34/24,type=veth
+ostype: debian
+rootfs: local-lvm:vm-101-disk-0,size=50G
+searchdomain: 192.168.0.42
+swap: 8096
+lxc.cgroup2.devices.allow: c 226:* rwm
+lxc.mount.entry: /dev/dri dev/dri none bind,optional,create=dir
+### /etc/pve/lxc/102.conf
+arch: amd64
+cores: 2
+dev0: /dev/net/tun
+features: nesting=1
+hostname: docker
+memory: 4096
+mp0: /mnt/media,mp=/mnt/media
+net0: name=eth0,bridge=vmbr0,gw=192.168.0.1,hwaddr=BC:24:11:E7:A5:B8,ip=192.168.0.18/24,type=veth
+onboot: 1
+ostype: debian
+rootfs: local-lvm:vm-102-disk-0,size=16G
+swap: 512
+tags: community-script;docker
+timezone: America/Los_Angeles
+lxc.cgroup2.devices.allow: a
+lxc.cap.drop: 
+lxc.cgroup2.devices.allow: c 188:* rwm
+lxc.cgroup2.devices.allow: c 189:* rwm
+lxc.mount.entry: /dev/serial/by-id  dev/serial/by-id  none bind,optional,create=dir
+lxc.mount.entry: /dev/ttyUSB0       dev/ttyUSB0       none bind,optional,create=file
+lxc.mount.entry: /dev/ttyUSB1       dev/ttyUSB1       none bind,optional,create=file
+lxc.mount.entry: /dev/ttyACM0       dev/ttyACM0       none bind,optional,create=file
+lxc.mount.entry: /dev/ttyACM1       dev/ttyACM1       none bind,optional,create=file
+### /etc/pve/lxc/105.conf
+arch: amd64
+cores: 2
+features: nesting=1
+hostname: alpine-nextcloud
+memory: 1024
+mp0: /mnt/media,mp=/mnt/media
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:78:48:15,ip=dhcp,ip6=auto,type=veth
+onboot: 1
+ostype: alpine
+rootfs: local-lvm:vm-105-disk-0,size=10G
+swap: 512
+tags: community-script
+timezone: America/Los_Angeles
+lxc.cgroup2.devices.allow: a
+lxc.cap.drop: 
+lxc.cgroup2.devices.allow: c 188:* rwm
+lxc.cgroup2.devices.allow: c 189:* rwm
+lxc.mount.entry: /dev/serial/by-id  dev/serial/by-id  none bind,optional,create=dir
+lxc.mount.entry: /dev/ttyUSB0       dev/ttyUSB0       none bind,optional,create=file
+lxc.mount.entry: /dev/ttyUSB1       dev/ttyUSB1       none bind,optional,create=file
+lxc.mount.entry: /dev/ttyACM0       dev/ttyACM0       none bind,optional,create=file
+lxc.mount.entry: /dev/ttyACM1       dev/ttyACM1       none bind,optional,create=file
+### /etc/pve/lxc/112.conf
+arch: amd64
+cores: 2
+features: nesting=1,keyctl=1
+hostname: romm
+memory: 4096
+mp0: /mnt/media,mp=/mnt/media
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:71:5B:FA,ip=dhcp,type=veth
+onboot: 1
+ostype: debian
+rootfs: local-lvm:vm-112-disk-0,size=20G
+swap: 512
+tags: community-script;emulation
+timezone: America/Los_Angeles
+unprivileged: 0
+### /etc/pve/lxc/114.conf
+arch: amd64
+cores: 4
+dev0: /dev/dri/renderD128,gid=992
+dev1: /dev/dri/card1,gid=44
+features: nesting=1,keyctl=1
+hostname: immich
+memory: 6144
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:09:11:A7,ip=dhcp,type=veth
+onboot: 1
+ostype: debian
+rootfs: local-lvm:vm-114-disk-0,size=20G
+swap: 512
+tags: community-script;photos
+timezone: America/Los_Angeles
+unprivileged: 1
+### /etc/pve/lxc/120.conf
+arch: amd64
+cores: 2
+features: nesting=1,keyctl=1
+hostname: crafty-controller
+memory: 8096
+net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:36:19:38,ip=dhcp,type=veth
+onboot: 1
+ostype: debian
+rootfs: local-lvm:vm-120-disk-0,size=56G
+swap: 8096
+tags: community-script;gaming
+timezone: America/Los_Angeles
+unprivileged: 1

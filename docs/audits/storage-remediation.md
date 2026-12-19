@@ -1,5 +1,7 @@
 # Storage Remediation — Audit Follow-up
 
+> **Superseded (2026-12-18):** the 985G Restic repository described here was pruned and replaced by `/mnt/media/restic-k8s` (3.1G, media excluded, verified). A 118G PBS datastore copy is at `/mnt/media/pbs-backup/`. Media disk is 48% used. See `docs/runbooks/rhel-migration-readiness.md`.
+
 Date: 2026-12-12. Scope: every storage/capacity/data-reliability finding in `homelab-infrastructure-audit.md` (F-01, F-02, F-04, F-08, F-09, F-11, F-13 and related items). Constraint honoured throughout: **no additional hardware, and no media files were deleted** (the operator was asked before any media deletion would have been considered; none was needed). All changes are either live-verified below or committed to Git for the next rebuild/reboot cycle.
 
 ## Capacity before → after

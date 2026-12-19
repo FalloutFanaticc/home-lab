@@ -1,5 +1,7 @@
 # Restic
 
+> **Current state (2026-12-18):** repository path is `/mnt/media/restic-k8s`; media is excluded; password file unchanged. The old `/mnt/media/restic-repo` was deleted. See `docs/runbooks/rhel-migration-readiness.md`.
+
 Restic is currently used to back up the Kubernetes data directory from the Proxmox storage host.
 
 ## Recorded configuration

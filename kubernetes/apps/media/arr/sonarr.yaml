@@ -129,6 +129,8 @@ spec:
     - kind: Rule
       match: Host(`sonarr.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: sonarr

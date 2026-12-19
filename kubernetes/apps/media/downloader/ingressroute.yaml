@@ -10,6 +10,8 @@ spec:
     - kind: Rule
       match: Host(`qbittorrent.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: qbittorrent
@@ -28,6 +30,8 @@ spec:
     - kind: Rule
       match: Host(`slskd.home.lab`) || Host(`soularr.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: slskd

@@ -10,6 +10,8 @@ spec:
     - kind: Rule
       match: Host(`grafana.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: grafana
@@ -34,6 +36,9 @@ spec:
   routes:
     - kind: Rule
       match: Host(`grafana-kiosk.home.lab`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
       services:
         - name: grafana
           port: 3000
@@ -51,6 +56,8 @@ spec:
     - kind: Rule
       match: Host(`prometheus.home.lab`)
       middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
         - name: authentik-forwardauth
       services:
         - name: prometheus
