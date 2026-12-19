@@ -1,8 +1,12 @@
-# AlmaLinux + Ansible migration — readiness pack
+# RHEL + Ansible migration — readiness pack
 
 This is **read-only reconnaissance** gathered on 2026-12-18. Nothing was
 changed on any host or workload. This document is the input for the
 migration plan; no step below has been executed.
+
+Target OS changed from AlmaLinux to **RHEL 9** (2026-12-18). Everything in
+sections 1–3 and 5–7 is OS-independent and still applies. Section 4 and the
+notes below carry the RHEL-specific differences.
 
 ## 1. Current physical/logical topology
 
@@ -71,7 +75,7 @@ Lidarr config, `pvc-334286e9…` Jellyfin config, `pvc-6814544a…` Radarr confi
 `pvc-f1e8e4e1…` Seerr config, `pvc-f26511f5…` CrowdSec config.
 These are **not** on NFS and were never in the old Restic source.
 
-### 3.3 Out-of-band Secrets (names only — values must be recreated on Alma)
+### 3.3 Out-of-band Secrets (names only — values must be recreated on RHEL)
 `flux-system/sops-age` (key `age.agekey`), `flux-system/crowdsec-bouncer`,
 `flux-system/flux-system` (Flux identity), `kube-system/duckdns-token`,
 `kube-system/{control,worker,server3}.node-password.k3s`, `kube-system/k3s-serving`,
@@ -108,7 +112,7 @@ Docs and the five drawio maps are in `docs/diagrams/`; the cluster/apps/edge/
 media/storage maps are done. `scripts/bootstrap-flux.sh` covers GitOps
 bootstrap (age key name must be `age.agekey`; CrowdSec bouncer secret optional).
 
-## 4. What must be re-expressed for AlmaLinux + Ansible
+## 4. What must be re-expressed for RHEL + Ansible
 
 NixOS files to translate into Ansible roles (read-only inventory above):
 `nixos/modules/common.nix` (sshd, qemu-guest, journald limits, fail2ban,
@@ -126,6 +130,44 @@ New Ansible roles needed: `common` (users, packages, timezone, journald),
 are replaced by containers), `pbs-client`/backup, `sshd-hardening`,
 `fail2ban`, `unattended-upgrades`, `crowdsec` (if moved off-cluster),
 `kiosk` (cage/Chromium/seatd/wlr-randr for steamdeck).
+
+## 4a. RHEL-specific differences from the AlmaLinux plan
+
+- **Entitlement required.** RHEL needs a Red Hat account with an active
+  subscription (the free Developer subscription covers up to 16 systems and
+  is sufficient here). `subscription-manager register --activationkey … --org …`
+  in the Ansible bootstrap role. **Never put the activation key, org ID, or
+  account password in this public Git repo** — store them in Ansible Vault
+  with the password kept outside Git, alongside the SOPS age key. No RHEL
+  credential has been gathered or recorded in this pack.
+- **Repos.** Enable `rhel-9-server-rpms` (base) and optionally `rhel-9-server-optional-rpms`
+  / EPEL for packages not in base (e.g. some k3s/containerd helpers). RHEL 10
+  is possible but k3s/containerd support is less battle-tested; RHEL 9 matches
+  the AlmaLinux 9 baseline the plan was written against.
+- **SELinux is Enforcing by default** (Alma would be too, but RHEL is stricter
+  in practice). K3s supports SELinux (`selinux: true` config) but needs
+  `container-selinux` installed; the containerd/kubelet and local-path volume
+  labels need verifying. The safe bootstrap path is `setenforce 0` +
+  `SELINUX=permissive` until the workloads are proven, then enforce with the
+  proper policies — record this as an explicit migration phase, not a
+  permanent disable.
+- **firewalld replaces the NixOS firewall rules** from section 4. The
+  equivalent is `firewall-cmd --permanent --add-port=6443/tcp`, `10250/tcp`,
+  `9100/tcp`, `8472/udp`, `2379-2380/tcp` restricted to peer IPs via rich
+  rules, and `8080/tcp` from peer IPs for cAdvisor. Document the rich rules
+  in the Ansible role; do not just disable firewalld.
+- **crypto-policies / FIPS.** Check `update-crypto-policies --show`; Ansible
+  must not enable FIPS (it breaks some TLS/cipher combos). Keep DEFAULT.
+- **Package differences.** `nfs-utils`, `nfs-client` equivalent, `vim`,
+  `wget`, `curl`, `git`, `qemu-guest-agent` all exist in RHEL 9 base.
+- **K3s install** is identical (curl installer or RPM) as long as
+  `container-selinux` is present and the token/serverAddr/nodeIP/nodeName
+  values from section 2 are preserved. Preserve the same node names — the
+  cluster's workload pinning (`nodeSelector: kubernetes.io/hostname:
+  worker`) depends on them.
+- **Public-repo rule:** RHEL subscription data, activation keys, and any
+  registration tokens are credentials and must never be committed here.
+  The SOPS age private key is also still only on the workstation.
 
 ## 5. Backup/restore gap to close before starting
 
@@ -156,6 +198,6 @@ Ready to **plan** the migration: all topology, configs, state, credentials, and
 backup locations are inventoried above. Not ready to **execute**: three
 prerequisites remain — (1) independent/staging disk for the backup, (2)
 verified recent PBS snapshots for the three VMs, (3) PBS API credentials. After
-those, the order is: build AlmaLinux VMs + Ansible roles → join a non-voting
+those, the order is: build RHEL VMs + Ansible roles → join a non-voting
 k3s agent → prove parity → migrate local-path data → replace etcd members one
 at a time → decommission Proxmox/NixOS. No live changes have been made.
