@@ -4,9 +4,7 @@ This is **read-only reconnaissance** gathered on 2026-12-18. Nothing was
 changed on any host or workload. This document is the input for the
 migration plan; no step below has been executed.
 
-Target OS changed from AlmaLinux to **RHEL 9** (2026-12-18). Everything in
-sections 1–3 and 5–7 is OS-independent and still applies. Section 4 and the
-notes below carry the RHEL-specific differences.
+Target OS changed from AlmaLinux to **RHEL 9** (2026-12-18), and the container platform changed from K3s to **RKE2 v1.35.12+rke2r1** (2026-12-19, folded into the node rebuild). Everything in sections 1–3 and 5–7 is OS/platform-independent and still applies. Section 4 and the notes below carry the RHEL/RKE2-specific differences.
 
 ## 1. Current physical/logical topology
 
@@ -112,7 +110,7 @@ Docs and the five drawio maps are in `docs/diagrams/`; the cluster/apps/edge/
 media/storage maps are done. `scripts/bootstrap-flux.sh` covers GitOps
 bootstrap (age key name must be `age.agekey`; CrowdSec bouncer secret optional).
 
-## 4. What must be re-expressed for RHEL + Ansible
+## 4. What must be re-expressed for RHEL + RKE2 + Ansible
 
 NixOS files to translate into Ansible roles (read-only inventory above):
 `nixos/modules/common.nix` (sshd, qemu-guest, journald limits, fail2ban,
@@ -160,11 +158,22 @@ are replaced by containers), `pbs-client`/backup, `sshd-hardening`,
   must not enable FIPS (it breaks some TLS/cipher combos). Keep DEFAULT.
 - **Package differences.** `nfs-utils`, `nfs-client` equivalent, `vim`,
   `wget`, `curl`, `git`, `qemu-guest-agent` all exist in RHEL 9 base.
-- **K3s install** is identical (curl installer or RPM) as long as
-  `container-selinux` is present and the token/serverAddr/nodeIP/nodeName
-  values from section 2 are preserved. Preserve the same node names — the
-  cluster's workload pinning (`nodeSelector: kubernetes.io/hostname:
-  worker`) depends on them.
+- **K3s → RKE2 (2026-12-19 decision):** pin **RKE2 v1.35.12+rke2r1** (same
+  Kubernetes 1.35 minor as today, so workload APIs are unchanged). Differences
+  to plan for:
+  - Paths: `/var/lib/rancher/rke2/server/{token,db/snapshots}`,
+    `/etc/rancher/rke2/config.yaml`, kubeconfig `/etc/rancher/rke2/rke2.yaml`.
+  - RKE2 bundles **Traefik 3.8.1** as a HelmChart (not K3s-managed) — our
+    IngressRoutes/Middlewares stay valid, but the ACME/plugin HelmChartConfig
+    must be re-applied as an RKE2 HelmChartConfig in `kube-system`.
+  - **No klipper-lb ServiceLB** — the Traefik `LoadBalancer` service needs
+    **MetalLB** with a pool containing `192.168.0.66`.
+  - Default CNI is **canal** (Flannel + Calico policy): NetworkPolicies must be
+    re-validated; kube-router caveats go away. Add firewall ports 9345/tcp
+    (supervisor) and 9099/tcp (canal health).
+  - `local-path` and `metrics-server` are not bundled — deploy explicitly.
+  - Snapshot CLI is `rke2 etcd-snapshot` (same cadence/retention plan).
+  - Preserve node names — workload pinning (`nodeSelector: kubernetes.io/hostname: worker`) depends on them.
 - **Public-repo rule:** RHEL subscription data, activation keys, and any
   registration tokens are credentials and must never be committed here.
   The SOPS age private key is also still only on the workstation.

@@ -1,0 +1,64 @@
+---
+# Install/configure RKE2 as a JOINING server. Never use the first-server
+# bootstrap path: embedded etcd already exists on the other two members.
+# Node-critical material (token, secrets-encryption keys) comes from the
+# staged backup at C3; this role does not generate or expose it.
+- name: Place RKE2 server token from staging (root-only)
+  ansible.builtin.copy:
+    src: "{{ rke2_staging_dir }}/{{ inventory_hostname }}/token"
+    dest: /var/lib/rancher/rke2/server/token
+    owner: root
+    group: root
+    mode: '0600'
+  when: rke2_staging_dir is defined
+
+- name: Place secrets-encryption keys before first RKE2 start (control only)
+  ansible.builtin.copy:
+    src: "{{ rke2_staging_dir }}/{{ inventory_hostname }}/{{ item }}"
+    dest: "/var/lib/rancher/rke2/server/cred/{{ item }}"
+    owner: root
+    group: root
+    mode: '0600'
+  loop:
+    - encryption-config.json
+    - encryption-state.json
+  when:
+    - inventory_hostname == 'control'
+    - rke2_staging_dir is defined
+
+- name: Install RKE2 server drop-ins (TLS SANs, secrets-encryption, kubelet GC)
+  ansible.builtin.copy:
+    dest: "/etc/rancher/rke2/config.yaml.d/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - name: 50-secrets-encryption.yaml
+      content: "secrets-encryption: true\n"
+    - name: 51-tls-san.yaml
+      content: "tls-san:\n{{ rke2_peer_ips | map('regex_replace', '^', '  - ') | join('\n') }}\n"
+    - name: 99-storage-gc.yaml
+      content: "kubelet-arg:\n  - image-gc-high-threshold=80\n  - image-gc-low-threshold=70\n  - eviction-hard=memory.available<8%,nodefs.available<8%\n"
+
+- name: Install RKE2 (joining server)
+  ansible.builtin.shell:
+    cmd: >-
+      curl -sfL https://get.rke2.io |
+      INSTALL_RKE2_VERSION={{ rke2_version }}
+      INSTALL_RKE2_TYPE=server
+      sh -
+    creates: /usr/local/bin/rke2
+  when: rke2_staging_dir is defined
+
+- name: Configure serverAddr for joining
+  ansible.builtin.copy:
+    dest: /etc/rancher/rke2/config.yaml.d/40-join.yaml
+    content: |
+      server: https://{{ rke2_api_vip }}:6443
+      node-name: {{ inventory_hostname }}
+      node-ip: {{ ansible_host }}
+    owner: root
+    group: root
+    mode: '0644'
+  when: inventory_hostname != 'control'

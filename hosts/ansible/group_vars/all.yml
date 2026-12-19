@@ -1,9 +1,10 @@
 ---
 # Non-secret defaults. Secrets live in rhel_vault.yml (Ansible Vault).
 timezone: America/Los_Angeles
-k3s_version: v1.35.10+k3s1
-k3s_api_vip: 192.168.0.66
-k3s_peer_ips:
+k3s_version: v1.35.10+k3s1      # current cluster, retained for reference
+rke2_version: v1.35.12+rke2r1   # migration target (same K8s 1.35 minor)
+rke2_api_vip: 192.168.0.66
+rke2_peer_ips:
   - 192.168.0.66
   - 192.168.0.67
   - 192.168.0.68

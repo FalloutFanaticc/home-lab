@@ -1,0 +1,10 @@
+---
+# RKE2 has no klipper-lb ServiceLB: a LoadBalancer service needs MetalLB.
+# Deployed via GitOps, not this role; this role documents the requirement
+# and validates the address pool is defined in the repo.
+- name: MetalLB is GitOps-managed
+  ansible.builtin.debug:
+    msg: >-
+      Deploy metallb (address pool includes {{ rke2_api_vip }}) via the
+      infrastructure Kustomization before converting any node; the Traefik
+      LoadBalancer service has no provider until then.

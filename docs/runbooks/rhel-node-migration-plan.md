@@ -7,10 +7,11 @@
 | Decision | Outcome |
 |---|---|
 | Virtualization layer | **Keep Proxmox VE**; do not replace with RHEL/KVM. |
-| Guest OS | Convert the three NixOS K3s VMs (**121 control, 123 worker, 124 server3**) to **RHEL 9**, one node at a time, slowly. No rushed cutover. |
+| Guest OS | Convert the three NixOS K3s VMs (**121 control, 123 worker, 124 server3**) to **RHEL 9 + RKE2 v1.35.12+rke2r1**, one node at a time, slowly. No rushed cutover. |
+| Container platform | K3s → **RKE2** folded into the node rebuild (2026-12-19). Same Kubernetes 1.35 minor, but Traefik becomes RKE2-managed, ServiceLB is replaced by **MetalLB**, CNI changes to **canal**, and `local-path`/metrics-server must be deployed explicitly. |
 | Backup copy | **No off-host copy.** Keep all staging on the one 2.7T media disk (same-disk risk explicitly accepted). |
 | Legacy CTs | **Retire duplicates after verification** (CT 109 Authentik, CT 117 Vaultwarden, CT 107 NPMplus); stop + back up appdata, do not delete data. |
-| Advanced tools | **Defer AWX, HashiCorp Vault, NetBox, and a second K3s cluster.** |
+| Advanced tools | **Defer AWX, HashiCorp Vault, NetBox, and a second test cluster.** |
 | Advanced networking | VLANs/VRFs deferred until a managed switch exists (no hardware evidence today). |
 
 ## Preconditions and staged artifacts (verified)
@@ -18,7 +19,7 @@
 - PBS datastore copy: `/mnt/media/pbs-backup/datastore.tar` (118G, 134,240 entries, zero errors, 67,646 chunk files + 65,537 dirs matching source, 1 GB read-back OK) plus `pbs-config.tar` and `snapshot-manifest.txt`.
 - Restic: `/mnt/media/restic-k8s` (3.1G, snapshot `ad3fa092`, `restic check` clean), password at `/root/.config/restic/media-repo-password` on pve, timer active with media excluded.
 - Worker local-path PVs: `local-path-worker-pvcs.tar` inside the Restic snapshot (12 dirs incl. Vaultwarden DB, Authentik Postgres, app configs).
-- K3s identity material (read from worker on 2026-12-18): server token `/var/lib/rancher/k3s/server/token`, secrets-encryption `encryption-config.json` + `encryption-state.json` in `/var/lib/rancher/k3s/server/cred/`, admin kubeconfig, 12h etcd snapshots (5 retained).
+- RKE2 identity material (source, before conversion): server token `/var/lib/rancher/k3s/server/token`, secrets-encryption `encryption-config.json` + `encryption-state.json` in `/var/lib/rancher/k3s/server/cred/`, 12h etcd snapshots (5 retained). These are staged into `/mnt/media/migration-staging/` at C3 and re-seeded to RKE2's `/var/lib/rancher/rke2/server/...` paths.
 - SOPS age private key at `~/.config/sops/age/keys.txt` on the workstation; `sops-age` Secret in `flux-system` (key name `age.agekey`).
 - SSH: root keys to all three PVE hosts (`homelab_proxmox_ed25519`); user/password to K3s nodes; `gh` authenticated for GitOps pushes.
 - **RHEL subscription:** not yet provisioned. Activation key + org ID must be placed in Ansible Vault, password outside Git and outside the Nix store. No RHEL credential appears in this document or the public repo.
@@ -39,7 +40,7 @@ H4  convert control (VM 121)  → validate → HOLD
 H5  retire duplicate CTs after verification, update docs, final validation
 ```
 
-At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
+At least two RKE2 servers stay up at all times; etcd quorum (2/3) is never lost.
 
 ---
 
@@ -62,9 +63,10 @@ At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
 **Dependencies:** RHEL subscription (activation key/org in Ansible Vault). **Resources:** one stopped test VM or the existing stopped VM 998 on pve is reusable for template work; no purchases.
 **Security:** key-only SSH, no plaintext credentials in Git; Vault password stored outside the repo.
 **Procedure:**
-1. Create `hosts/ansible/` with inventory for the three PVE hosts and the future RHEL guests; group by role (`pve_hosts`, `k3s_nodes`, `infra_guests`).
-2. Roles: `common` (users, sudo, packages, timezone, journald limits), `rhel-subscription` (register via Vaulted activation key), `sshd-hardening`, `firewalld` (port set and peer-only rich rules), `selinux` (initial permissive), `nfs-client`, `k3s-server`, `pbs-client`, `drift-check` (Ansible `--check`).
+1. Create `hosts/ansible/` with inventory for the three PVE hosts and the future RHEL guests; group by role (`pve_hosts`, `rke2_nodes`, `infra_guests`).
+2. Roles: `common` (users, sudo, packages, timezone, journald limits), `rhel-subscription` (register via Vaulted activation key), `sshd-hardening`, `firewalld` (port set and peer-only rich rules), `selinux` (initial permissive), `nfs-client`, `rke2-server`, `metallb`, `pbs-client`, `drift-check` (Ansible `--check`).
 3. Build a minimal RHEL 9 VM template in PVE (stopped, not attached to the cluster): kickstart/cloud-init, Ansible-hardened, qemu-guest-agent, `container-selinux`, NFS tools, i915 firmware (for worker), no desktop. Use a distinct VMID and static IP for the template — do not reuse node IPs.
+4. Prepare the **RKE2 platform add-ons** as Git-managed Kustomizations/HelmReleases for the cutover: **MetalLB** (address pool containing `192.168.0.66`), **local-path provisioner**, **metrics-server**, and an RKE2 `HelmChartConfig` reproducing our Traefik ACME/CrowdSec/trusted-proxy settings. Keep current K3s manifests until a node is actually converted.
 4. Document golden-image rebuild and config drift procedures.
 **Validation:** Ansible syntax/check mode clean; template boots, registers subscription, `sshd -T` matches hardened policy; `firewall-cmd --list-all` reviewed; no secrets in Git (`git grep` for token/password patterns).
 **Rollback:** delete the stopped template VM; Ansible files are inert until applied.
@@ -77,9 +79,9 @@ At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
 **Security:** all copies stay on the one disk (accepted); encryption keys handled root-only, never printed in chat/Git.
 **Procedure:**
 1. Re-verify `restic check` and the PBS tar listing; take a fresh Restic snapshot immediately before conversion begins.
-2. Copy node-critical files to `/mnt/media/migration-staging/` per node: `/var/lib/rancher/k3s/server/token`, `/var/lib/rancher/k3s/server/cred/{encryption-config.json,encryption-state.json,admin.kubeconfig}`, `/etc/rancher/k3s/config.yaml.d/*.yaml`, `k3s etcd-snapshot save` output, and worker's full `/var/lib/rancher/k3s/storage/` (12 local-path PV dirs) with root-owned tar.
+2. Copy node-critical files to `/mnt/media/migration-staging/` per node: the server token, secrets-encryption config/state, and any config drop-ins, plus `rke2 etcd-snapshot save` output and worker's full local-path storage (12 PV dirs) as a root-owned tar. Re-seed them into RKE2's `/var/lib/rancher/rke2/server/` paths on the new VMs.
 3. Record current node labels/taints, `kubectl get nodes -o wide`, etcd member list and IDs, HelmRelease/Kustomization status.
-**Validation:** checksums recorded; restore test of one small file from each tar; etcd snapshot parseable (`k3s etcd-snapshot ls`).
+**Validation:** checksums recorded; restore test of one small file from each tar; etcd snapshot parseable (`rke2 etcd-snapshot ls`).
 **Rollback:** nothing changed on nodes; staging only.
 **Impact:** none.
 
@@ -89,12 +91,12 @@ At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
 **Dependencies:** C3 staging; kubelet/etcd API reachable on .66/.67. **Resources:** new RHEL VM on steamdeck with 2×2 cores, 4096 MiB, 32G disk, static `192.168.0.68`, hostname `server3`, q35/OVMF (pre-enrolled keys 0 only if unsigned ISO), same `ens18` interface name where practical.
 **Security:** firewalld allows 6443/10250/9100/8472 and peer-only 2379/2380/8080 from .66/.67; SSH from management/peers; SELinux permissive initially; `container-selinux` installed.
 **Procedure:**
-1. Cordon/drain `server3`; delete the Node object; remove its etcd member (etcdctl with k3s certs) so no stale member remains.
+1. Cordon/drain `server3`; delete the Node object; remove its etcd member (etcdctl with RKE2 certs) so no stale member remains.
 2. Power off and keep the old NixOS VM **stopped, not deleted**.
-3. Clone the RHEL golden template; set hostname/IP; sync time (chrony); verify DNS resolves `home.lab` via .42; apply Ansible `common`/`rhel-subscription`/`firewalld`/`selinux`/`k3s-server`.
-4. Install K3s v1.35.10+k3s1 as a **joining server** using the staged token and `serverAddr https://192.168.0.66:6443`; node name `server3`, nodeIP `.68`; apply the TLS SAN and secrets-encryption drop-ins (same as `nixos/modules/common.nix`).
+3. Clone the RHEL golden template; set hostname/IP; sync time (chrony); verify DNS resolves `home.lab` via .42; apply Ansible `common`/`rhel-subscription`/`firewalld`/`selinux`/`rke2-server`.
+4. Install **RKE2 v1.35.12+rke2r1** as a **joining server** using the staged token and `serverAddr: https://192.168.0.66:6443` in `/etc/rancher/rke2/config.yaml.d/`; node name `server3`, nodeIP `.68`; apply the TLS SAN and secrets-encryption drop-ins. Ensure MetalLB advertises the Traefik `LoadBalancer` on `.66` after the cluster is whole.
 5. Wait for Ready; confirm it rejoins etcd as a voting member.
-**Validation:** `kubectl get nodes` shows 3 Ready; etcd member count 3; `k3s secrets-encrypt status` hashes match; Flux Kustomizations True; node-exporter/cAdvisor targets up for .68; draw.io/Grafana reachable.
+**Validation:** `kubectl get nodes` shows 3 Ready; etcd member count 3; `rke2 secrets-encrypt status` hashes match; Flux Kustomizations True; node-exporter/cAdvisor targets up for .68; draw.io/Grafana reachable.
 **Rollback:** stop the new VM, power the old NixOS VM back on, rejoin with the same token, remove the new etcd member. Old VM retained ≥7 days.
 **Impact:** brief pod reschedules; no stateful data on this node.
 
@@ -106,8 +108,8 @@ At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
 **Procedure:**
 1. Scale stateful Deployments using local-path to 0 replicas (Jellyfin, arr, Seerr, Tdarr, Vaultwarden, Authentik server/worker + Postgres, CrowdSec, etc.) via Git/Flux so databases are quiescent; confirm no writers.
 2. Drain/cordon `worker`; delete Node; remove etcd member; power off old VM (keep it).
-3. Copy `local-path-worker-pvcs.tar` staged in C3 onto the new VM's `/var/lib/rancher/k3s/storage/` preserving ownership/modes.
-4. Build RHEL VM from template with GPU passthrough;/systemd NFS mount; apply Ansible roles; install K3s as joining server with hostname `worker`, nodeIP `.67`, token from staging; re-apply drop-ins.
+3. Copy `local-path-worker-pvcs.tar` staged in C3 onto the new VM's local-path storage directory preserving ownership/modes.
+4. Build RHEL VM from template with GPU passthrough;/systemd NFS mount; apply Ansible roles; install RKE2 as joining server with hostname `worker`, nodeIP `.67`, token from staging; re-apply drop-ins and redeploy `local-path`.
 5. Scale workloads back up via Git; confirm they schedule on `worker` (nodeSelector `kubernetes.io/hostname: worker`).
 6. Verify `/dev/dri` exists and Jellyfin/Tdarr hardware transcoding works (VAAPI).
 **Validation:** all pods Running; 12 local-path PVCs Bound; Vaultwarden login works (password safe), Authentik login/forward auth works, Jellyfin/Tdarr health endpoints 200; GPU device visible; etcd 3 members; 3 nodes Ready.
@@ -118,12 +120,12 @@ At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
 
 **Objective:** replace the first server while preserving secrets-encryption keys and the `.66` API endpoint.
 **Dependencies:** C5 complete and stable ≥24h. **Resources:** new RHEL VM on grayson, 2×2 cores, 8080 MiB, 32G disk, static `192.168.0.66`, hostname `control`.
-**Security:** **must pre-seed `/var/lib/rancher/k3s/server/cred/encryption-config.json` and `encryption-state.json` before first K3s start**, otherwise Secrets cannot be decrypted. SSH/firewalld/SELinux as before. TLS SANs must include .66/.67/.68 and all hostnames.
+**Security:** **must pre-seed `/var/lib/rancher/rke2/server/cred/encryption-config.json` and `encryption-state.json` before first RKE2 start**, otherwise Secrets cannot be decrypted. SSH/firewalld/SELinux as before. TLS SANs must include .66/.67/.68 and all hostnames.
 **Procedure:**
 1. Cordon/drain `control` (the API remains served by .67/.68); delete Node; remove etcd member; power off old VM (keep it).
-2. Build RHEL VM with static .66; copy staged token, encryption config/state and admin kubeconfig into `/var/lib/rancher/k3s/server/cred/` and `/var/lib/rancher/k3s/server/token` with root-only perms.
-3. Install K3s as a **joining server** (`serverAddr https://192.168.0.67:6443`). **Do not set `clusterInit: true`** — embedded etcd already exists on the other two servers; setting it on an empty dir would create a new cluster.
-4. Wait for Ready and etcd sync; verify `k3s secrets-encrypt status` shows `reencrypt_finished` and matching hashes; confirm `kubectl` via .66 works.
+2. Build RHEL VM with static .66; copy staged token and encryption config/state into `/var/lib/rancher/rke2/server/cred/` and `/var/lib/rancher/rke2/server/token` with root-only perms.
+3. Install RKE2 as a **joining server** (`serverAddr: https://192.168.0.67:6443`). **Do not run the first-server bootstrap path** — embedded etcd already exists on the other two servers; running it on an empty dir would create a new cluster.
+4. Wait for Ready and etcd sync; verify `rke2 secrets-encrypt status` shows `reencrypt_finished` and matching hashes; confirm `kubectl` via .66 works.
 **Validation:** 3 nodes Ready; etcd 3 members; all Secrets readable (Flux Kustomizations True, pods Running); public edge routes and Grafana kiosk 200; cert-manager/ACME unaffected; backup timers still active.
 **Rollback:** stop new control, start old VM, rejoin with token, remove new etcd member; API continues via .67/.68 during rollback.
 **Impact:** brief API endpoint swap; no workload data on this node; highest-risk step, hence last.
@@ -152,7 +154,7 @@ At least two K3s servers stay up at all times; etcd quorum (2/3) is never lost.
 ## Deferred (explicitly out of scope now)
 
 - Off-host backup copy to PBS host (declined; same-disk risk accepted).
-- AWX, HashiCorp Vault, NetBox, second K3s cluster (deferred).
+- AWX, HashiCorp Vault, NetBox, second test cluster (deferred).
 - VLANs/VRFs, separate management network, redundant ISP/enterprise networking (require hardware).
 - ZFS/NVMe-oF/Ceph (unsupported by current hardware; no purchases).
 - Replacing Proxmox with RHEL/KVM (declined).

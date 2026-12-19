@@ -8,7 +8,7 @@
     - drift-check
 
 - name: RHEL guest baseline (only hosts explicitly targeted with --limit)
-  hosts: rhel_k3s
+  hosts: rke2_nodes
   gather_facts: true
   roles:
     - common
@@ -17,6 +17,7 @@
     - firewalld
     - selinux
     - nfs-client
-    # k3s-server is intentionally excluded from the baseline play.
+    - metallb
+    # rke2-server is intentionally excluded from the baseline play.
     # It runs only in the dedicated C4-C6 node-conversion play, after
     # staging (C3) has placed the token and secrets-encryption keys.

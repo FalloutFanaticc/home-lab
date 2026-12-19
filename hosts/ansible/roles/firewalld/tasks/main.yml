@@ -1,6 +1,7 @@
 ---
 # firewalld equivalent of the NixOS guest firewall rules in nixos/*/node.nix.
-# etcd (2379/2380) and cAdvisor (8080) are peer-only, never LAN-wide.
+# etcd (2379/2380), cAdvisor (8080), RKE2 supervisor (9345) and canal health
+# (9099) are peer-only, never LAN-wide.
 - name: Enable firewalld
   ansible.builtin.service:
     name: firewalld
@@ -18,14 +19,16 @@
     - '10250/tcp'
     - '9100/tcp'
     - '8472/udp'
+    - '9345/tcp'
+    - '9099/tcp'
 
 - name: Allow etcd and cAdvisor from peer servers only
   ansible.builtin.command:
     cmd: >-
       firewall-cmd --permanent --add-rich-rule=
-      'rule family="ipv4" source address={{ item }} port port="2379-2380,8080" protocol="tcp" accept'
-  loop: "{{ k3s_peer_ips | reject('equalto', ansible_host) | list }}"
-  when: inventory_hostname in groups['rhel_k3s']
+      'rule family="ipv4" source address={{ item }} port port="2379-2380,8080,9345,9099" protocol="tcp" accept'
+  loop: "{{ rke2_peer_ips | reject('equalto', ansible_host) | list }}"
+  when: inventory_hostname in groups['rke2_nodes']
   changed_when: false
 
 - name: Reload firewalld

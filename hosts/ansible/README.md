@@ -20,7 +20,9 @@ hosts/ansible/
 │   ├── firewalld/                # ports + peer-only rich rules
 │   ├── selinux/                  # permissive bootstrap -> enforcing later
 │   ├── nfs-client/               # mount NFS from pve (.35)
-│   ├── k3s-server/               # install/config K3s server (joining)
+│   ├── k3s-server/               # K3s reference (pre-RKE2; retained for history)
+│   ├── rke2-server/              # install/config RKE2 server (joining)
+│   ├── metallb/                  # documents the ServiceLB replacement
 │   ├── pbs-client/               # backup-agent client bits (optional)
 │   └── drift-check/              # read-only checks for config drift
 └── README.md
@@ -51,3 +53,8 @@ nix shell nixpkgs#ansible -c ansible-playbook \
 
 Roles are inert until a play targets a host. The golden RHEL VM is created
 separately in PVE (C2 step 3) and registered with `rhc connect`.
+
+RKE2 note: the platform needs MetalLB (Traefik `LoadBalancer`), the
+`local-path` provisioner and metrics-server deployed explicitly, and the
+Traefik ACME/CrowdSec HelmChartConfig re-applied to RKE2. Keep the old K3s
+role as reference only — it is not in any play.
