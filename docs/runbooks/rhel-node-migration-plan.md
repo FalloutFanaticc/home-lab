@@ -22,7 +22,9 @@
 - RKE2 identity material (source, before conversion): server token `/var/lib/rancher/k3s/server/token`, secrets-encryption `encryption-config.json` + `encryption-state.json` in `/var/lib/rancher/k3s/server/cred/`, 12h etcd snapshots (5 retained). These are staged into `/mnt/media/migration-staging/` at C3 and re-seeded to RKE2's `/var/lib/rancher/rke2/server/...` paths.
 - SOPS age private key at `~/.config/sops/age/keys.txt` on the workstation; `sops-age` Secret in `flux-system` (key name `age.agekey`).
 - SSH: root keys to all three PVE hosts (`homelab_proxmox_ed25519`); user/password to K3s nodes; `gh` authenticated for GitOps pushes.
-- **RHEL subscription:** not yet provisioned. Activation key + org ID must be placed in Ansible Vault, password outside Git and outside the Nix store. No RHEL credential appears in this document or the public repo.
+- **RHEL subscription:** provisioned (Developer subscription, org `20934674`). The activation key and org ID are in Ansible Vault (`hosts/ansible/group_vars/rhel_vault.yml`), password outside Git and outside the Nix store. No RHEL credential appears in this document or the public repo.
+- **RHEL 9.9 golden template:** PVE template VM **125 `rhel9-golden`** on pve (local-lvm, 2 cores/4 GiB, 40 GiB virtio-scsi-single, installed from `rhel-9.9-x86_64-dvd.iso`). Verified 2026-12-19: RHEL 9.9 (Plow), hostname `golden-template`, registered + baseos/appstream repos, root SSH key `k3s_ed25519`, SELinux permissive bootstrap, qemu-guest-agent/chronyd/sshd enabled. Clone per guest; do not boot directly.
+- RHEL 9.9 DVD ISO staged at pve `/var/lib/vz/template/iso/rhel-9.9-x86_64-dvd.iso` (install without CDN; registration in `%post` or Ansible).
 
 ## Migration sequence and hold points
 

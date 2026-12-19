@@ -10,9 +10,17 @@
 - name: Register with Red Hat via activation key
   ansible.builtin.command:
     cmd: "rhc connect --activation-key={{ rhc_activation_key }} --organization={{ rhc_org_id }}"
-  when: "'org ID' not in rhc_identity.stdout"
-  no_log: true   # never print the command (contains the key)
   register: rhc_connect
+  failed_when: false
+  no_log: true   # never print the command (contains the key)
+
+- name: Fallback registration with subscription-manager
+  ansible.builtin.command:
+    # NOTE: this subscription-manager uses --activationkey and --org
+    # (no dash / not --organization), unlike rhc.
+    cmd: "subscription-manager register --activationkey={{ rhc_activation_key }} --org={{ rhc_org_id }}"
+  when: rhc_connect.rc is defined and rhc_connect.rc != 0
+  no_log: true
 
 - name: Verify registration
   ansible.builtin.command: subscription-manager identity
