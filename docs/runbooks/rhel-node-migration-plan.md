@@ -7,7 +7,7 @@
 | Decision | Outcome |
 |---|---|
 | Virtualization layer | **Keep Proxmox VE**; do not replace with RHEL/KVM. |
-| Guest OS | Convert the three NixOS K3s VMs (**121 control, 123 worker, 124 server3**) to **RHEL 9 + RKE2 v1.35.12+rke2r1**, one node at a time, slowly. No rushed cutover. |
+| Guest OS | Convert the three NixOS K3s VMs (**121 control, 123 worker, 124 server3**) to **RHEL 9.9 + RKE2 v1.35.12+rke2r1**, one node at a time, slowly. No rushed cutover. Boot ISO is staged on pve; register in the installer with the activation key (Vaulted). |
 | Container platform | K3s → **RKE2** folded into the node rebuild (2026-12-19). Same Kubernetes 1.35 minor, but Traefik becomes RKE2-managed, ServiceLB is replaced by **MetalLB**, CNI changes to **canal**, and `local-path`/metrics-server must be deployed explicitly. |
 | Backup copy | **No off-host copy.** Keep all staging on the one 2.7T media disk (same-disk risk explicitly accepted). |
 | Legacy CTs | **Retire duplicates after verification** (CT 109 Authentik, CT 117 Vaultwarden, CT 107 NPMplus); stop + back up appdata, do not delete data. |

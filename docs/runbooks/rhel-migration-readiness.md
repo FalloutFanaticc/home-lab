@@ -4,7 +4,7 @@ This is **read-only reconnaissance** gathered on 2026-12-18. Nothing was
 changed on any host or workload. This document is the input for the
 migration plan; no step below has been executed.
 
-Target OS changed from AlmaLinux to **RHEL 9** (2026-12-18), and the container platform changed from K3s to **RKE2 v1.35.12+rke2r1** (2026-12-19, folded into the node rebuild). Everything in sections 1–3 and 5–7 is OS/platform-independent and still applies. Section 4 and the notes below carry the RHEL/RKE2-specific differences.
+Target OS changed from AlmaLinux to **RHEL 9.9** (2026-12-19; 9.7 is no longer on the Red Hat download site — 9.9 is the current RHEL 9 release), and the container platform changed from K3s to **RKE2 v1.35.12+rke2r1**. Boot ISO is staged at pve `/var/lib/vz/template/iso/rhel-9.9-x86_64-boot.iso` (boot ISO ⇒ packages come from CDN, so registration must succeed in the installer). 9.9 is a point release above the certified 9.7 — no API change, but slightly outside the RKE2 1.35 matrix.
 
 ## 1. Current physical/logical topology
 
