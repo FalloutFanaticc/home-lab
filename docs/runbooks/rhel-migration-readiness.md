@@ -161,7 +161,7 @@ are replaced by containers), `pbs-client`/backup, `sshd-hardening`,
 - **K3s → RKE2 (2026-12-19 decision):** pin **RKE2 v1.35.12+rke2r1** (same
   Kubernetes 1.35 minor as today, so workload APIs are unchanged). Differences
   to plan for:
-  - Paths: `/var/lib/rancher/rke2/server/{token,db/snapshots}`,
+  - Paths: `/var/lib/rancher/rke2/server/{node-token,db/snapshots}`,
     `/etc/rancher/rke2/config.yaml`, kubeconfig `/etc/rancher/rke2/rke2.yaml`.
   - RKE2 bundles **Traefik 3.8.1** as a HelmChart (not K3s-managed) — our
     IngressRoutes/Middlewares stay valid, but the ACME/plugin HelmChartConfig

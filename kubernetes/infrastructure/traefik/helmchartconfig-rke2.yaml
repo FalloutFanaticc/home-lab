@@ -1,0 +1,65 @@
+# RKE2's bundled Traefik is deployed by the rke2-traefik HelmChart (not the
+# K3s-managed "traefik" chart). This HelmChartConfig reproduces the settings
+# from the K3s helmchartconfig-traefik.yaml; it is inert until RKE2 is running.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: rke2-traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    api:
+      dashboard: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    additionalVolumeMounts:
+      - name: plugins-storage
+        mountPath: /plugins-storage
+    deployment:
+      additionalVolumes:
+        - name: plugins-storage
+          emptyDir: {}
+      additionalVolumeMounts:
+        - name: plugins-storage
+          mountPath: /plugins-storage
+    additionalArguments:
+      - --accesslog=true
+      - --accesslog.format=json
+      - --accesslog.fields.headers.names.X-Forwarded-For=keep
+      - --accesslog.fields.headers.names.X-Real-IP=keep
+      - --entryPoints.web.forwardedHeaders.trustedIPs=172.16.0.0/12,10.42.0.0/16
+      - --entryPoints.websecure.forwardedHeaders.trustedIPs=172.16.0.0/12,10.42.0.0/16
+      - --experimental.plugins.crowdsecBouncer.moduleName=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+      - --experimental.plugins.crowdsecBouncer.version=v1.8.4
+    # --wildcard *.fanaticc.duckdns.org ACME via DuckDNS DNS-01 --
+    nodeSelector:
+      kubernetes.io/hostname: control
+    service:
+      spec:
+        # MetalLB replaces klipper ServiceLB: Local policy needs a local
+        # endpoint on control (router forwards to control's address).
+        externalTrafficPolicy: Local
+    env:
+      - name: DUCKDNS_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: duckdns-token
+            key: token
+            optional: true
+    persistence:
+      enabled: true
+      existingClaim: traefik-acme
+      path: /data
+    certificatesResolvers:
+      le:
+        acme:
+          email: falloutfanaticc@tutamail.com
+          storage: /data/acme.json
+          caServer: https://acme-v02.api.letsencrypt.org/directory
+          dnsChallenge:
+            provider: duckdns

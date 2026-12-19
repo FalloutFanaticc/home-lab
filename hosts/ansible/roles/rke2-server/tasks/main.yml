@@ -5,8 +5,8 @@
 # staged backup at C3; this role does not generate or expose it.
 - name: Place RKE2 server token from staging (root-only)
   ansible.builtin.copy:
-    src: "{{ rke2_staging_dir }}/{{ inventory_hostname }}/token"
-    dest: /var/lib/rancher/rke2/server/token
+    src: "{{ rke2_staging_dir }}/{{ inventory_hostname }}/node-token"
+    dest: /var/lib/rancher/rke2/server/node-token
     owner: root
     group: root
     mode: '0600'

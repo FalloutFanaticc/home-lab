@@ -1,0 +1,36 @@
+# MetalLB cutover resources — NOT in the active Kustomization.
+#
+# IPAddressPool/L2Advertisement CRDs only exist after the MetalLB HelmRelease
+# is unsuspended at RKE2 cutover. Apply this directory at C4-C6:
+#   kubectl apply -k kubernetes/infrastructure/loadbalancer/cutover/
+# Then set suspend: false on the HelmRelease and let Flux reconcile.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: traefik-edge
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.0.66/32
+  serviceAllocation:
+    priority: 100
+    namespaces:
+      - kube-system
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: traefik-edge
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - traefik-edge
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: metallb-ports-note
+  namespace: metallb-system
+data:
+  required-firewall-ports: |
+    7946/tcp, 7946/udp between 192.168.0.66, .67, .68 (memberlist)

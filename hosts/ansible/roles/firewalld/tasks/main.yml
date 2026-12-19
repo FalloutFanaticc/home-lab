@@ -21,6 +21,8 @@
     - '8472/udp'
     - '9345/tcp'
     - '9099/tcp'
+    - '7946/tcp'   # MetalLB memberlist between RKE2 nodes
+    - '7946/udp'
 
 - name: Allow etcd and cAdvisor from peer servers only
   ansible.builtin.command:

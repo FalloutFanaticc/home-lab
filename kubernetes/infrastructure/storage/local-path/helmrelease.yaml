@@ -1,0 +1,31 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: local-path-provisioner
+  namespace: local-path-storage
+spec:
+  # Gated until RKE2 cutover (K3s already bundles this).
+  suspend: true
+  interval: 30m
+  chart:
+    spec:
+      chart: local-path-provisioner
+      version: "0.0.37"
+      sourceRef:
+        kind: HelmRepository
+        name: rancher-charts
+        namespace: flux-system
+  values:
+    # RKE2 does not bundle a default local-PVC provisioner; all SQLite
+    # workloads rely on StorageClass "local-path" with node-local disks.
+    storageClass:
+      name: local-path
+      default: true
+      reclaimPolicy: Delete
+      volumeBindingMode: WaitForFirstConsumer
+    # Rely on the helper image from the chart's default registry; node
+    # paths stay under /var/lib/rancher/rke2/storage (RKE2 layout).
+    nodePathMap:
+      - paths:
+          - /var/lib/rancher/rke2/storage
+        defaultForNodeSelector: true

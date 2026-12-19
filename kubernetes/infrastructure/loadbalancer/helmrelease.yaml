@@ -1,0 +1,33 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: metallb
+  namespace: metallb-system
+spec:
+  # Gated until RKE2 cutover: deploying on K3s would conflict with
+  # klipper-lb (MetalLB) and the bundled local-path/metrics-server.
+  # Set to false at the C4-C6 cutover, one node at a time.
+  suspend: true
+  interval: 30m
+  chart:
+    spec:
+      chart: metallb
+      version: "0.15.2"
+      sourceRef:
+        kind: HelmRepository
+        name: metallb
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+  values:
+    controller:
+      logLevel: info
+    speaker:
+      logLevel: info
+      # RKE2 default CNI is canal (Flannel + Calico). MetalLB speaker uses
+      # memberlist for leader election — allow 7946/tcp+udp between nodes.
+      frr:
+        enabled: false
