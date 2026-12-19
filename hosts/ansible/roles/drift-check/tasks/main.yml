@@ -1,0 +1,23 @@
+---
+# Read-only drift checks — never modifies a host.
+- name: Report SSH policy
+  ansible.builtin.command: sshd -T
+  register: sshd_config
+  changed_when: false
+  failed_when: false
+
+- name: Report firewalld state
+  ansible.builtin.command: firewall-cmd --list-all
+  register: fw
+  changed_when: false
+  failed_when: false
+
+- name: Report SELinux mode
+  ansible.builtin.command: getenforce
+  register: selinux_mode
+  changed_when: false
+  failed_when: false
+
+- name: Drift summary
+  ansible.builtin.debug:
+    msg: "sshd lines={{ sshd_config.stdout_lines | length }}; firewall rules={{ fw.stdout_lines | length }}; SELinux={{ selinux_mode.stdout | default('n/a') }}"

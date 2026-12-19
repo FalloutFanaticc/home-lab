@@ -45,3 +45,8 @@ kubernetes/apps/homepage/homepage-secret.yaml
 
 __pycache__/
 *.pyc
+
+# Ansible Vault password (never commit credentials)
+/.vault-pass
+vault-pass
+*.vault-pass

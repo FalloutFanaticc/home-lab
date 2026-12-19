@@ -1,0 +1,20 @@
+---
+- name: Install NFS client tools
+  ansible.builtin.dnf:
+    name: nfs-utils
+    state: present
+
+- name: Ensure NFS mount point
+  ansible.builtin.file:
+    path: "{{ nfs_export }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Add persistent NFS mount
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: "{{ nfs_export }}"
+    line: "{{ nfs_server }}:{{ nfs_export }} {{ nfs_export }} nfs4 vers=4.1,_netdev 0 0"
+    state: present

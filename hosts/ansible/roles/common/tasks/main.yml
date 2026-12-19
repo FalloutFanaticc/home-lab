@@ -1,0 +1,35 @@
+---
+# OS-level baseline for all RHEL guests.
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Install baseline packages
+  ansible.builtin.dnf:
+    name:
+      - vim
+      - wget
+      - curl
+      - git
+      - qemu-guest-agent
+      - chrony
+    state: present
+
+- name: Enable qemu-guest-agent
+  ansible.builtin.service:
+    name: qemu-guest-agent
+    enabled: true
+    state: started
+
+- name: Limit journald disk usage
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/journald.conf
+    regexp: '^SystemMaxUse='
+    line: 'SystemMaxUse=500M'
+    state: present
+  notify: restart journald
+
+- name: Ensure admin sudo group exists
+  ansible.builtin.group:
+    name: wheel
+    state: present

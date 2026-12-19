@@ -1,0 +1,15 @@
+---
+# Bootstrap with SELinux permissive; enforcing is a separate, later phase
+# after container-selinux and volume labels are verified (see migration plan).
+- name: Install SELinux tooling
+  ansible.builtin.dnf:
+    name:
+      - policycoreutils-python-utils
+      - container-selinux
+    state: present
+
+- name: Set SELinux to permissive for bootstrap
+  ansible.posix.selinux:
+    policy: targeted
+    state: permissive
+    persistent: true

@@ -1,0 +1,54 @@
+---
+# Install/configure K3s as a JOINING server. Never use cluster-init here:
+# embedded etcd already exists on the other two members.
+# Node-critical material (token, secrets-encryption keys) comes from the
+# staged backup at C3; this role does not generate or expose it.
+- name: Place K3s server token from staging (root-only)
+  ansible.builtin.copy:
+    src: "{{ k3s_staging_dir }}/{{ inventory_hostname }}/token"
+    dest: /var/lib/rancher/k3s/server/token
+    owner: root
+    group: root
+    mode: '0600'
+  when: k3s_staging_dir is defined
+
+- name: Place secrets-encryption keys before first K3s start (control only)
+  ansible.builtin.copy:
+    src: "{{ k3s_staging_dir }}/{{ inventory_hostname }}/{{ item }}"
+    dest: "/var/lib/rancher/k3s/server/cred/{{ item }}"
+    owner: root
+    group: root
+    mode: '0600'
+  loop:
+    - encryption-config.json
+    - encryption-state.json
+  when:
+    - inventory_hostname == 'control'
+    - k3s_staging_dir is defined
+
+- name: Install K3s server drop-ins (TLS SANs, secrets-encryption, kubelet GC)
+  ansible.builtin.copy:
+    dest: "/etc/rancher/k3s/config.yaml.d/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - name: 50-secrets-encryption.yaml
+      content: "secrets-encryption: true\n"
+    - name: 51-tls-san.yaml
+      content: "tls-san:\n{{ k3s_peer_ips | map('regex_replace', '^', '  - ') | join('\n') }}\n"
+    - name: 99-storage-gc.yaml
+      content: "kubelet-arg:\n  - image-gc-high-threshold=80\n  - image-gc-low-threshold=70\n  - eviction-hard=memory.available<8%,nodefs.available<8%\n"
+
+- name: Install K3s (joining server)
+  ansible.builtin.shell:
+    cmd: >-
+      curl -sfL https://get.k3s.io |
+      INSTALL_K3S_VERSION={{ k3s_version }}
+      K3S_TOKEN_FILE=/var/lib/rancher/k3s/server/token
+      K3S_URL=https://{{ k3s_api_vip }}:6443
+      INSTALL_K3S_EXEC="server --node-name={{ inventory_hostname }} --node-ip={{ ansible_host }}"
+      sh -
+    creates: /usr/local/bin/k3s
+  when: k3s_staging_dir is defined

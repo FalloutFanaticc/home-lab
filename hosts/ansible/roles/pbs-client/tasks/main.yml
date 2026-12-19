@@ -1,0 +1,6 @@
+---
+# Placeholder: this host runs K3s workloads but is not itself a PBS client.
+# Kept as a role so the ownership map is explicit; no tasks by default.
+- name: PBS client not required on K3s nodes
+  ansible.builtin.debug:
+    msg: "PBS restores are performed on the PVE host; no client action here."

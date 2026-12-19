@@ -1,0 +1,22 @@
+---
+# C2 foundation: safe, idempotent baseline for future RHEL guests.
+# Run with --check first. Node conversion itself is C4-C6 and is gated.
+- name: PVE host drift reports (read-only)
+  hosts: pve_hosts
+  gather_facts: false
+  roles:
+    - drift-check
+
+- name: RHEL guest baseline (only hosts explicitly targeted with --limit)
+  hosts: rhel_k3s
+  gather_facts: true
+  roles:
+    - common
+    - rhel-subscription
+    - sshd-hardening
+    - firewalld
+    - selinux
+    - nfs-client
+    # k3s-server is intentionally excluded from the baseline play.
+    # It runs only in the dedicated C4-C6 node-conversion play, after
+    # staging (C3) has placed the token and secrets-encryption keys.

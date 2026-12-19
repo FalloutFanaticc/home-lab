@@ -1,0 +1,29 @@
+---
+# Register inside the RHEL VM with the vaulted activation key + org ID.
+# `rhc connect` (RHEL 8.8+/9.2+) also enables Red Hat Lightspeed.
+- name: Check current registration
+  ansible.builtin.command: subscription-manager identity
+  register: rhc_identity
+  failed_when: false
+  changed_when: false
+
+- name: Register with Red Hat via activation key
+  ansible.builtin.command:
+    cmd: "rhc connect --activation-key={{ rhc_activation_key }} --organization={{ rhc_org_id }}"
+  when: "'org ID' not in rhc_identity.stdout"
+  no_log: true   # never print the command (contains the key)
+  register: rhc_connect
+
+- name: Verify registration
+  ansible.builtin.command: subscription-manager identity
+  register: rhc_verify
+  changed_when: false
+
+- name: Show registration status (no secrets)
+  ansible.builtin.debug:
+    msg: "Registered: {{ 'org ID' in rhc_verify.stdout }}"
+
+- name: Confirm repositories are reachable
+  ansible.builtin.command: dnf repolist
+  register: repos
+  changed_when: false

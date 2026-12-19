@@ -1,0 +1,12 @@
+---
+# Non-secret defaults. Secrets live in rhel_vault.yml (Ansible Vault).
+timezone: America/Los_Angeles
+k3s_version: v1.35.10+k3s1
+k3s_api_vip: 192.168.0.66
+k3s_peer_ips:
+  - 192.168.0.66
+  - 192.168.0.67
+  - 192.168.0.68
+dns_resolver: 192.168.0.42
+nfs_server: 192.168.0.35
+nfs_export: /mnt/media/kubernetes
