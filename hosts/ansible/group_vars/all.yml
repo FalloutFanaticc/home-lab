@@ -1,13 +1,22 @@
 ---
-# Non-secret defaults. Secrets live in rhel_vault.yml (Ansible Vault).
+# Non-secret defaults shared by all hosts. Cluster-specific RKE2 variables
+# (peers, TLS SANs, first server) live in group_vars/<cluster_group>.yml.
+# Secrets live in rhel_vault.yml (Ansible Vault) or out-of-band — see
+# docs/runbooks/rebuild-rke2-from-git.md for the secrets inventory.
 timezone: America/Los_Angeles
-k3s_version: v1.35.10+k3s1      # current cluster, retained for reference
+
+k3s_version: v1.35.10+k3s1      # retired cluster, retained for reference
 rke2_version: v1.35.12+rke2r1   # migration target (same K8s 1.35 minor)
-rke2_api_vip: 192.168.0.66
-rke2_peer_ips:
-  - 192.168.0.66
-  - 192.168.0.67
-  - 192.168.0.68
+
+# Lab network defaults (static config written by the network-static role
+# and by PVE-side disk surgery for freshly cloned guests).
+net_iface: enp6s18
+net_gateway: 192.168.0.1
+net_prefix: 24
+net_dns:
+  - 192.168.0.42
+  - 1.1.1.1
+
 dns_resolver: 192.168.0.42
 nfs_server: 192.168.0.35
 nfs_export: /mnt/media/kubernetes

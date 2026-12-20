@@ -1,0 +1,25 @@
+---
+# Parallel RKE2 TEST cluster (VMs 126/127/128, built 2026-12-19/20).
+# First inventory member (control-test) is the bootstrap server.
+rke2_peers:
+  - 192.168.0.80
+  - 192.168.0.81
+  - 192.168.0.82
+
+# TLS SANs cover both the test IPs and the planned production IPs, so the
+# same certificates/manifests remain valid at cutover.
+rke2_tls_sans:
+  - 192.168.0.80
+  - 192.168.0.81
+  - 192.168.0.82
+  - 192.168.0.66
+  - 192.168.0.67
+  - 192.168.0.68
+  - control
+  - worker
+  - server3
+
+# RKE2 bootstrap requires SELinux fully disabled (permissive is not enough:
+# runc fails with write /1/attr/keycreate: invalid argument). Re-enabling
+# with rke2-selinux is a later phase.
+rke2_selinux_state: disabled

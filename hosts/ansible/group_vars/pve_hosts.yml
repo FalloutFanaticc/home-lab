@@ -1,0 +1,5 @@
+---
+# PVE host-level variables (hosts: pve_hosts).
+pve_template_vmid: 125          # rhel9-golden, RHEL 9.9 (Plow)
+pve_surgery_mount: /mnt/rke2-vm-surgery   # temporary mount point for
+                               # host-side disk surgery on stopped clones

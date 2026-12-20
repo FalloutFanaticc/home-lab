@@ -1,0 +1,22 @@
+---
+# Planned production RKE2 cluster (VMs not built yet — cutover pending).
+# First inventory member (control) will be the bootstrap server.
+# See inventory.ini notes: VMIDs/targets are placeholders until the
+# production build decision is made.
+rke2_peers:
+  - 192.168.0.66
+  - 192.168.0.67
+  - 192.168.0.68
+
+# Test-cluster IPs are intentionally absent; add them only if a transitional
+# certificate needs to span both clusters.
+rke2_tls_sans:
+  - 192.168.0.66
+  - 192.168.0.67
+  - 192.168.0.68
+  - control
+  - worker
+  - server3
+
+# Same SELinux requirement as the test cluster (see rke2_test_nodes.yml).
+rke2_selinux_state: disabled
