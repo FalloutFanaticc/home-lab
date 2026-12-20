@@ -1,0 +1,32 @@
+---
+# PVE-side provisioning of RKE2 guest VMs. Runs on the PVE node holding the
+# golden template (rebuild-rke2-cluster.yml play 1, hosts: pve).
+#
+# Per guest (loop over groups[cluster_group]):
+#   1. full clone of the template when the VMID is free
+#      (qm clone --full 1 — linked clones pin the origin volume to pve and
+#      cannot migrate; migration-plan lesson)
+#   2. host-side disk surgery on the STOPPED clone, before first boot:
+#      unique machine-id, guest hostname, static NM keyfile (so the node
+#      has its final IP from first boot — no DHCP dependency)
+#   3. offline migration to the target PVE node (fresh clones only; an
+#      existing VM is assumed correctly placed)
+#   4. start + wait for SSH
+#
+# Idempotency: an existing VMID is left alone — surgery happens only right
+# after a fresh clone. If surgery fails midway, the loop device may still be
+# attached: `losetup -D` + umount on pve, fix, re-run.
+- name: Require cluster_group to be defined
+  ansible.builtin.assert:
+    that:
+      - cluster_group is defined
+      - groups[cluster_group] | length >= 1
+    fail_msg: "Run with -e cluster_group=<inventory group> (e.g. rke2_test_nodes)"
+
+- name: Provision each RKE2 guest VM
+  ansible.builtin.include_tasks: provision-vm.yml
+  loop: "{{ groups[cluster_group] }}"
+  loop_control:
+    loop_var: vm_host   # NB: loop_var lives UNDER loop_control, never at
+                        # task top level (that errors as "conflicting
+                        # action statements")

@@ -1,0 +1,110 @@
+---
+# Per-VM provisioning; runs on the PVE host, reads guest facts from
+# hostvars[vm_host] (inventory inline vars + cluster group_vars).
+- name: Resolve VM definition from inventory
+  ansible.builtin.set_fact:
+    vm:
+      vmid: "{{ hostvars[vm_host]['rke2_vm_id'] }}"
+      name: "{{ hostvars[vm_host]['rke2_node_name'] | default(vm_host) }}"
+      target: "{{ hostvars[vm_host]['rke2_vm_target'] | default('pve') }}"
+      ip: "{{ hostvars[vm_host]['ansible_host'] }}"
+      nm_uuid: "{{ hostvars[vm_host]['rke2_nm_uuids'][vm_host] }}"
+
+- name: Check whether the VM already exists
+  ansible.builtin.command: "qm status {{ vm.vmid }}"
+  register: vm_status
+  failed_when: false
+  changed_when: false
+
+- name: Build a fresh clone (surgery + migration) when the VMID is free
+  when: vm_status.rc | default(2) != 0
+  block:
+    - name: Full-clone the golden template
+      ansible.builtin.command: "qm clone {{ pve_template_vmid }} {{ vm.vmid }} --full 1"
+
+    - name: Rename the clone to the guest hostname
+      ansible.builtin.command: "qm set {{ vm.vmid }} --name {{ vm.name }}"
+
+    - name: Read the clone's PVE config
+      ansible.builtin.command: "qm config {{ vm.vmid }}"
+      register: vm_cfg
+      changed_when: false
+
+    - name: Resolve the clone's disk volume id
+      ansible.builtin.set_fact:
+        vm_disk_vol: "{{ vm_cfg.stdout | regex_findall('(?m)^(?:scsi|virtio|sata|ide)\\d+:\\s*([^,\\s]+)') | first }}"
+
+    - name: Resolve the disk's block device path
+      ansible.builtin.command: "pvesm path {{ vm_disk_vol }}"
+      register: vm_disk_path
+      changed_when: false
+
+    - name: Ensure the surgery mount point exists
+      ansible.builtin.file:
+        path: "{{ pve_surgery_mount }}"
+        state: directory
+        mode: '0755'
+
+    - name: Attach the disk via loop device with partition scan
+      ansible.builtin.command: "losetup -Pf --show {{ vm_disk_path.stdout }}"
+      register: vm_loop
+      changed_when: true
+
+    - name: Mount the root partition
+      # Template 125 layout: single DOS partition, p1 = root (verified
+      # 2026-12-20; no in-guest LVM).
+      ansible.builtin.command: "mount {{ vm_loop.stdout }}p1 {{ pve_surgery_mount }}"
+      changed_when: true
+
+    - name: Generate a unique machine-id
+      ansible.builtin.command: uuidgen
+      register: vm_uuidgen
+      changed_when: true
+
+    - name: Write the unique machine-id (clones duplicate the template's)
+      ansible.builtin.copy:
+        # systemd machine-id format: 32 hex chars, no dashes, trailing NL.
+        content: "{{ vm_uuidgen.stdout | trim | replace('-', '') }}\n"
+        dest: "{{ pve_surgery_mount }}/etc/machine-id"
+        mode: '0644'
+
+    - name: Write the guest hostname
+      ansible.builtin.copy:
+        content: "{{ vm.name }}\n"
+        dest: "{{ pve_surgery_mount }}/etc/hostname"
+        mode: '0644'
+
+    - name: Render the static NM keyfile (final IP from first boot)
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/templates/nmconnection.j2"
+        dest: "{{ pve_surgery_mount }}/etc/NetworkManager/system-connections/{{ net_iface }}.nmconnection"
+        mode: '0600'
+      vars:
+        nm_uuid: "{{ vm.nm_uuid }}"
+        node_ip: "{{ vm.ip }}"
+        iface: "{{ net_iface }}"
+
+    - name: Unmount the surgery partition
+      ansible.builtin.command: "umount {{ pve_surgery_mount }}"
+      changed_when: true
+
+    - name: Detach the loop device
+      ansible.builtin.command: "losetup -d {{ vm_loop.stdout }}"
+      changed_when: true
+
+    - name: Migrate the fresh clone to its target PVE node
+      ansible.builtin.command: "qm migrate {{ vm.vmid }} {{ vm.target }}"
+      when: vm.target != 'pve'
+      # VM is stopped at this point → offline migration; qm migrate blocks
+      # until the move completes.
+
+- name: Start the VM if not running
+  ansible.builtin.command: "qm start {{ vm.vmid }}"
+  when: "'status: running' not in (vm_status.stdout | default(''))"
+
+- name: Wait for SSH on the guest's static IP
+  ansible.builtin.wait_for:
+    host: "{{ vm.ip }}"
+    port: 22
+    timeout: 300
+    sleep: 10

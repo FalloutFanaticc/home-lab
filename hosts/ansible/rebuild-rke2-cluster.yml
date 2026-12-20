@@ -1,0 +1,77 @@
+---
+# Rebuild an RKE2 cluster end-to-end from Git + documented secrets alone.
+# The secrets inventory and the from-scratch procedure live in
+# docs/runbooks/rebuild-rke2-from-git.md.
+#
+# Usage — run from hosts/ansible/ (ansible.cfg pins inventory + roles):
+#   ansible-playbook rebuild-rke2-cluster.yml                          # test cluster
+#   ansible-playbook rebuild-rke2-cluster.yml -e cluster_group=rke2_nodes  # production
+#   add --check --diff for a dry run; --tags provision|baseline|rke2 for
+#   partial runs (tags are ordered: provision → baseline → rke2).
+#
+# Play order is load-bearing:
+#   1. provision  — PVE clones the golden template (full clones), does
+#                   machine-id/hostname/keyfile surgery, migrates, starts.
+#   2. baseline   — guests get identity/network/SELinux/firewall/subscription.
+#   3. bootstrap  — the FIRST member of the group starts RKE2 alone; it
+#                   generates the CA and the canonical join token, which is
+#                   slurped into a fact (never stored in Git).
+#   4. join       — remaining servers join ONE AT A TIME (serial: 1) so etcd
+#                   quorum is never at risk, each gated on node Ready.
+#
+# Assumes >= 2 servers per group (the join play targets groups[...][1:]).
+# Existing VMs/nodes are converged, not rebuilt: the PVE play skips VMIDs
+# that already exist and the RKE2 role is idempotent.
+
+- name: Provision RKE2 guest VMs on PVE
+  hosts: pve   # clone origin: the PVE node holding golden template 125
+  gather_facts: false
+  vars:
+    cluster_group: rke2_test_nodes   # default; override with -e cluster_group=...
+  tags: provision
+  roles:
+    - pve-rke2-vm
+
+- name: Guest baseline (template fixes, network, SELinux, firewall, subscription)
+  hosts: "{{ cluster_group }}"
+  gather_facts: true
+  vars:
+    cluster_group: rke2_test_nodes
+  tags: baseline
+  roles:
+    - template-fixups
+    - network-static
+    - rhel-subscription
+    - selinux           # may reboot (full-disable path); reboot module reconnects
+    - firewalld
+    - common
+    - sshd-hardening
+
+- name: Bootstrap the first RKE2 server
+  hosts: "{{ groups[cluster_group][0] }}"
+  gather_facts: true
+  vars:
+    cluster_group: rke2_test_nodes
+  tags: rke2
+  roles:
+    - rke2-server       # install, config, start, wait for API, publish token
+
+- name: Join the remaining RKE2 servers (one at a time)
+  hosts: "{{ groups[cluster_group][1:] | join(',') }}"
+  gather_facts: true
+  serial: 1
+  vars:
+    cluster_group: rke2_test_nodes
+  tags: rke2
+  roles:
+    - rke2-server
+  post_tasks:
+    - name: Wait until the node is Ready
+      ansible.builtin.command: >-
+        /var/lib/rancher/rke2/bin/kubectl
+        --kubeconfig /etc/rancher/rke2/rke2.yaml
+        wait --for=condition=Ready
+        node/{{ hostvars[inventory_hostname].rke2_node_name | default(inventory_hostname) }}
+        --timeout=300s
+      delegate_to: "{{ groups[cluster_group][0] }}"
+      changed_when: false

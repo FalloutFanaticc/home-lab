@@ -1,16 +1,23 @@
 ---
-# C2 foundation: safe, idempotent baseline for future RHEL guests.
-# Run with --check first. Node conversion itself is C4-C6 and is gated.
+# Baseline playbook: safe, idempotent OS-level configuration for RHEL guests.
+# Run with --check --diff first. Only targets hosts explicitly given with
+# --limit until the production VMs exist (the rke2_nodes group is planned,
+# not built — cutover pending).
+#
+# Full cluster lifecycle (VM provisioning + RKE2 install/join) lives in
+# rebuild-rke2-cluster.yml; this play covers the guest baseline only.
 - name: PVE host drift reports (read-only)
   hosts: pve_hosts
   gather_facts: false
   roles:
     - drift-check
 
-- name: RHEL guest baseline (only hosts explicitly targeted with --limit)
+- name: RHEL guest baseline
   hosts: rke2_nodes
   gather_facts: true
   roles:
+    - template-fixups
+    - network-static
     - common
     - rhel-subscription
     - sshd-hardening
@@ -18,6 +25,5 @@
     - selinux
     - nfs-client
     - metallb
-    # rke2-server is intentionally excluded from the baseline play.
-    # It runs only in the dedicated C4-C6 node-conversion play, after
-    # staging (C3) has placed the token and secrets-encryption keys.
+    # rke2-server is intentionally excluded: cluster lifecycle runs through
+    # rebuild-rke2-cluster.yml (bootstrap + serial joins), not the baseline.
