@@ -1,0 +1,15 @@
+# Test-cluster overlay: reconciles the same manifests into the parallel RKE2
+# cluster WITHOUT affecting the production K3s cluster.
+#
+# Guards:
+# - apps is suspended initially: infrastructure is validated first.
+# - No production Secrets are copied; workloads whose secrets are
+#   out-of-band (ddns-updater, downloaders) fail closed in the test cluster.
+# - SOPS-managed secrets are decrypted by Flux (sops-age must exist).
+#
+# This path is NOT referenced by the production cluster's Kustomizations.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - infrastructure.yaml
+  - apps.yaml

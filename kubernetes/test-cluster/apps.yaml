@@ -1,0 +1,28 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-apps
+  namespace: flux-system
+spec:
+  # Suspended until infrastructure is validated on the test cluster.
+  # Unsuspend deliberately: kubectl -n flux-system patch kustomization \
+  #   test-apps --type merge -p '{"spec":{"suspend":false}}'
+  suspend: true
+  dependsOn:
+    - name: test-infrastructure
+  interval: 10m
+  path: ./kubernetes/apps
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  postBuild:
+    substitute: {}
+    substituteFrom:
+      - kind: Secret
+        name: crowdsec-bouncer
+        optional: true
