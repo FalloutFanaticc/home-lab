@@ -1,6 +1,6 @@
 # Phase 4 — RHEL node migration plan
 
-**Status: PLAN ONLY. No step in this document has been executed.** This is the reviewed input for a future, incremental implementation. Every change is reversible and has a validation gate before the next one starts.
+**Status: IN PROGRESS — parallel RKE2 test cluster live.** Stages C1–C3 executed 2026-12-19; a full 3-node RKE2 HA cluster was then built alongside (not in place of) the K3s VMs on 2026-12-19/20 and is operational (see "Current status" below). Cutover (C4–C6) has not happened: the K3s VMs 121/123/124 are shut down (rollback: `qm start`), and the RHEL test VMs 126/127/128 carry test IPs (.80/.81/.82), not the production IPs (.66/.67/.68). Every change remains reversible; each step has a validation gate.
 
 ## Decisions recorded (2026-12-19)
 
@@ -23,7 +23,7 @@
 - SOPS age private key at `~/.config/sops/age/keys.txt` on the workstation; `sops-age` Secret in `flux-system` (key name `age.agekey`).
 - SSH: root keys to all three PVE hosts (`homelab_proxmox_ed25519`); user/password to K3s nodes; `gh` authenticated for GitOps pushes.
 - **RHEL subscription:** provisioned (Developer subscription, org `20934674`). The activation key and org ID are in Ansible Vault (`hosts/ansible/group_vars/rhel_vault.yml`), password outside Git and outside the Nix store. No RHEL credential appears in this document or the public repo.
-- **RHEL 9.9 golden template:** PVE template VM **125 `rhel9-golden`** on pve (local-lvm, 2 cores/4 GiB, 40 GiB virtio-scsi-single, installed from `rhel-9.9-x86_64-dvd.iso`). Verified 2026-12-19: RHEL 9.9 (Plow), hostname `golden-template`, registered + baseos/appstream repos, root SSH key `k3s_ed25519`, SELinux permissive bootstrap, qemu-guest-agent/chronyd/sshd enabled. Clone per guest; do not boot directly.
+- **RHEL 9.9 golden template:** PVE template VM **125 `rhel9-golden`** on pve (local-lvm, 2 cores/4 GiB, 40 GiB virtio-scsi-single, installed from `rhel-9.9-x86_64-dvd.iso`). Verified 2026-12-19: RHEL 9.9 (Plow), hostname `golden-template`, registered + baseos/appstream repos, root SSH key `k3s_ed25519`, SELinux permissive bootstrap, qemu-guest-agent/chronyd/sshd enabled. Clone per guest; do not boot directly. **Template quirks (found 2026-12-20 building VMs 127/128):** (a) `qm clone` defaults to a **linked** clone whose origin volume pins the VM to the source host — always use `qm clone 125 <vmid> --full 1` for VMs that may migrate; (b) clones duplicate the template's `/etc/machine-id`, `/etc/hostname`, and Red Hat subscription identity (`golden-template` consumer) — do host-side disk surgery (unique machine-id + hostname) before first boot, and re-register per-node subscriptions at cutover; (c) `/etc/rhsm/rhsm.conf` and `/etc/selinux/config` are 0-byte in the template (dnf still worked via a static `redhat.repo`; minimal configs restored on the clones); (d) the XFS log is dirty ("failed to locate log tail") — clones self-recover on first guest boot; (e) the root password is locked and there is no serial-getty link, so the serial console shows only the kernel log — plan on SSH + static IP; (f) `qm guest exec` is disabled by policy (guest-agent read-only commands still work).
 - RHEL 9.9 DVD ISO staged at pve `/var/lib/vz/template/iso/rhel-9.9-x86_64-dvd.iso` (install without CDN; registration in `%post` or Ansible).
 
 ## Migration sequence and hold points
@@ -43,6 +43,53 @@ H5  retire duplicate CTs after verification, update docs, final validation
 ```
 
 At least two RKE2 servers stay up at all times; etcd quorum (2/3) is never lost.
+
+## Current status (2026-12-20)
+
+**A 3-node HA RKE2 test cluster is live**, built alongside (not in place of) the K3s VMs per the C3 correction below. C1–C3 are done; the parallel-cluster build supersedes the C4–C6 in-place conversion plan, which is retained as a fallback reference. Cutover has **not** happened yet.
+
+| VM | PVE host | Guest hostname | RKE2 node | Test IP | Planned final IP |
+|---|---|---|---|---|---|
+| 126 `rke2-c1` | pve | control | control | 192.168.0.80 | 192.168.0.66 |
+| 127 | proxmoxgrayson | worker | worker | 192.168.0.81 | 192.168.0.67 |
+| 128 | steamdeck | server3 | server3 | 192.168.0.82 | 192.168.0.68 |
+
+- All three nodes are `control-plane,etcd` and **Ready**; RKE2 v1.35.12+rke2r1 on RHEL 9.9.
+- etcd 3-member quorum verified with a configmap write/read/delete round-trip (no standalone etcdctl on 126).
+- TLS SANs already include both the test IPs (.80/.81/.82) and the final production IPs (.66/.67/.68).
+- secrets-encryption is enabled cluster-wide; v1.35 auto-manages the key, so joining servers only need `secrets-encryption: true` (no manual encryption-config seeding).
+- Workload state: 50 Running / 14 Pending / 0 CrashLoop; Flux controllers Running and reconciling (the test overlay keeps apps suspended). The 14 Pends are deliberate cutover gaps: the NFS CSI driver is not installed, production node-affinity labels are absent, and local-path PVCs are WaitForFirstConsumer.
+- NixOS K3s VMs 121/123/124 are **gracefully shut down** (user-authorized, to free RAM during the build). Rollback = `qm start` on each. Keep ≥7 days after cutover.
+
+### Build log (VMs 127/128, 2026-12-19/20)
+
+Same procedure per node, joining one server at a time for etcd safety:
+1. `qm clone 125 <vmid> --full 1` on pve.
+2. Host-side disk surgery before first boot: unique `/etc/machine-id`, set `/etc/hostname`.
+3. Migrate the VM to its target PVE host (only possible with full clones).
+4. Pre-write a static NetworkManager keyfile (.81/.82: gw .1, dns .42 + 1.1.1.1, interface-name match, no MAC pin) and `/etc/rancher/rke2/config.yaml` (canonical token from 126, `server: https://192.168.0.80:9345`, node name/IP, tls-san for .80/.81/.82/.66/.67/.68, `write-kubeconfig-mode: 0644`, `secrets-encryption: true`, traefik ingress).
+5. Disable SELinux fully (`grubby --args=selinux=0` + `SELINUX=disabled` + reboot) before RKE2.
+6. firewalld: 6443/9345/10250/9099/tcp + 8472/udp + peer-only 2379-2380/tcp rich rules among .80/.81/.82 (126 also received the etcd peering rules it lacked while solo).
+7. Install via the official script pinned to `INSTALL_RKE2_VERSION=v1.35.12+rke2r1 INSTALL_RKE2_TYPE=server` (rpm method chosen automatically when dnf works).
+8. `systemctl enable --now rke2-server`; wait for Ready before joining the next node.
+
+### Gotchas from the live build
+
+- **K10 join-token trap:** the 64 hex digits after the `K10` prefix are the SHA256 of the CA bundle served at `:9345/cacerts`, which the first server cannot know before it generates its own CA — so a hand-written K10 token in the first server's config.yaml never validates for joiners (`CA cert validation failed ... x509: certificate signed by unknown authority`). Always join with the canonical `/var/lib/rancher/rke2/server/token` and verify that `curl -sk https://<server>:9345/cacerts | sha256sum` equals the token's K10 portion. The token is a secret — reference it by path, never commit it; it was displayed in chat during the build, so rotate post-cutover.
+- **Stale pod-IP failure mode:** pods that survived a node-pool change can hold IPs whose host-side CNI state is gone — only those pods get API timeouts (`dial tcp 10.43.0.1:443: i/o timeout`) while fresh pods on every node work. Fix = delete the pods (fresh IPs); no config change. This recovered 4 Flux controllers + kube-state-metrics after ~8h of crashlooping.
+- **Template 125 quirks:** see the golden-template bullet above (0-byte rhsm.conf/selinux config, dirty XFS log, linked-clone default, shared subscription identity, locked root password + kernel-log-only serial console, `qm guest exec` disabled).
+
+### Cutover TODO (not started)
+
+- [ ] Install the NFS CSI driver (unblocks 9 unbound PVCs).
+- [ ] Unsuspend the MetalLB HelmRelease and apply `infrastructure/loadbalancer/cutover/`.
+- [ ] Decide the production node build: rebuild 121/123/124 in place vs. new VMs re-IP'd to .66/.67/.68; codify the build via the Ansible `rke2-server` role.
+- [ ] Restore local-path PV data from the `/mnt/media/migration-staging/worker/` tars.
+- [ ] Apply production node-affinity labels (pve-exporter, security-audit, vaultwarden).
+- [ ] Rotate the RKE2 join token (displayed in chat during the build).
+- [ ] Rotate the Hugging Face token and the Red Hat activation key (`hosts/ansible/group_vars/rhel_vault.yml`).
+- [ ] Re-register each node with a unique subscription identity (clones currently share `golden-template`).
+- [ ] After ≥7 days stable, retire NixOS VMs 121/123/124.
 
 ---
 
