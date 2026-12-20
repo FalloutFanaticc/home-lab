@@ -1,0 +1,37 @@
+---
+# Repairs golden-template 125 quirks on cloned guests (see migration plan
+# runbook, "Template quirks"). Runs first in the guest baseline play, before
+# anything that needs dnf or parseable SELinux config.
+- name: Stat template-quirk files
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/rhsm/rhsm.conf
+    - /etc/selinux/config
+  register: quirk_stats
+
+- name: Restore minimal rhsm.conf when shipped 0-byte
+  ansible.builtin.copy:
+    src: rhsm.conf
+    dest: /etc/rhsm/rhsm.conf
+    owner: root
+    group: root
+    mode: '0644'
+  when:
+    - not (quirk_stats.results[0].stat.exists | default(false))
+    - quirk_stats.results[0].stat.size | default(1) == 0
+
+- name: Restore SELinux config when shipped 0-byte
+  # The selinux role enforces the declared state afterwards; this only
+  # guarantees the file is parseable so boot and tooling behave.
+  ansible.builtin.copy:
+    content: |
+      SELINUX=disabled
+      SELINUXTYPE=targeted
+    dest: /etc/selinux/config
+    owner: root
+    group: root
+    mode: '0644'
+  when:
+    - not (quirk_stats.results[1].stat.exists | default(false))
+    - quirk_stats.results[1].stat.size | default(1) == 0

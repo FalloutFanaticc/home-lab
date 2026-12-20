@@ -20,3 +20,10 @@ rke2_tls_sans:
 
 # Same SELinux requirement as the test cluster (see rke2_test_nodes.yml).
 rke2_selinux_state: disabled
+
+# Stable NetworkManager keyfile UUIDs (one per guest) so the keyfile template
+# is idempotent. Generated 2026-12-20 for the planned production VMs.
+rke2_nm_uuids:
+  control: dc23b40c-1431-4756-891e-d3c0bbecb62a
+  worker: a22c418d-7aa4-4f22-b790-55a4c4344544
+  server3: 86494bcc-e4fc-44a2-a9d8-eb23087f1410

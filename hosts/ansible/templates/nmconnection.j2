@@ -1,0 +1,19 @@
+[connection]
+id={{ iface }}
+uuid={{ nm_uuid }}
+type=802-3-ethernet
+interface-name={{ iface }}
+autoconnect=true
+autoconnect-priority=10
+
+[ipv4]
+method=manual
+address1={{ node_ip }}/{{ net_prefix }},{{ net_gateway }}
+dns={{ net_dns | join(';') }}
+never-default=false
+
+[ipv6]
+addr-gen-mode=eui64
+method=auto
+
+[proxy]

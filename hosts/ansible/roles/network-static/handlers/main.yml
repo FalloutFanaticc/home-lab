@@ -1,0 +1,5 @@
+---
+- name: reload NetworkManager
+  ansible.builtin.command: nmcli connection reload
+  # Re-reads keyfiles. An address CHANGE on a running node still needs
+  # `nmcli connection up <iface>` or a reboot (see tasks/main.yml note).

@@ -1,0 +1,4 @@
+---
+rke2_api_port: 6443
+rke2_supervisor_port: 9345
+rke2_install_script_url: https://get.rke2.io

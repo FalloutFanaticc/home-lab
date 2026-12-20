@@ -1,6 +1,16 @@
 ---
-# Bootstrap with SELinux permissive; enforcing is a separate, later phase
-# after container-selinux and volume labels are verified (see migration plan).
+# SELinux policy for RHEL guests.
+#
+# disabled (used by RKE2 node groups): FULL disable — grubby kernel arg
+# selinux=0 plus SELINUX=disabled in /etc/selinux/config, then reboot.
+# Permissive is NOT enough for RKE2 bootstrap (runc fails with
+# `write /1/attr/keycreate: invalid argument`). Re-enabling later is a
+# separate phase with rke2-selinux.
+# permissive/enforcing: managed by ansible.posix.selinux (no kernel arg).
+- name: Resolve desired SELinux state
+  ansible.builtin.set_fact:
+    selinux_desired: "{{ rke2_selinux_state | default('permissive') }}"
+
 - name: Install SELinux tooling
   ansible.builtin.dnf:
     name:
@@ -8,8 +18,33 @@
       - container-selinux
     state: present
 
-- name: Set SELinux to permissive for bootstrap
+- name: Read kernel cmdline
+  ansible.builtin.command: cat /proc/cmdline
+  register: selinux_cmdline
+  changed_when: false
+  check_mode: false   # read-only; must run in check mode too
+
+- name: Add selinux=0 kernel argument (full disable)
+  ansible.builtin.command: grubby --update-kernel=ALL --args="selinux=0"
+  when:
+    - selinux_desired == 'disabled'
+    - "'selinux=0' not in selinux_cmdline.stdout"
+  register: selinux_grubby
+
+- name: Set SELinux config state
   ansible.posix.selinux:
     policy: targeted
-    state: permissive
+    state: "{{ selinux_desired }}"
     persistent: true
+  register: selinux_module
+
+- name: Reboot to complete the SELinux change
+  # Kernel-argument changes only take effect after a reboot. Skipped in
+  # check mode; on an already-correct host neither task above changes.
+  ansible.builtin.reboot:
+    reboot_timeout: 300
+    connect_timeout: 60
+    test_command: whoami
+  when:
+    - not ansible_check_mode | default(false)
+    - (selinux_grubby.changed | default(false)) or (selinux_module.changed | default(false))

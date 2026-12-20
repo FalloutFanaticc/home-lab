@@ -1,0 +1,23 @@
+---
+# Static NetworkManager keyfile for RHEL guests (replaces DHCP).
+#
+# The same template is rendered host-side by the pve-rke2-vm role during
+# disk surgery on freshly cloned (not yet booted) guests, so a new node has
+# its final IP from first boot. On an already-running guest this role is a
+# no-op unless the rendered file drifts.
+#
+# NOTE: if the IP itself changes on a running node, `nmcli connection reload`
+# re-reads the keyfile but the active connection keeps the old address until
+# `nmcli connection up {{ net_iface }}` or a reboot. The handler only reloads.
+- name: Render static NetworkManager keyfile
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/nmconnection.j2"
+    dest: "/etc/NetworkManager/system-connections/{{ net_iface }}.nmconnection"
+    owner: root
+    group: root
+    mode: '0600'
+    vars:
+      nm_uuid: "{{ rke2_nm_uuids[inventory_hostname] }}"
+      node_ip: "{{ ansible_host }}"
+      iface: "{{ net_iface }}"
+  notify: reload NetworkManager

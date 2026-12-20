@@ -1,0 +1,13 @@
+---
+firewalld_zone: public
+# Ports codified from the manually-built cluster (2026-12-20): kube-apiserver,
+# RKE2 supervisor, kubelet, canal health, Flannel VXLAN. Add 9100/tcp etc.
+# per cluster if monitoring requirements change.
+firewalld_ports:
+  - '6443/tcp'
+  - '9345/tcp'
+  - '10250/tcp'
+  - '9099/tcp'
+  - '8472/udp'
+# Peer-only TCP port range (etcd client+peer). Never LAN-wide.
+firewalld_peer_only_ports: '2379-2380'

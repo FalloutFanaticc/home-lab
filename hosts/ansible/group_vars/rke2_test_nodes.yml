@@ -23,3 +23,11 @@ rke2_tls_sans:
 # runc fails with write /1/attr/keycreate: invalid argument). Re-enabling
 # with rke2-selinux is a later phase.
 rke2_selinux_state: disabled
+
+# Stable NetworkManager keyfile UUIDs (one per guest) so the keyfile template
+# is idempotent. Values match the keyfiles written during the 2026-12-20
+# build; do not regenerate unless a guest identity is rebuilt.
+rke2_nm_uuids:
+  control-test: 5d9af736-f713-499e-9798-3ac923404efd
+  worker-test: db57d5b9-9cb6-4dc4-bf16-1cc99265bd53
+  server3-test: a6ea2d14-6cc2-4ee1-8bc7-d4b299a11509

@@ -1,10 +1,13 @@
 ---
 # RKE2 has no klipper-lb ServiceLB: a LoadBalancer service needs MetalLB.
-# Deployed via GitOps, not this role; this role documents the requirement
-# and validates the address pool is defined in the repo.
+# Deployed via GitOps (kubernetes/infrastructure/loadbalancer), not this
+# role; this role documents the requirement so a baseline run never
+# forgets it. The HelmRelease stays suspended until cutover, which also
+# applies loadbalancer/cutover/ (see migration runbook Cutover TODO).
 - name: MetalLB is GitOps-managed
   ansible.builtin.debug:
     msg: >-
-      Deploy metallb (address pool includes {{ rke2_api_vip }}) via the
-      infrastructure Kustomization before converting any node; the Traefik
-      LoadBalancer service has no provider until then.
+      Deploy metallb via kubernetes/infrastructure/loadbalancer before
+      cutover; the Traefik LoadBalancer service has no provider until
+      then. Unsuspend the HelmRelease and apply loadbalancer/cutover/
+      in the same change.

@@ -1,8 +1,13 @@
 ---
-# firewalld equivalent of the NixOS guest firewall rules in nixos/*/node.nix.
-# etcd (2379/2380), cAdvisor (8080), RKE2 supervisor (9345) and canal health
-# (9099) are peer-only, never LAN-wide.
-- name: Enable firewalld
+# firewalld for RHEL/RKE2 nodes — codifies the rules applied manually on
+# 2026-12-20 (migration runbook, build log step 6). Without these, pods get
+# `dial tcp 10.43.0.1:443: i/o timeout` and controllers crashloop.
+#
+# Rich rules and ports go through ansible.posix.firewalld (idempotent,
+# check-mode capable). Zone properties (interface assignment, forward) are
+# not covered by the module, so they are queried read-only and corrected
+# with firewall-cmd only when drifted.
+- name: Enable and start firewalld
   ansible.builtin.service:
     name: firewalld
     enabled: true
@@ -11,28 +16,35 @@
 - name: Allow common node ports
   ansible.posix.firewalld:
     port: "{{ item }}"
+    zone: "{{ firewalld_zone }}"
     permanent: true
-    state: enabled
     immediate: true
-  loop:
-    - '6443/tcp'
-    - '10250/tcp'
-    - '9100/tcp'
-    - '8472/udp'
-    - '9345/tcp'
-    - '9099/tcp'
-    - '7946/tcp'   # MetalLB memberlist between RKE2 nodes
-    - '7946/udp'
+    state: enabled
+  loop: "{{ firewalld_ports }}"
 
-- name: Allow etcd and cAdvisor from peer servers only
-  ansible.builtin.command:
-    cmd: >-
-      firewall-cmd --permanent --add-rich-rule=
-      'rule family="ipv4" source address={{ item }} port port="2379-2380,8080,9345,9099" protocol="tcp" accept'
-  loop: "{{ rke2_peer_ips | reject('equalto', ansible_host) | list }}"
-  when: inventory_hostname in groups['rke2_nodes']
+- name: Read current zone state
+  ansible.builtin.command: "firewall-cmd --zone={{ firewalld_zone }} --list-all"
+  register: fw_list
   changed_when: false
+  check_mode: false   # read-only; must run in check mode too
 
-- name: Reload firewalld
+- name: Assign node interface to zone
+  ansible.builtin.command: "firewall-cmd --zone={{ firewalld_zone }} --change-interface={{ net_iface }} --permanent"
+  when: net_iface not in fw_list.stdout
+
+- name: Enable zone forwarding (required for pod traffic)
+  ansible.builtin.command: "firewall-cmd --zone={{ firewalld_zone }} --set-forward=yes --permanent"
+  when: "'forward: yes' not in fw_list.stdout"
+
+- name: Allow etcd from peer nodes only
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv4" source address="{{ item }}/32" port port="{{ firewalld_peer_only_ports }}" protocol="tcp" accept'
+    zone: "{{ firewalld_zone }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ rke2_peers | reject('equalto', ansible_host) | list }}"
+
+- name: Reload firewalld (applies permanent-only changes above)
   ansible.builtin.command: firewall-cmd --reload
   changed_when: false

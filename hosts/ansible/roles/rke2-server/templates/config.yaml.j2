@@ -1,0 +1,18 @@
+{#- RKE2 server config — rendered to /etc/rancher/rke2/config.yaml (0600).
+    Field order matches the manually-built cluster so converging runs are
+    no-ops. The first server needs no token (it generates the CA); joining
+    servers get the canonical token slurped from the first server's
+    /var/lib/rancher/rke2/server/token at runtime (never stored in Git). -#}
+{% if inventory_hostname != rke2_first_server %}
+token: {{ hostvars[rke2_first_server].rke2_join_token }}
+server: https://{{ hostvars[rke2_first_server].ansible_host }}:{{ rke2_supervisor_port }}
+{% endif %}
+node-name: {{ rke2_node_name | default(inventory_hostname) }}
+node-ip: {{ ansible_host }}
+tls-san:
+{% for san in rke2_tls_sans %}
+  - {{ san }}
+{% endfor %}
+write-kubeconfig-mode: "0644"
+secrets-encryption: true
+ingress-controller: traefik

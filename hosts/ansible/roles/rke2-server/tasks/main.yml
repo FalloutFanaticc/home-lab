@@ -1,64 +1,86 @@
 ---
-# Install/configure RKE2 as a JOINING server. Never use the first-server
-# bootstrap path: embedded etcd already exists on the other two members.
-# Node-critical material (token, secrets-encryption keys) comes from the
-# staged backup at C3; this role does not generate or expose it.
-- name: Place RKE2 server token from staging (root-only)
-  ansible.builtin.copy:
-    src: "{{ rke2_staging_dir }}/{{ inventory_hostname }}/node-token"
-    dest: /var/lib/rancher/rke2/server/node-token
+# Install/configure an RKE2 server node (v1.35.12+rke2r1, rpm method when
+# dnf works — binary lands in /usr/bin/rke2).
+#
+# Reworked 2026-12-20 from the C4-C6 "join an existing cluster" design to
+# the parallel-cluster reality (migration runbook, "Current status"):
+# - supports BOTH first-server bootstrap and joining servers;
+# - the join token is slurped from the running first server at runtime
+#   (set_fact rke2_join_token) — no staged K3s-era token, nothing in Git;
+# - no secrets-encryption key seeding: v1.35 auto-manages the cluster key,
+#   joining servers only need `secrets-encryption: true`;
+# - config is a single /etc/rancher/rke2/config.yaml (0600, matches live);
+# - join URL is the supervisor endpoint ({{ '{{' }} rke2_supervisor_port {{ '}}' }}:9345), not :6443.
+#
+# Requires: cluster_group (playbook var / -e), rke2_tls_sans + rke2_peers
+# (cluster group_vars), rke2_version (all.yml).
+- name: Require cluster_group to be defined
+  ansible.builtin.assert:
+    that:
+      - cluster_group is defined
+      - groups[cluster_group] | length >= 1
+    fail_msg: "Run with -e cluster_group=<inventory group> (e.g. rke2_test_nodes)"
+
+- name: Resolve first server of the cluster
+  ansible.builtin.set_fact:
+    rke2_first_server: "{{ groups[cluster_group][0] }}"
+
+- name: Stat RKE2 install locations
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/bin/rke2        # rpm method (what the pinned script installs on RHEL)
+    - /usr/local/bin/rke2  # tarball fallback
+  register: rke2_bins
+
+- name: Fetch RKE2 install script
+  ansible.builtin.get_url:
+    url: "{{ rke2_install_script_url }}"
+    dest: /tmp/get-rke2.sh
+    mode: '0755'
+  when: rke2_bins.results | selectattr('stat.exists') | list | length == 0
+
+- name: Install RKE2 server (version-pinned)
+  ansible.builtin.command: sh /tmp/get-rke2.sh
+  environment:
+    INSTALL_RKE2_VERSION: "{{ rke2_version }}"
+    INSTALL_RKE2_TYPE: server
+  when: rke2_bins.results | selectattr('stat.exists') | list | length == 0
+  # command module is skipped in check mode; the stat gate above keeps
+  # converged hosts untouched.
+
+- name: Render RKE2 config.yaml
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/rke2/config.yaml
     owner: root
     group: root
     mode: '0600'
-  when: rke2_staging_dir is defined
+  no_log: true   # contains the join token on joining servers
+  notify: restart rke2-server
 
-- name: Place secrets-encryption keys before first RKE2 start (control only)
-  ansible.builtin.copy:
-    src: "{{ rke2_staging_dir }}/{{ inventory_hostname }}/{{ item }}"
-    dest: "/var/lib/rancher/rke2/server/cred/{{ item }}"
-    owner: root
-    group: root
-    mode: '0600'
-  loop:
-    - encryption-config.json
-    - encryption-state.json
-  when:
-    - inventory_hostname == 'control'
-    - rke2_staging_dir is defined
+- name: Enable and start rke2-server
+  ansible.builtin.service:
+    name: rke2-server
+    enabled: true
+    state: started
 
-- name: Install RKE2 server drop-ins (TLS SANs, secrets-encryption, kubelet GC)
-  ansible.builtin.copy:
-    dest: "/etc/rancher/rke2/config.yaml.d/{{ item.name }}"
-    content: "{{ item.content }}"
-    owner: root
-    group: root
-    mode: '0644'
-  loop:
-    - name: 50-secrets-encryption.yaml
-      content: "secrets-encryption: true\n"
-    - name: 51-tls-san.yaml
-      content: "tls-san:\n{{ rke2_peer_ips | map('regex_replace', '^', '  - ') | join('\n') }}\n"
-    - name: 99-storage-gc.yaml
-      content: "kubelet-arg:\n  - image-gc-high-threshold=80\n  - image-gc-low-threshold=70\n  - eviction-hard=memory.available<8%,nodefs.available<8%\n"
+- name: Wait for the API server to answer
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: "{{ rke2_api_port }}"
+    timeout: 600
+    sleep: 5
 
-- name: Install RKE2 (joining server)
-  ansible.builtin.shell:
-    cmd: >-
-      curl -sfL https://get.rke2.io |
-      INSTALL_RKE2_VERSION={{ rke2_version }}
-      INSTALL_RKE2_TYPE=server
-      sh -
-    creates: /usr/local/bin/rke2
-  when: rke2_staging_dir is defined
+- name: Read the canonical join token (first server only)
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/rke2/server/token
+  register: rke2_token_file
+  no_log: true
+  when: inventory_hostname == rke2_first_server
 
-- name: Configure serverAddr for joining
-  ansible.builtin.copy:
-    dest: /etc/rancher/rke2/config.yaml.d/40-join.yaml
-    content: |
-      server: https://{{ rke2_api_vip }}:6443
-      node-name: {{ inventory_hostname }}
-      node-ip: {{ ansible_host }}
-    owner: root
-    group: root
-    mode: '0644'
-  when: inventory_hostname != 'control'
+- name: Expose the join token to the joining-server play
+  ansible.builtin.set_fact:
+    rke2_join_token: "{{ rke2_token_file.content | b64decode | trim }}"
+  no_log: true
+  when: inventory_hostname == rke2_first_server
