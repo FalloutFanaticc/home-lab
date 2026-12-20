@@ -76,6 +76,21 @@ At least two RKE2 servers stay up at all times; etcd quorum (2/3) is never lost.
 
 ## C3 — Pre-conversion staging and safety check
 
+**STATUS: EXECUTED 2026-12-19.** Staged on pve at `/mnt/media/migration-staging/worker/`:
+`c3-files.tar` (token 109B, encryption config/state, admin kubeconfig, config drop-ins, cluster state dumps),
+`etcd-c3-pre-conversion.tar` (12.7MB snapshot `c3-pre-conversion-worker-1797725345`),
+`local-path-worker.tar` (2.7G, 12 PV dirs, 23,165 entries), and `SHA256SUMS`.
+A fresh Restic snapshot `d426269f` was taken first. Validation: checksums recorded, token and a sample
+Sonarr `config.xml` restored from the archives. etcd member list could not be recorded (no `etcdctl` binary);
+`k3s etcd-snapshot ls` confirms the snapshot.
+
+> **CORRECTION (found during C3): RKE2 cannot join a K3s embedded-etcd cluster.** The RKE2 join path uses its
+> own supervisor (:9345) and etcd membership bootstrap; a K3s server does not serve it. So C4–C6 are **not**
+> an in-place node-by-node membership swap. The realistic path is a **parallel RKE2 cluster** built on new
+> RHEL VMs, workloads re-applied by Flux from Git, PV data restored from the staged tars, then a cutover of
+> DNS/edge before decommissioning the K3s VMs. Rollback = keep the old cluster running until validated.
+> The staged secrets-encryption keys remain useful only if old etcd data ever needs restoring.
+
 **Objective:** make each node conversion individually reversible.
 **Dependencies:** C1/C2 done; staged backups verified. **Resources:** a few GB on the media disk.
 **Security:** all copies stay on the one disk (accepted); encryption keys handled root-only, never printed in chat/Git.
