@@ -91,6 +91,21 @@ Sonarr `config.xml` restored from the archives. etcd member list could not be re
 > DNS/edge before decommissioning the K3s VMs. Rollback = keep the old cluster running until validated.
 > The staged secrets-encryption keys remain useful only if old etcd data ever needs restoring.
 
+> **RKE2 live-build findings (2026-12-19, VM 126 `rke2-c1`, RKE2 v1.35.12+rke2r1 on RHEL 9.9):**
+> 1. SELinux must be **fully disabled** (`selinux=0` + `SELINUX=disabled`) for the bootstrap; *permissive* is
+>    not enough — runc fails with `write /1/attr/keycreate: invalid argument`. Re-enabling is a later phase
+>    with `rke2-selinux`.
+> 2. firewalld must allow 6443/9345/10250/8472-udp/9099 (and 2379-2380/8080 peer-only), otherwise pods
+>    cannot reach the API service IP and every add-on/controller fails with `dial tcp 10.43.0.1:443: i/o timeout`.
+> 3. The RKE2 token must be the full `K10<64-hex>::server:<64-hex>` format.
+> 4. `/etc/rhsm/rhsm.conf` can end up empty after cloning/cleaning; restore it or dnf cannot fetch metadata.
+> 5. Flux controllers on a single 2-core node can be killed by their own probes before startup; RKE2 also
+>    bundles Traefik, metrics-server and the snapshot controller, so several add-ons planned as HelmReleases
+>    may not be needed at cutover.
+> 6. **A single 4 GiB / 2-core node cannot host the full stack** (clone test: 15 Running, 24 Pending, mostly
+>    `Insufficient cpu`; NFS-backed PVCs unbound without the NFS CSI driver). The remaining two RKE2 VMs are
+>    required before cutover.
+
 **Objective:** make each node conversion individually reversible.
 **Dependencies:** C1/C2 done; staged backups verified. **Resources:** a few GB on the media disk.
 **Security:** all copies stay on the one disk (accepted); encryption keys handled root-only, never printed in chat/Git.
