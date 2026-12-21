@@ -45,6 +45,19 @@
     state: enabled
   loop: "{{ rke2_peers | reject('equalto', ansible_host) | list }}"
 
+- name: Trust the pod and service networks for forwarded traffic
+  # The CNI interfaces (cali*, flannel.1, veth) are in no firewalld zone, so
+  # forwarded pod traffic falls through to the public zone chain and is
+  # rejected. Source matching into the trusted zone (target ACCEPT) fixes
+  # pod-to-pod and cluster-DNS traffic without opening anything else.
+  ansible.posix.firewalld:
+    source: "{{ item }}"
+    zone: trusted
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ firewalld_trusted_sources }}"
+
 - name: Reload firewalld (applies permanent-only changes above)
   ansible.builtin.command: firewall-cmd --reload
   changed_when: false

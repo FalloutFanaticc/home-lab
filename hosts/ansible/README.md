@@ -30,7 +30,7 @@ hosts/ansible/
     ├── cockpit/                    # RHEL web console; 9090/tcp restricted to the management LAN
     ├── common/                     # baseline packages, timezone, journald limits, qemu-guest-agent, sudo group
     ├── drift-check/                # read-only PVE drift reports (never modifies a host)
-    ├── firewalld/                  # RKE2 node ports + peer-only etcd rich rules
+    ├── firewalld/                  # RKE2 node ports, peer-only etcd, pod/service trusted sources
     ├── metallb/                    # documents the MetalLB requirement (deployed via GitOps, not here)
     ├── network-static/             # static NetworkManager keyfile (replaces DHCP)
     ├── nfs-client/                 # NFS client mount of the pve media export

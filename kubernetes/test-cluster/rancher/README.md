@@ -24,12 +24,28 @@ TLS is self-signed (Rancher-generated), so browsers warn.
 
 ## Bootstrap password
 
-Never committed. The chart generates it into `rancher-bootstrap-secret`:
+Never committed. The chart generates it into the `bootstrap-secret` Secret:
 
 ```sh
-kubectl -n cattle-system get secret rancher-bootstrap-secret \
+kubectl -n cattle-system get secret bootstrap-secret \
   -o jsonpath='{.data.password}' | base64 -d
 ```
+
+## Cluster prerequisites (test cluster)
+
+- Flux controllers from
+  `kubernetes/clusters/homelab/flux-system/gotk-components.yaml` (its
+  `allow-egress` NetworkPolicy includes the test API IPs .80-.82, because
+  the API service DNATs to the hosting node before policy is evaluated).
+- firewalld trusted sources for the pod/service CIDRs (Ansible `firewalld`
+  role). Without them the forward chain rejects pod-to-pod traffic and
+  cluster DNS while pod-to-API still works.
+- local-path StorageClass (see Storage).
+
+Resource note: the 3 x 4 GiB test guests also run the RKE2 apiservers, so
+memory use is high (control ~85 %); Rancher is single-replica, and the
+control node's rke2-server restarted once under first-install load before
+recovering. This is a test-sized environment, not a sizing recommendation.
 
 ## Storage
 

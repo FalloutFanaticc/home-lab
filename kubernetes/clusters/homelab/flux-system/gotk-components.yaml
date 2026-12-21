@@ -30,6 +30,8 @@ spec:
   # LOCAL MODIFICATION: upstream allows all egress ([{}]). Restricted to
   # intra-namespace, DNS, Kubernetes API (svc CIDR + control node IP),
   # and TCP 443 to the public internet (GitHub / OCI registries).
+  # API endpoint IPs: .66 = production control; .80-.82 = RKE2 test servers
+  # (the API service DNATs to the hosting node before policy is evaluated).
   egress:
   - to:
     - podSelector: {}
@@ -50,6 +52,12 @@ spec:
         cidr: 10.43.0.0/16
     - ipBlock:
         cidr: 192.168.0.66/32
+    - ipBlock:
+        cidr: 192.168.0.80/32
+    - ipBlock:
+        cidr: 192.168.0.81/32
+    - ipBlock:
+        cidr: 192.168.0.82/32
     ports:
     - port: 443
       protocol: TCP

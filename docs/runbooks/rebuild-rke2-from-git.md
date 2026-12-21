@@ -165,6 +165,11 @@ Operational notes from the test:
 - **Firewall:** pods need 6443/9345/10250/9099/tcp + 8472/udp and peer-only
   2379–2380/8080 among the servers, or every add-on fails with
   `dial tcp 10.43.0.1:443: i/o timeout` (the `firewalld` role codifies this).
+- **Pods cannot reach each other or cluster DNS while pod→API works:**
+  firewalld's forward chain rejects CNI traffic because the cali*/flannel
+  interfaces belong to no zone. The `firewalld` role puts the pod and
+  service CIDRs into the trusted zone (target ACCEPT); without it even
+  same-node pod-to-pod traffic fails (found and fixed 2026-12-21).
 - **Rollback:** the playbook is convergent — re-running is always safe. The
   retired NixOS K3s VMs (121/123/124) stay stopped as the fallback
   (`qm start`) until cutover validation completes; nothing about a failed

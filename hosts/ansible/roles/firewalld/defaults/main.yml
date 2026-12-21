@@ -11,3 +11,11 @@ firewalld_ports:
   - '8472/udp'
 # Peer-only TCP port range (etcd client+peer). Never LAN-wide.
 firewalld_peer_only_ports: '2379-2380'
+
+# Pod and service networks. Forwarded CNI traffic has no zone interface, so
+# firewalld's forward chain would otherwise reject it (symptom: pods cannot
+# reach each other or cluster DNS, while pod->API still works). Source-based
+# matching into the trusted zone (target ACCEPT) admits only these CIDRs.
+firewalld_trusted_sources:
+  - 10.42.0.0/16   # pod network
+  - 10.43.0.0/16   # service network
