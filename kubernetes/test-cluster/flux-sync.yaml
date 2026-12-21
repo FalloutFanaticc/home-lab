@@ -43,6 +43,22 @@ spec:
         kind: HelmRelease
         name: local-path-provisioner
 ---
+# NFS CSI: media/config volumes on the pve export (192.168.0.35). The export
+# was extended to the test nodes on 2026-12-21.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-storage-nfs
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/infrastructure/storage/nfs-csi
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
