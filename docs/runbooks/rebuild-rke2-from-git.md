@@ -105,6 +105,49 @@ llmcord) need no manual step: Flux restores them once the age key is in place.
    - `scripts/verify-cluster.sh`; then the cutover checklist in the
      [migration plan](rhel-node-migration-plan.md) ("Cutover TODO").
 
+## Validation record: fresh rebuild test (2026-12-20/21)
+
+Executed as a full from-scratch test: the RKE2 **test** VMs (126/127/128)
+were destroyed and rebuilt from this repository + vaulted secrets alone.
+Production placeholders (129-131) and the rollback K3s VMs (121/123/124)
+were not touched.
+
+- **Clean rebuild time: 26m59s** wall clock (one uninterrupted apply of
+  `rebuild-rke2-cluster.yml` with the fixes below in place). It covers 3
+  full clones with host-side surgery, 2 offline migrations, 3 baselines,
+  bootstrap and 2 serial joins.
+- **Post-rebuild `--check`: `changed=0`** on all four plays (~48s warm,
+  fact cache enabled).
+- Gates verified: 3× nodes Ready; etcd 3/3 Running; `/etc/rancher/rke2/
+  config.yaml` mode 0600 with **no token line on the first server** and
+  `token:` + `server:` on joiners; SELinux Disabled; `Overall Status:
+  Registered` on all three; static IPs .80/.81/.82; K10 token hash equals
+  `sha256(curl -sk https://<first>:9345/cacerts)`; no join token and no
+  activation key present in the captured play logs.
+
+Two apply-only bugs were found and fixed during the test (`--check` cannot
+catch them: command tasks are skipped in check mode):
+
+1. The disk-volume regex matched the template's empty cdrom
+   (`ide2: none,media=cdrom`) before `scsi0`, so `pvesm path none` failed.
+   Fixed by matching only `scsi`/`virtio` disks.
+2. After offline migration, `qm start` still ran on `pve` (where the play
+   runs) instead of the VM's new node: `Configuration file
+   nodes/pve/qemu-server/<id>.conf does not exist`. Fixed with the
+   `pve_node_hosts` mapping in `group_vars/pve_hosts.yml` and
+   `delegate_to` on the start task.
+
+Operational notes from the test:
+
+- After destroying/recreating VMs, clear the fact cache before the apply:
+  `rm -rf /tmp/ansible-facts`. With `gathering = smart` (ansible.cfg),
+  stale facts for the recreated guests would be reused for up to an hour.
+- A `--check` dry run is only meaningful **before** teardown. Once the VMs
+  are gone, check mode skips the provisioning commands and cannot validate
+  a rebuild; the apply itself is the test.
+- VM 998 (`fresh-control-test`, stopped on pve) was left untouched; it is
+  not part of the inventory.
+
 ## Failure modes and rollback
 
 - **Existing VMIDs are converged, not rebuilt.** The provision play skips a

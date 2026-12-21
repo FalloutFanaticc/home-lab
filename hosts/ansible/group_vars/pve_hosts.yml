@@ -3,3 +3,11 @@
 pve_template_vmid: 125          # rhel9-golden, RHEL 9.9 (Plow)
 pve_surgery_mount: /mnt/rke2-vm-surgery   # temporary mount point for
                                # host-side disk surgery on stopped clones
+
+# Map Proxmox cluster node names (pvecm nodes) to Ansible inventory hosts.
+# qm is node-local, so commands after an offline migration must run on the
+# node that now hosts the VM (delegate_to).
+pve_node_hosts:
+  pve: pve
+  proxmoxgrayson: grayson
+  steamdeck: steamdeck

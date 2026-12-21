@@ -43,8 +43,10 @@
       changed_when: false
 
     - name: Resolve the clone's disk volume id
+      # Only scsi/virtio disks: the template's empty cdrom (ide2: none)
+      # otherwise matches first and pvesm path fails on 'none'.
       ansible.builtin.set_fact:
-        vm_disk_vol: "{{ vm_cfg.stdout | regex_findall('(?m)^(?:scsi|virtio|sata|ide)\\d+:\\s*([^,\\s]+)') | first }}"
+        vm_disk_vol: "{{ vm_cfg.stdout | regex_findall('(?m)^(?:scsi|virtio)\\d+:\\s*([^,\\s]+)') | reject('equalto', 'none') | list | first }}"
 
     - name: Resolve the disk's block device path
       ansible.builtin.command: "pvesm path {{ vm_disk_vol }}"
@@ -113,6 +115,9 @@
 - name: Start the VM if not running
   ansible.builtin.command: "qm start {{ vm.vmid }}"
   when: not vm_running | bool
+  # qm is node-local: after the offline migration above the VM lives on
+  # vm.target, so the start must run there (inventory host mapping).
+  delegate_to: "{{ pve_node_hosts[vm.target] | default('pve') }}"
 
 - name: Wait for SSH on the guest's static IP
   ansible.builtin.wait_for:
