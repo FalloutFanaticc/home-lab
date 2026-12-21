@@ -15,6 +15,12 @@
 - name: RHEL guest baseline
   hosts: rke2_nodes
   gather_facts: true
+  # rhel_vault.yml holds the Red Hat subscription credentials (activation
+  # key + org ID) consumed by the rhel-subscription role. It is loaded
+  # explicitly because no inventory group is named after it, so group_vars
+  # auto-loading would never pick it up.
+  vars_files:
+    - group_vars/rhel_vault.yml
   roles:
     - template-fixups
     - network-static

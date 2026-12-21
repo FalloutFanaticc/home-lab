@@ -37,6 +37,12 @@
   gather_facts: true
   vars:
     cluster_group: rke2_test_nodes
+  # rhel_vault.yml holds the Red Hat subscription credentials (activation
+  # key + org ID) consumed by the rhel-subscription role. It is loaded
+  # explicitly because no inventory group is named after it, so group_vars
+  # auto-loading would never pick it up.
+  vars_files:
+    - group_vars/rhel_vault.yml
   tags: baseline
   roles:
     - template-fixups
