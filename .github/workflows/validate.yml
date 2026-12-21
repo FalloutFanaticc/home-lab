@@ -87,3 +87,46 @@ jobs:
           nix run nixpkgs#kubernetes-helm -- template crowdsec crowdsec/crowdsec --version 0.24.3 \
             -f "$RUNNER_TEMP/crowdsec-values.yaml" > /dev/null
           echo "helm template ok"
+
+  # Ansible infrastructure-as-code gate: syntax-check both playbooks and
+  # validate the inventory graph. ansible-lint is intentionally NOT enforced:
+  # its default profile flags the deliberate hyphenated role names, handler
+  # name casing, and no-changed-when on idempotent command tasks. Syntax-check
+  # plus inventory validation are the reliable regression gate.
+  #
+  # NOTE: --syntax-check decrypts play-level vars_files at parse time, so it
+  # needs the vault password (group_vars/rhel_vault.yml holds the Red Hat
+  # subscription credentials consumed by the rhel-subscription role). The
+  # ANSIBLE_VAULT_PASSWORD repository secret holds the contents of the local
+  # vault password file. ansible-inventory --graph stays vault-free.
+  ansible:
+    name: Ansible syntax + inventory validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stage vault password
+        env:
+          VAULT_PASS: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+        run: |
+          if [ -z "$VAULT_PASS" ]; then
+            echo "::error::ANSIBLE_VAULT_PASSWORD repository secret is not set; syntax-check must decrypt group_vars/rhel_vault.yml"
+            exit 1
+          fi
+          printf '%s' "$VAULT_PASS" > "$RUNNER_TEMP/vault-pass"
+
+      - name: Install collections, syntax-check playbooks, validate inventory
+        working-directory: hosts/ansible
+        run: |
+          nix shell nixpkgs#ansible -c bash -ec '
+            ansible-galaxy collection install -r requirements.yml
+            ansible-playbook site.yml --syntax-check --vault-password-file "$RUNNER_TEMP/vault-pass"
+            ansible-playbook rebuild-rke2-cluster.yml --syntax-check --vault-password-file "$RUNNER_TEMP/vault-pass"
+            ansible-inventory --graph
+          '
