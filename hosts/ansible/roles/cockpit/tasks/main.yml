@@ -1,0 +1,46 @@
+---
+# Cockpit (RHEL web console) on the RHEL guests.
+# Cockpit serves HTTPS natively on 9090 (self-signed ws certificate), so no
+# proxy or plaintext HTTP is involved. firewalld admits the port only from
+# the trusted management LAN, never from the whole zone.
+- name: Install Cockpit
+  ansible.builtin.dnf:
+    name: "{{ cockpit_packages }}"
+    state: present
+
+- name: Check whether cockpit.socket is installed
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/cockpit.socket
+  register: cockpit_socket_unit
+
+- name: Enable and start cockpit.socket
+  # In check mode the package above is not really installed, so the unit does
+  # not exist yet; only skip in that case (a converged host is still checked).
+  ansible.builtin.service:
+    name: "{{ cockpit_socket }}"
+    enabled: true
+    state: started
+  when: cockpit_socket_unit.stat.exists or not ansible_check_mode
+
+- name: Allow Cockpit only from the management LAN
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ item }}"
+      port port="{{ cockpit_port }}" protocol="tcp" accept
+    zone: "{{ firewalld_zone | default('public') }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ cockpit_allowed_cidrs }}"
+
+- name: Verify Cockpit answers over HTTPS from the management LAN
+  # Runs on the controller (inside the LAN) so it exercises the firewalld rule
+  # too. The certificate is Cockpit's per-host self-signed one.
+  ansible.builtin.uri:
+    url: "https://{{ ansible_host }}:{{ cockpit_port }}/"
+    validate_certs: false
+    follow_redirects: all
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  when: not ansible_check_mode

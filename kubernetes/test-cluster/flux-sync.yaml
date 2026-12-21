@@ -1,0 +1,59 @@
+# Flux sync for the RKE2 test cluster.
+#
+# One-time bootstrap (manifests themselves live here in Git):
+#   kubectl apply -f kubernetes/clusters/homelab/flux-system/gotk-components.yaml
+#   kubectl apply -f kubernetes/test-cluster/flux-sync.yaml
+#
+# The repository is public, so Flux needs no deploy key or credentials.
+# After bootstrap, Flux owns everything below.
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  interval: 1m
+  ref:
+    branch: main
+  url: https://github.com/FalloutFanaticc/home-lab
+---
+# local-path is suspended in the shared tree (K3s bundles it). The RKE2 test
+# cluster has no provisioner, so unsuspend it with a patch instead of editing
+# the shared manifest.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-storage
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/infrastructure/storage/local-path
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  patches:
+    - patch: |-
+        - op: replace
+          path: /spec/suspend
+          value: false
+      target:
+        kind: HelmRelease
+        name: local-path-provisioner
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-rancher
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/test-cluster/rancher
+  prune: true
+  dependsOn:
+    - name: test-storage
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

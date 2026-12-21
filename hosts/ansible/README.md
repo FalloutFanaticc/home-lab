@@ -27,6 +27,7 @@ hosts/ansible/
 ├── templates/
 │   └── nmconnection.j2             # static NetworkManager keyfile (PVE-side disk surgery)
 └── roles/
+    ├── cockpit/                    # RHEL web console; 9090/tcp restricted to the management LAN
     ├── common/                     # baseline packages, timezone, journald limits, qemu-guest-agent, sudo group
     ├── drift-check/                # read-only PVE drift reports (never modifies a host)
     ├── firewalld/                  # RKE2 node ports + peer-only etcd rich rules

@@ -4,28 +4,25 @@ metadata:
   name: local-path-provisioner
   namespace: local-path-storage
 spec:
-  # Gated until RKE2 cutover (K3s already bundles this).
+  # Gated until RKE2 cutover (K3s already bundles this). The RKE2 test
+  # cluster unsuspends it through a Flux Kustomization patch (test-storage).
   suspend: true
   interval: 30m
-  chart:
-    spec:
-      chart: local-path-provisioner
-      version: "0.0.37"
-      sourceRef:
-        kind: HelmRepository
-        name: rancher-charts
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: local-path-provisioner
+    namespace: flux-system
   values:
     # RKE2 does not bundle a default local-PVC provisioner; all SQLite
     # workloads rely on StorageClass "local-path" with node-local disks.
     storageClass:
       name: local-path
-      default: true
+      defaultClass: true
       reclaimPolicy: Delete
       volumeBindingMode: WaitForFirstConsumer
     # Rely on the helper image from the chart's default registry; node
     # paths stay under /var/lib/rancher/rke2/storage (RKE2 layout).
     nodePathMap:
-      - paths:
+      - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
+        paths:
           - /var/lib/rancher/rke2/storage
-        defaultForNodeSelector: true

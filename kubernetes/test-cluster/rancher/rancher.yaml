@@ -1,0 +1,65 @@
+# Rancher Manager, test-cluster instance.
+#
+# Hostname: rancher.home.lab is the canonical name; *.home.lab currently
+# resolves to the planned production IPs, so test access needs a temporary
+# hosts entry (or curl --resolve) pointing at 192.168.0.80.
+#
+# No bootstrapPassword here: the chart generates one into the
+# rancher-bootstrap-secret Secret (never stored in Git). Retrieve it with:
+#   kubectl -n cattle-system get secret rancher-bootstrap-secret \
+#     -o jsonpath='{.data.password}' | base64 -d
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: rancher-stable
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://releases.rancher.com/server-charts/stable
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rancher
+  namespace: cattle-system
+spec:
+  interval: 30m
+  dependsOn:
+    - name: cert-manager
+      namespace: cert-manager
+  chart:
+    spec:
+      chart: rancher
+      version: "2.16.0"
+      sourceRef:
+        kind: HelmRepository
+        name: rancher-stable
+        namespace: flux-system
+  install:
+    timeout: 20m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 20m
+    remediation:
+      retries: 3
+  values:
+    hostname: rancher.home.lab
+    # Single replica: 3-node test cluster with 4 GiB guests.
+    replicas: 1
+    ingress:
+      # RKE2 bundles Traefik; no nginx ingress is installed.
+      ingressClassName: traefik
+      tls:
+        source: rancher
+    # Rancher keeps its state in Kubernetes CRDs (etcd-backed). The chart's
+    # only PVC is the custom-logos volume; persist it on local-path.
+    customLogos:
+      enabled: true
+      storageClass: local-path
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        memory: 2Gi

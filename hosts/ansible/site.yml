@@ -28,6 +28,7 @@
     - rhel-subscription
     - sshd-hardening
     - firewalld
+    - cockpit
     - selinux
     - nfs-client
     - metallb

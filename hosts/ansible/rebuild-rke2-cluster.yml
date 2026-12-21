@@ -50,6 +50,7 @@
     - rhel-subscription
     - selinux           # may reboot (full-disable path); reboot module reconnects
     - firewalld
+    - cockpit           # web console; 9090/tcp restricted to the management LAN
     - common
     - sshd-hardening
 

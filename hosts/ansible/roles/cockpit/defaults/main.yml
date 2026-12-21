@@ -1,0 +1,11 @@
+---
+# Cockpit (RHEL web console) on the RKE2/RHEL guests.
+cockpit_packages:
+  - cockpit
+cockpit_socket: cockpit.socket
+cockpit_port: 9090
+
+# Only the trusted management LAN may reach the console. The port is never
+# opened zone-wide: each CIDR becomes a source-scoped firewalld rich rule.
+cockpit_allowed_cidrs:
+  - 192.168.0.0/24
