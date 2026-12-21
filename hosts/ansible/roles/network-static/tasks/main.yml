@@ -16,8 +16,11 @@
     owner: root
     group: root
     mode: '0600'
-    vars:
-      nm_uuid: "{{ rke2_nm_uuids[inventory_hostname] }}"
-      node_ip: "{{ ansible_host }}"
-      iface: "{{ net_iface }}"
+  # vars must sit at TASK level (aligned with the module name and notify),
+  # not inside the module args — otherwise it is an unknown module param and
+  # never reaches the template scope (iface/node_ip/nm_uuid would be undefined).
+  vars:
+    nm_uuid: "{{ rke2_nm_uuids[inventory_hostname] }}"
+    node_ip: "{{ ansible_host }}"
+    iface: "{{ net_iface }}"
   notify: reload NetworkManager

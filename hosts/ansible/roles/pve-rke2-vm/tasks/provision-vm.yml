@@ -10,14 +10,29 @@
       ip: "{{ hostvars[vm_host]['ansible_host'] }}"
       nm_uuid: "{{ hostvars[vm_host]['rke2_nm_uuids'][vm_host] }}"
 
-- name: Check whether the VM already exists
-  ansible.builtin.command: "qm status {{ vm.vmid }}"
-  register: vm_status
-  failed_when: false
+- name: List cluster VMs (cluster-wide view)
+  # qm status/qm config are NODE-LOCAL: they report "does not exist" for VMs
+  # living on other PVE nodes, which would make this role re-clone used
+  # VMIDs. pvesh /cluster/resources sees every qemu VM in the cluster.
+  ansible.builtin.command: pvesh get /cluster/resources --type vm --output-format json
+  register: cluster_vms
   changed_when: false
+  check_mode: false   # read-only probe; must run in check mode too
+
+- name: Resolve VM presence and running state
+  ansible.builtin.set_fact:
+    vm_exists: "{{ (cluster_vms.stdout | from_json | selectattr('vmid', 'equalto', vm.vmid | int) | list | length) > 0 }}"
+
+- name: Resolve running state (short-circuits when the VM does not exist)
+  ansible.builtin.set_fact:
+    vm_running: >-
+      {{ vm_exists | bool and
+         ((cluster_vms.stdout | from_json
+           | selectattr('vmid', 'equalto', vm.vmid | int) | list | first).status
+           | default('unknown')) == 'running' }}
 
 - name: Build a fresh clone (surgery + migration) when the VMID is free
-  when: vm_status.rc | default(2) != 0
+  when: not vm_exists | bool
   block:
     - name: Full-clone the golden template
       ansible.builtin.command: "qm clone {{ pve_template_vmid }} {{ vm.vmid }} --full 1"
@@ -100,7 +115,7 @@
 
 - name: Start the VM if not running
   ansible.builtin.command: "qm start {{ vm.vmid }}"
-  when: "'status: running' not in (vm_status.stdout | default(''))"
+  when: not vm_running | bool
 
 - name: Wait for SSH on the guest's static IP
   ansible.builtin.wait_for:

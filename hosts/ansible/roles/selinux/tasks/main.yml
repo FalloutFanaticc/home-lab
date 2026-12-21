@@ -32,10 +32,13 @@
   register: selinux_grubby
 
 - name: Set SELinux config state
+  # ansible.posix.selinux persists to configfile (/etc/selinux/config) by
+  # default; there is no `persistent` param in ansible-core 2.22 / posix
+  # collection. The kernel arg is handled by the grubby task above
+  # (update_kernel_param left at its default of false to avoid double-handling).
   ansible.posix.selinux:
     policy: targeted
     state: "{{ selinux_desired }}"
-    persistent: true
   register: selinux_module
 
 - name: Reboot to complete the SELinux change
