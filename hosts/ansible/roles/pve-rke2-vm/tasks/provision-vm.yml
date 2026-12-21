@@ -35,10 +35,7 @@
   when: not vm_exists | bool
   block:
     - name: Full-clone the golden template
-      ansible.builtin.command: "qm clone {{ pve_template_vmid }} {{ vm.vmid }} --full 1"
-
-    - name: Rename the clone to the guest hostname
-      ansible.builtin.command: "qm set {{ vm.vmid }} --name {{ vm.name }}"
+      ansible.builtin.command: "qm clone {{ pve_template_vmid }} {{ vm.vmid }} --full 1 --name {{ vm.name }}"
 
     - name: Read the clone's PVE config
       ansible.builtin.command: "qm config {{ vm.vmid }}"
