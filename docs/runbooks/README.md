@@ -14,6 +14,7 @@ Operational procedures to follow before making production changes.
 | [NetworkPolicy map](networkpolicy.md) | How NetworkPolicies are organized and enforced | Editing policies, understanding kube-router quirks |
 | [PBS recovery](pbs-recovery.md) | Proxmox Backup Server restore | Restoring VMs from PBS backups |
 | [Public edge](public-edge.md) | Internet → Jellyfin/Authentik traffic path | Changing router forwards, TLS/ACME, CrowdSec at the edge |
+| [Rebuild RKE2 from Git](rebuild-rke2-from-git.md) | From-scratch rebuild procedure + secrets inventory | Rebuilding the RKE2 cluster from the repo alone; join-token rotation |
 | [qBittorrent WebUI Unauthorized](qbittorrent-webui-unauthorized.md) | 401 on browser login behind Traefik | Fixing `passHostHeader` / Host-Origin mismatches |
 
 Historical audits and migration notes live under [`docs/audits/`](../audits/).

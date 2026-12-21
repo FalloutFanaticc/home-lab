@@ -1,6 +1,6 @@
 # Phase 4 — RHEL node migration plan
 
-**Status: IN PROGRESS — parallel RKE2 test cluster live.** Stages C1–C3 executed 2026-12-19; a full 3-node RKE2 HA cluster was then built alongside (not in place of) the K3s VMs on 2026-12-19/20 and is operational (see "Current status" below). Cutover (C4–C6) has not happened: the K3s VMs 121/123/124 are shut down (rollback: `qm start`), and the RHEL test VMs 126/127/128 carry test IPs (.80/.81/.82), not the production IPs (.66/.67/.68). Every change remains reversible; each step has a validation gate.
+**Status: IN PROGRESS — parallel RKE2 test cluster live.** Stages C1–C3 executed 2026-12-19; a full 3-node RKE2 HA cluster was then built alongside (not in place of) the K3s VMs on 2026-12-19/20 and is operational (see "Current status" below). Cutover (C4–C6) has not happened: the K3s VMs 121/123/124 are shut down (rollback: `qm start`), and the RHEL test VMs 126/127/128 carry test IPs (.80/.81/.82), not the production IPs (.66/.67/.68). Every change remains reversible; each step has a validation gate. The entire guest/cluster build is now codified in Ansible (`hosts/ansible/`) and validated to zero drift — see [Rebuild RKE2 from Git](rebuild-rke2-from-git.md).
 
 ## Decisions recorded (2026-12-19)
 
@@ -61,6 +61,36 @@ At least two RKE2 servers stay up at all times; etcd quorum (2/3) is never lost.
 - Workload state: 50 Running / 14 Pending / 0 CrashLoop; Flux controllers Running and reconciling (the test overlay keeps apps suspended). The 14 Pends are deliberate cutover gaps: the NFS CSI driver is not installed, production node-affinity labels are absent, and local-path PVCs are WaitForFirstConsumer.
 - NixOS K3s VMs 121/123/124 are **gracefully shut down** (user-authorized, to free RAM during the build). Rollback = `qm start` on each. Keep ≥7 days after cutover.
 
+### Codification (2026-12-20/21)
+
+The full build is now codified in Ansible (`hosts/ansible/`): the inventory
+and 13 roles reproduce everything from golden template 125 to a zero-drift
+RKE2 cluster, and `rebuild-rke2-cluster.yml` orchestrates the whole lifecycle
+(provision → baseline → bootstrap → serial join). Validation chain:
+
+- A full `--check --diff` dry run against the live cluster caught and fixed
+  five real bugs (node-local `qm status` re-clone, rhel-subscription
+  check-mode guards, task-level `vars:` placement, never-true
+  template-fixups guards, invalid `persistent` param on
+  `ansible.posix.selinux`).
+- Apply-mode convergence: baseline (journald/sshd + 126's NM keyfile
+  DHCP→static; the running connection is preserved — same IP, no flap) and
+  rke2 (126's config.yaml: mode 600, token line removed, `.81/.82` SANs
+  added; one clean restart). No cluster regression: nodes Ready, etcd 3/3.
+- The final full `--check` shows `changed=0` on all four plays — the repo
+  reproduces the live state byte-for-byte.
+- A latent secret-loading bug was found and fixed while documenting:
+  `group_vars/rhel_vault.yml` was referenced by no group and no `vars_files`
+  (check-mode passed only because registration is skipped on registered
+  nodes; a fresh rebuild would have failed). It is now loaded via
+  play-level `vars_files` in both baseline plays.
+- CI gate added (`.github/workflows/validate.yml`, job `ansible`):
+  collection install + syntax-check of both playbooks +
+  `ansible-inventory --graph`. ansible-lint is intentionally not enforced
+  (see `hosts/ansible/README.md`).
+- Secrets inventory + from-scratch procedure:
+  [rebuild-rke2-from-git.md](rebuild-rke2-from-git.md).
+
 ### Build log (VMs 127/128, 2026-12-19/20)
 
 Same procedure per node, joining one server at a time for etcd safety:
@@ -83,7 +113,7 @@ Same procedure per node, joining one server at a time for etcd safety:
 
 - [ ] Install the NFS CSI driver (unblocks 9 unbound PVCs).
 - [ ] Unsuspend the MetalLB HelmRelease and apply `infrastructure/loadbalancer/cutover/`.
-- [ ] Decide the production node build: rebuild 121/123/124 in place vs. new VMs re-IP'd to .66/.67/.68; codify the build via the Ansible `rke2-server` role.
+- [ ] Decide the production node build: rebuild 121/123/124 in place vs. new VMs re-IP'd to .66/.67/.68 (the Ansible codification is done — see "Codification" above; production group_vars exist with placeholder VMIDs 129–131).
 - [ ] Restore local-path PV data from the `/mnt/media/migration-staging/worker/` tars.
 - [ ] Apply production node-affinity labels (pve-exporter, security-audit, vaultwarden).
 - [ ] Rotate the RKE2 join token (displayed in chat during the build).
