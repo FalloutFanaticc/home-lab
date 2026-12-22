@@ -382,6 +382,7 @@ spec:
     kind: GitRepository
     name: flux-system
 
+---
 # Nextcloud (fresh deploy on RKE2; existing CT 105 alpine-nextcloud left intact).
 # SOPS secret decrypted by Flux with the out-of-band sops-age key.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -420,6 +421,7 @@ spec:
           value:
             kubernetes.io/ingress.class: traefik
 
+---
 # CoreDNS LAN resolver (parallel to Pi-hole). No SOPS secrets.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
