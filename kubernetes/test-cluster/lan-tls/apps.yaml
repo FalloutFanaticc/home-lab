@@ -103,6 +103,24 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: home-lab-selfsigned
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: nextcloud
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -350,3 +368,23 @@ spec:
       services:
         - name: slskd
           port: 5030
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: nextcloud-lan-tls
+  namespace: nextcloud
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`nextcloud.home.lab`) || Host(`nextcloud.homelab`)
+      services:
+        - name: nextcloud
+          port: 80

@@ -9,6 +9,10 @@ firewalld_ports:
   - '10250/tcp'
   - '9099/tcp'
   - '8472/udp'
+  # LAN DNS resolver (CoreDNS-lan on control). Opened on all nodes for
+  # consistency; only control currently listens on hostPort 53.
+  - '53/tcp'
+  - '53/udp'
 # Peer-only TCP port range (etcd client+peer). Never LAN-wide.
 firewalld_peer_only_ports: '2379-2380'
 
