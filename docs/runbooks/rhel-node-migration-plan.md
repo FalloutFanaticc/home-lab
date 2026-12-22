@@ -1,5 +1,15 @@
 # Phase 4 — RHEL node migration plan
 
+> **2026-12-22 update — app-data migration complete.** The RKE2 cluster is now
+> being treated as the new (production) cluster, not a test sandbox. All app
+> data from the staged K3s local-path backup
+> (`/mnt/media/migration-staging/worker/local-path-worker.tar`, 2.8 GB) has
+> been restored into the new PVCs. Procedure and validation gates:
+> [App data migration](app-data-migration.md). The router WAN 80/443 forwards
+> and DuckDNS A record were repointed to the new cluster (see
+> [public edge](public-edge.md)). Cutover of the remaining cluster-level
+> items (CrowdSec/authentik, network policies) is still pending.
+
 **Status: IN PROGRESS — parallel RKE2 test cluster live.** Stages C1–C3 executed 2026-12-19; a full 3-node RKE2 HA cluster was then built alongside (not in place of) the K3s VMs on 2026-12-19/20 and is operational (see "Current status" below). Cutover (C4–C6) has not happened: the K3s VMs 121/123/124 are shut down (rollback: `qm start`), and the RHEL test VMs 126/127/128 carry test IPs (.80/.81/.82), not the production IPs (.66/.67/.68). Every change remains reversible; each step has a validation gate. The entire guest/cluster build is now codified in Ansible (`hosts/ansible/`) and validated to zero drift — see [Rebuild RKE2 from Git](rebuild-rke2-from-git.md).
 
 ## Decisions recorded (2026-12-19)
