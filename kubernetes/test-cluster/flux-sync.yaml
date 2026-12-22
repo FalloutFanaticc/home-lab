@@ -195,3 +195,153 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-apps-homepage
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/apps/homepage
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  patches:
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: Middleware
+        name: authentik-forwardauth
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-apps-drawio
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/apps/utilities/drawio
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  patches:
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: Middleware
+        name: authentik-forwardauth
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-apps-monitoring
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/apps/monitoring
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  patches:
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: Middleware
+        name: authentik-forwardauth
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-apps-llmcord
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/apps/llmcord
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
