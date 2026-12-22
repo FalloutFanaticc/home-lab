@@ -1,5 +1,17 @@
 # Public edge: Internet → Jellyfin / Authentik traffic path
 
+> **2026-12-22 test-cluster state:** the router's WAN 80/tcp + 443/tcp forwards
+> were repointed from the unbuilt production IPs `.66/.67` to the RKE2 test
+> cluster's control node `192.168.0.80`, and DuckDNS A record
+> `fanaticc.duckdns.org` was set to the WAN IP via the DuckDNS API. The
+> `*.fanaticc.duckdns.org` certificate is now issued by **cert-manager** via
+> the DuckDNS DNS-01 webhook (ClusterIssuer `duckdns-letsencrypt-prod`), stored
+> in Secret `duckdns-wildcard-tls`, and consumed by Traefik through the default
+> TLSStore — Traefik's built-in `le` resolver is no longer used on this
+> cluster. Verified externally: `https://jellyfin.fanaticc.duckdns.org/`
+> returns the Jellyfin page. LAN names (`*.home.lab`) use a separate
+> self-signed wildcard cert (see `kubernetes/test-cluster/lan-tls/`).
+
 The intentionally public services are Jellyfin at `jellyfin.fanaticc.duckdns.org` and Authentik (SSO/admin UI) at `authentik.fanaticc.duckdns.org`. Everything else is LAN/cluster-internal.
 
 ## Path (Internet client) — post-migration (2026-12-13)
