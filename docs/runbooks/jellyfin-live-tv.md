@@ -39,6 +39,33 @@ on 10.11 even after a successful POST — verify with `/LiveTv/Channels` instead
 - Many entries are geo-blocked or dead (the upstream playlist is a public
   aggregation); playback depends on the individual stream.
 
+## Sports-only filter (2026-12-22)
+
+The upstream playlist has ~11,577 channels across many categories. To keep
+only sports, a filtered M3U (557 entries, `group-title="Sports"`) is served
+in-cluster by `kubernetes/apps/media/sports-playlist/` at
+`http://sports-playlist.media.svc.cluster.local/sports.m3u`, and the Jellyfin
+M3U tuner was repointed to it via the admin API.
+
+Jellyfin **never prunes orphaned Live TV channels** when a tuner changes —
+the 11,577 old channels stayed in the database. The working cleanup
+(backup first!) was:
+
+1. Scale Jellyfin to 0.
+2. Stop it, then on the worker node back up
+   `data/jellyfin.db` (`/root/jellyfin-db-backup-<ts>/`).
+3. With `sqlite3` on a workstation copy of the DB:
+   `DELETE FROM BaseItems WHERE Type LIKE '%.LiveTv.%';`
+   `DELETE FROM BaseItemProviders WHERE ItemId NOT IN (SELECT Id FROM BaseItems);`
+   `VACUUM;` — then copy the DB back.
+4. Clear `cache/xmltv`, `data/metadata/livetv`, `data/metadata/channels`,
+   and `cache/*_channels`.
+5. Scale Jellyfin back to 1 and trigger Refresh Guide.
+
+Result: `/LiveTv/Channels` → **557 channels**, all sports
+(e.g. `5Gold`, `5Live`, `30A Golf Kingdom`). Note that `DELETE /Items?Ids=…`
+returns 401 for Live TV channel items — the DB purge is required.
+
 ## Gotcha
 
 Jellyfin failed to start after this change because the worker VM hit the
