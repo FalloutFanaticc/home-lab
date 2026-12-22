@@ -1,0 +1,19 @@
+---
+- name: "Check whether {{ ssh_mesh_user }} exists locally"
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ssh_mesh_user }}"
+  register: ssh_mesh_user_getent_local
+  failed_when: false
+
+- name: "Authorize mesh {{ ssh_mesh_user }} public keys"
+  ansible.posix.authorized_key:
+    user: "{{ ssh_mesh_user }}"
+    state: present
+    key: "{{ hostvars[item].ssh_mesh_pubkeys[ssh_mesh_user] }}"
+    comment: "mesh-{{ ssh_mesh_user }}-{{ item }}"
+  loop: "{{ ansible_play_hosts }}"
+  when:
+    - ssh_mesh_user_getent_local is succeeded
+    - hostvars[item].ssh_mesh_pubkeys is defined
+    - ssh_mesh_user in hostvars[item].ssh_mesh_pubkeys

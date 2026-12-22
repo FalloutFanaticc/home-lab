@@ -1,2 +1,6 @@
 ---
-# No defaults required; behavior is driven by ansible_play_hosts.
+# Users to interconnect across the mesh. Each gets an ed25519 keypair (if
+# missing) and every mesh member's pubkey for that user is authorized.
+ssh_mesh_users:
+  - root
+  - cockpit
