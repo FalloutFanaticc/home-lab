@@ -6,23 +6,6 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: home-lab-wildcard
-  namespace: media
-spec:
-  secretName: home-lab-tls
-  duration: 8760h
-  renewBefore: 720h
-  commonName: "*.home.lab"
-  dnsNames:
-    - "home.lab"
-    - "*.home.lab"
-  issuerRef:
-    kind: ClusterIssuer
-    name: home-lab-selfsigned
----
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: home-lab-wildcard
   namespace: downloaders
 spec:
   secretName: home-lab-tls
