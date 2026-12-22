@@ -120,6 +120,16 @@ spec:
         - op: replace
           path: /spec/tls
           value: {}
+    - target:
+        kind: IngressRoute
+      # RKE2's Traefik CRD provider runs with --providers.kubernetescrd
+      # .ingressClass=traefik and ignores IngressRoutes without this
+      # (deprecated but still honored) annotation.
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 # Vaultwarden. SOPS secret decrypted by Flux with the out-of-band sops-age
 # key. LAN hostname and default TLS replace the public DuckDNS route.
@@ -178,3 +188,10 @@ spec:
         - op: replace
           path: /spec/template/spec/containers/0/env/0/value
           value: https://vault.home.lab
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
