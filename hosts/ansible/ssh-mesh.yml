@@ -1,0 +1,15 @@
+---
+# Distribute SSH keys across all homelab hosts so they can SSH to each other.
+# Safe/idempotent: generates an ed25519 keypair per host only if missing,
+# then authorizes every mesh member's public key on every member. Private
+# keys never leave the host and are never stored in Git.
+#
+# Usage:
+#   cd hosts/ansible
+#   nix shell nixpkgs#ansible -c ansible-playbook ssh-mesh.yml --check --diff
+#   nix shell nixpkgs#ansible -c ansible-playbook ssh-mesh.yml
+- name: SSH mesh (RKE2 test nodes + PVE hosts)
+  hosts: rke2_test_nodes:pve_hosts
+  gather_facts: true
+  roles:
+    - ssh-mesh

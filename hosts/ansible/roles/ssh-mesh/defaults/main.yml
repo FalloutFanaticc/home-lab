@@ -1,0 +1,2 @@
+---
+# No defaults required; behavior is driven by ansible_play_hosts.
