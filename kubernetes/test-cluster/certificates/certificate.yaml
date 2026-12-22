@@ -1,0 +1,19 @@
+# Wildcard certificate for the DuckDNS zone, issued with DNS-01 (no inbound
+# ports needed). Only the wildcard name is requested: adding the apex would
+# create a second authorization for the SAME `_acme-challenge` TXT record,
+# and DuckDNS stores only one TXT value.
+#
+# Renewal is automatic: cert-manager renews 30 days before expiry and
+# rewrites the Secret, which Traefik reloads through the default TLSStore.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: duckdns-wildcard
+  namespace: kube-system
+spec:
+  secretName: duckdns-wildcard-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: duckdns-letsencrypt-prod
+  dnsNames:
+    - "*.fanaticc.duckdns.org"
