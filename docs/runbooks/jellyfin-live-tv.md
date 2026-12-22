@@ -66,6 +66,29 @@ Result: `/LiveTv/Channels` → **557 channels**, all sports
 (e.g. `5Gold`, `5Live`, `30A Golf Kingdom`). Note that `DELETE /Items?Ids=…`
 returns 401 for Live TV channel items — the DB purge is required.
 
+## NFL channels on the phone app (2026-12-22)
+
+Two problems surfaced:
+1. **NFL Network** was plain HTTP (`http://23.237.104.27:8080/...`), which
+   modern Android blocks as cleartext traffic → spinner.
+2. **NFL Channel** (Pluto TV via `jmp2.uk`) is broken upstream: its variant
+   URLs carry a ~3.3 KB JWT and Cloudflare returns **414 URI Too Long**,
+   so no client can play it. It was replaced in the playlist with **ESPN 2
+   (NFL)** from the same working host.
+
+Fix: `kubernetes/apps/media/stream-proxy/` serves an allowlisted HTTPS proxy
+at `https://stream.fanaticc.duckdns.org/<base64url-target>`. It adds CORS
+headers and rewrites HLS playlist URLs (including `URI="..."` attributes) to
+go through itself. Only `https://jmp2.uk/` and `http://23.237.104.27:8080/`
+targets are permitted (it is not a general open proxy). The two NFL-related
+M3U entries now point at this HTTPS endpoint.
+
+Verified end-to-end: master playlist → variant playlist → media segment all
+return 200 over HTTPS (NFL Network segment 5.2 MB, ESPN 2 segment 4.0 MB).
+Both Jellyfin channel paths now start with
+`https://stream.fanaticc.duckdns.org/...`, so the phone only talks HTTPS to
+our own domain.
+
 ## Gotcha
 
 Jellyfin failed to start after this change because the worker VM hit the
