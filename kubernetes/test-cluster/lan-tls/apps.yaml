@@ -1,7 +1,75 @@
-# HTTPS twins for LAN-only apps. HSTS (includeSubDomains) from
-# Rancher/Vaultwarden forces browsers to HTTPS for every *.home.lab name;
-# without these routes the apps 404. Uses the self-signed *.home.lab cert
-# from certificate.yaml in this directory.
+# Traefik resolves tls.secretName inside the IngressRoute's namespace, so
+# every namespace with a home.lab TLS route needs its own copy of the cert.
+# These are cert-manager Certificates (not copied Secrets) so renewal is
+# automatic and no private key is stored in Git.
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: downloaders
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: drawio
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: homepage
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: monitoring
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
