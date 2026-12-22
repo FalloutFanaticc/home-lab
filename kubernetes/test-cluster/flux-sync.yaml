@@ -98,7 +98,10 @@ spec:
         - op: replace
           path: /spec
           value:
-            headers: {}
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
     - target:
         kind: Middleware
         name: authentik-forwardauth
@@ -106,7 +109,10 @@ spec:
         - op: replace
           path: /spec
           value:
-            headers: {}
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
     - target:
         kind: IngressRoute
         name: jellyfin-tls
@@ -141,7 +147,10 @@ spec:
         - op: replace
           path: /spec
           value:
-            headers: {}
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
     - target:
         kind: IngressRoute
         name: vaultwarden
