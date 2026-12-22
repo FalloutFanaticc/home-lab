@@ -41,7 +41,10 @@ secrets/*
 *.sql
 *.sqlite
 *.sqlite3
-kubernetes/apps/homepage/homepage-secret.yaml
+# Homepage API keys are SOPS-encrypted in Git (decrypted by Flux with sops-age).
+# The plaintext example stays ignored; the encrypted file is committed.
+kubernetes/apps/homepage/homepage-secret.yaml.example
+!kubernetes/apps/homepage/homepage-secret.yaml
 
 __pycache__/
 *.pyc
