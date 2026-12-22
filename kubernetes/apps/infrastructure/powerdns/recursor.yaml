@@ -9,9 +9,9 @@ data:
     local-port=53
     allow-from=0.0.0.0/0,::/0
     dnssec=process-no-validate
-    etc-hosts-file=/etc/pdns/hosts.home.lab
-    export-etc-hosts=yes
     serve-rfc1918=no
+    # Internal zones are authoritative in pdns-auth (Service ClusterIP is pinned in pdns-auth.yaml).
+    forward-zones=home.lab=10.43.202.171,homelab=10.43.202.171,fanaticc.duckdns.org=10.43.202.171
     forward-zones-recurse=.=1.1.1.1;1.0.0.1;9.9.9.9
     # Allow forwarding to internal cluster/service IPs (homelab).
     dont-query=127.0.0.0/8, ::1/128
@@ -22,18 +22,6 @@ data:
     loglevel=4
     quiet=no
     lua-dns-script=/etc/pdns/adblock.lua
-  hosts.home.lab: |
-    192.168.0.80 home.lab
-    192.168.0.80 cockpit.home.lab cockpit1.home.lab
-    192.168.0.81 cockpit2.home.lab
-    192.168.0.82 cockpit3.home.lab
-    192.168.0.80 grafana.home.lab prometheus.home.lab loki.home.lab
-    192.168.0.80 sonarr.home.lab radarr.home.lab lidarr.home.lab prowlarr.home.lab
-    192.168.0.80 jellyfin.home.lab seerr.home.lab tdarr.home.lab
-    192.168.0.80 vault.home.lab homepage.home.lab drawio.home.lab
-    192.168.0.80 qbittorrent.home.lab slskd.home.lab
-    192.168.0.80 rancher.home.lab nextcloud.home.lab pdns.home.lab
-    192.168.0.80 jellyfin.fanaticc.duckdns.org
   adblock.lua: |
     -- Simple adblocking for PowerDNS Recursor (gist: juhnny5/edeb7ce3c76201de4bb878aa0a7a6e3e)
     adservers=newDS()
@@ -168,9 +156,6 @@ spec:
             - name: config
               mountPath: /etc/pdns/recursor.conf
               subPath: recursor.conf
-            - name: config
-              mountPath: /etc/pdns/hosts.home.lab
-              subPath: hosts.home.lab
             - name: config
               mountPath: /etc/pdns/adblock.lua
               subPath: adblock.lua

@@ -167,6 +167,8 @@ metadata:
   name: pdns-auth
   namespace: powerdns
 spec:
+  # Pinned so pdns-recursor forward-zones (recursor.yaml) stay valid across recreates.
+  clusterIP: 10.43.202.171
   selector:
     app: pdns-auth
   ports:
