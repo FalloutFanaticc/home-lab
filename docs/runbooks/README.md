@@ -18,3 +18,4 @@ Operational procedures to follow before making production changes.
 | [qBittorrent WebUI Unauthorized](qbittorrent-webui-unauthorized.md) | 401 on browser login behind Traefik | Fixing `passHostHeader` / Host-Origin mismatches |
 
 Historical audits and migration notes live under [`docs/audits/`](../audits/).
+| [Known gaps](known-gaps.md) | Accepted limitations of the current cluster | Reviewing what is not yet deployed/protected |

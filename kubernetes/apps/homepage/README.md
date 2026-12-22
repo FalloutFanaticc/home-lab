@@ -8,32 +8,29 @@ Homepage is deployed independently from the monitoring stack in the `homepage` n
 ## Deployment
 
 - Image is pinned to `ghcr.io/gethomepage/homepage:v2.9.1`.
-- Flux manages the ConfigMap, Deployment, Service, ServiceAccount, and read-only cluster discovery permissions.
-- NodePort `30005` is exposed on the K3s nodes; the Traefik route is [`homepage.home.lab`](http://homepage.home.lab) (behind Authentik forward auth).
-- No Docker socket is mounted. Docker-backed Portainer cards remain configured as external Portainer widgets.
+- Flux manages the ConfigMap, Deployment, Service, ServiceAccount, and read-only cluster discovery permissions (decryption via the `sops-age` secret).
+- NodePort `30005` is exposed on the RKE2 nodes; the Traefik routes are [`homepage.home.lab`](https://homepage.home.lab) and the `*.homelab` alias (LAN HTTPS via the `lan-tls` Kustomization).
+- No Docker socket is mounted. Docker-backed Portainer cards were removed along with the other retired widgets (Readarr, Npmplus, Portainer, CrowdSec) when the config was rebuilt for the current cluster.
 - Kubernetes Ingress discovery is enabled. The Homepage ServiceAccount can list namespaces, pods, nodes, Ingresses, and metrics; it cannot modify cluster resources.
 - Runtime logs use an ephemeral `emptyDir`; dashboard configuration is declarative in this directory.
 
 ## Secrets
 
-`homepage-secret.example.yaml` contains key names and placeholders only. It is not deployed.
+`homepage-secret.yaml` is the SOPS-encrypted Secret (committed to Git; plaintext never is). It contains only the five API keys that are available today:
 
-1. Copy the example to `homepage-secret.yaml`.
-2. Replace every placeholder with a newly rotated credential. Do not reuse credentials that were pasted into chat.
-3. Encrypt the file with the repository's SOPS age recipient:
+- `HOMEPAGE_VAR_JELLYFIN_KEY`
+- `HOMEPAGE_VAR_RADARR_KEY`
+- `HOMEPAGE_VAR_SONARR_KEY`
+- `HOMEPAGE_VAR_PROWLARR_KEY`
+- `HOMEPAGE_VAR_LIDARR_KEY`
 
-   ```sh
-   nix shell nixpkgs#sops --command sops --encrypt --in-place kubernetes/apps/homepage/homepage-secret.yaml
-   ```
+`homepage-secret.example.yaml` lists the same key names with placeholders.
 
-4. Add `homepage-secret.yaml` to this directory's `kustomization.yaml` resources only after it is encrypted.
-5. Validate decryption locally:
+Widgets that need missing credentials (Seerr, Tdarr, qBittorrent, slskd, Grafana, etc.) degrade gracefully: the service card remains, the widget is simply absent.
 
-   ```sh
-   nix shell nixpkgs#sops --command sops --decrypt kubernetes/apps/homepage/homepage-secret.yaml >/dev/null
-   ```
+## Service links
 
-The Deployment treats the Secret as optional so Homepage can start before credentials are provisioned. Widgets requiring missing credentials will not work until the encrypted Secret is added.
+Services without a widget credential are listed as links only (Jellyfin, Radarr, Sonarr, Prowlarr, Lidarr have API-key widgets; Seerr, Tdarr, qBittorrent, slskd, Grafana, Prometheus, Loki, Pi-hole, SearXNG, Cockpit, Rancher, Vaultwarden, Proxmox VE, Proxmox Backup Server, Stream proxy, Homepage are link cards).
 
 ## Access and migration
 
