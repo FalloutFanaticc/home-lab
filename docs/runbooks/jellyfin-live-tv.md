@@ -89,6 +89,18 @@ Both Jellyfin channel paths now start with
 `https://stream.fanaticc.duckdns.org/...`, so the phone only talks HTTPS to
 our own domain.
 
+## LAN HTTPS for every app (2026-12-22)
+
+HSTS (`includeSubDomains`) from Rancher/Vaultwarden forces browsers to HTTPS
+for **every** `*.home.lab` name. Only Jellyfin, Rancher and Vaultwarden
+originally had TLS routes, so all other LAN apps 404'd from browsers with a
+cached HSTS policy. Fixed in `kubernetes/test-cluster/lan-tls/apps.yaml`:
+11 additional websecure IngressRoutes using the self-signed `home-lab-tls`
+wildcard cert. Verify with e.g.
+`curl -sk --resolve sonarr.home.lab:443:192.168.0.80 https://sonarr.home.lab/`
+→ 302/200. The routes must reference the actual Services (`qbittorrent`,
+`slskd`), not the `downloader-stack` Deployment.
+
 ## Gotcha
 
 Jellyfin failed to start after this change because the worker VM hit the
