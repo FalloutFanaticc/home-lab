@@ -9,8 +9,8 @@ data:
     local-port=53
     allow-from=0.0.0.0/0,::/0
     dnssec=process-no-validate
-    # Serve home.lab from local hosts file until pdns-auth is wired.
-    etc-hosts-file=/etc/pdns/hosts.home.lab
+    # Serve local home.lab + adblock hosts file (merged at init).
+    etc-hosts-file=/block/hosts
     export-etc-hosts=yes
     serve-rfc1918=no
     forward-zones-recurse=.=1.1.1.1;1.0.0.1;9.9.9.9
@@ -59,6 +59,23 @@ spec:
         - key: "node-role.kubernetes.io/master"
           operator: "Exists"
           effect: "NoSchedule"
+      initContainers:
+        - name: fetch-adblock
+          image: curlimages/curl:8.12.1
+          command: ["/bin/sh","-c"]
+          args:
+            - |
+              set -e
+              cp /config/hosts.home.lab /block/hosts
+              echo "fetching adblock lists..."
+              # Pi-hole list (from your Pi-hole): StevenBlack hosts
+              curl -fsSL https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts >> /block/hosts || echo "warn: could not fetch stevenblack"
+              echo "adblock merge done"
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: blocklist
+              mountPath: /block
       containers:
         - name: recursor
           image: powerdns/pdns-recursor-49:4.9.4
@@ -79,25 +96,24 @@ spec:
             - name: config
               mountPath: /etc/pdns/recursor.conf
               subPath: recursor.conf
-            - name: config
-              mountPath: /etc/pdns/hosts.home.lab
-              subPath: hosts.home.lab
+            - name: blocklist
+              mountPath: /block
           readinessProbe:
             tcpSocket:
               port: 53
-            initialDelaySeconds: 5
+            initialDelaySeconds: 10
             periodSeconds: 10
           livenessProbe:
             tcpSocket:
               port: 53
-            initialDelaySeconds: 10
+            initialDelaySeconds: 20
             periodSeconds: 15
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 128Mi
             limits:
-              memory: 256Mi
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -107,3 +123,5 @@ spec:
         - name: config
           configMap:
             name: pdns-recursor-config
+        - name: blocklist
+          emptyDir: {}
