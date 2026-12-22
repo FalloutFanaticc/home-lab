@@ -1,5 +1,5 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import urllib.request, urllib.parse, base64
+import urllib.request, urllib.parse, base64, re
 
 ALLOW = ("https://jmp2.uk/", "http://23.237.104.27:8080/")
 

@@ -6,7 +6,7 @@ metadata:
 data:
   proxy.py: |
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    import urllib.request, urllib.parse, base64
+    import urllib.request, urllib.parse, base64, re
 
     ALLOW = ("https://jmp2.uk/", "http://23.237.104.27:8080/")
 
@@ -35,10 +35,13 @@ data:
             if b"#EXTM3U" in data[:32]:
                 out = []
                 for line in data.decode(errors="replace").splitlines():
-                    if line.startswith("#") or not line.strip():
-                        out.append(line)
-                    else:
+                    if not line.startswith("#") and line.strip():
                         out.append("/" + enc(urllib.parse.urljoin(target, line.strip())))
+                    else:
+                        # rewrite URI="..." attributes (audio/subtitles/keys)
+                        line = re.sub(r'URI="([^"]+)"',
+                            lambda m: 'URI="/' + enc(urllib.parse.urljoin(target, m.group(1))) + '"', line)
+                        out.append(line)
                 data = "\n".join(out).encode()
             self.send_response(200)
             self.send_header("Content-Type", ctype or "application/vnd.apple.mpegurl")
