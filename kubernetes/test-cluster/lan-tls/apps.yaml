@@ -1,7 +1,23 @@
-# Traefik resolves tls.secretName inside the IngressRoute's namespace, so
-# every namespace with a home.lab TLS route needs its own copy of the cert.
-# These are cert-manager Certificates (not copied Secrets) so renewal is
-# automatic and no private key is stored in Git.
+# LAN HTTPS: per-namespace self-signed Certificates (Traefik resolves
+# tls.secretName inside the IngressRoute's namespace) plus HTTPS twins for
+# every LAN app. Both *.home.lab and the common *.homelab typo are matched.
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: media
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -59,6 +75,40 @@ kind: Certificate
 metadata:
   name: home-lab-wildcard
   namespace: monitoring
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: cattle-system
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: vaultwarden
 spec:
   secretName: home-lab-tls
   duration: 8760h
@@ -77,7 +127,6 @@ metadata:
   name: sonarr-lan-tls
   namespace: media
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -86,7 +135,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`sonarr.home.lab`)
+      match: Host(`sonarr.home.lab`) || Host(`sonarr.homelab`)
       services:
         - name: sonarr
           port: 8989
@@ -97,7 +146,6 @@ metadata:
   name: radarr-lan-tls
   namespace: media
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -106,7 +154,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`radarr.home.lab`)
+      match: Host(`radarr.home.lab`) || Host(`radarr.homelab`)
       services:
         - name: radarr
           port: 7878
@@ -117,7 +165,6 @@ metadata:
   name: lidarr-lan-tls
   namespace: media
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -126,7 +173,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`lidarr.home.lab`)
+      match: Host(`lidarr.home.lab`) || Host(`lidarr.homelab`)
       services:
         - name: lidarr
           port: 8686
@@ -137,7 +184,6 @@ metadata:
   name: prowlarr-lan-tls
   namespace: media
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -146,7 +192,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`prowlarr.home.lab`)
+      match: Host(`prowlarr.home.lab`) || Host(`prowlarr.homelab`)
       services:
         - name: prowlarr
           port: 9696
@@ -157,7 +203,6 @@ metadata:
   name: seerr-lan-tls
   namespace: media
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -166,7 +211,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`seerr.home.lab`)
+      match: Host(`seerr.home.lab`) || Host(`seerr.homelab`)
       services:
         - name: seerr
           port: 5055
@@ -177,7 +222,6 @@ metadata:
   name: tdarr-lan-tls
   namespace: media
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -186,7 +230,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`tdarr.home.lab`)
+      match: Host(`tdarr.home.lab`) || Host(`tdarr.homelab`)
       services:
         - name: tdarr
           port: 8265
@@ -197,7 +241,6 @@ metadata:
   name: homepage-lan-tls
   namespace: homepage
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -206,7 +249,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`homepage.home.lab`)
+      match: Host(`homepage.home.lab`) || Host(`homepage.homelab`)
       services:
         - name: homepage
           port: 3000
@@ -217,7 +260,6 @@ metadata:
   name: drawio-lan-tls
   namespace: drawio
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -226,7 +268,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`drawio.home.lab`)
+      match: Host(`drawio.home.lab`) || Host(`drawio.homelab`)
       services:
         - name: drawio
           port: 8080
@@ -237,7 +279,6 @@ metadata:
   name: grafana-lan-tls
   namespace: monitoring
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -246,7 +287,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`grafana.home.lab`)
+      match: Host(`grafana.home.lab`) || Host(`grafana.homelab`)
       services:
         - name: grafana
           port: 3000
@@ -257,7 +298,6 @@ metadata:
   name: qbittorrent-lan-tls
   namespace: downloaders
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -266,7 +306,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`qbittorrent.home.lab`)
+      match: Host(`qbittorrent.home.lab`) || Host(`qbittorrent.homelab`)
       services:
         - name: qbittorrent
           port: 8080
@@ -277,7 +317,6 @@ metadata:
   name: slskd-lan-tls
   namespace: downloaders
   annotations:
-    # RKE2 Traefik CRD provider filters on ingressClass=traefik.
     kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
@@ -286,7 +325,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`slskd.home.lab`)
+      match: Host(`slskd.home.lab`) || Host(`slskd.homelab`)
       services:
         - name: slskd
           port: 5030
