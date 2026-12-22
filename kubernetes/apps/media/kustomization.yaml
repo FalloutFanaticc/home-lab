@@ -5,6 +5,7 @@ resources:
   - middlewares.yaml
   - authentik-forwardauth.yaml
   - pvc.yaml
+  - sports-playlist
   - downloader
   - arr
   - seerr
