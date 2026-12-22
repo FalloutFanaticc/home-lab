@@ -123,7 +123,7 @@ spec:
           command: ["sh","-c"]
           args:
             - |
-              cat > /etc/powerdns/pdns.conf <<CONF
+              cat > /tmp/pdns.conf <<CONF
               launch=gmysql
               gmysql-host=powerdns-mariadb
               gmysql-port=3306
@@ -141,7 +141,7 @@ spec:
               local-port=53
               default-soa-content=ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600
               CONF
-              exec pdns_server --config-dir=/etc/powerdns
+              exec pdns_server --config=/tmp/pdns.conf
           env:
             - name: PDNS_AUTH_API_KEY
               valueFrom:
