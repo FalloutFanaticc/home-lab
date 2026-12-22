@@ -9,3 +9,6 @@ cockpit_port: 9090
 # opened zone-wide: each CIDR becomes a source-scoped firewalld rich rule.
 cockpit_allowed_cidrs:
   - 192.168.0.0/24
+
+# Local account used to log in to Cockpit (password is vaulted in rhel_vault.yml)
+cockpit_admin_user: cockpit

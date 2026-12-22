@@ -44,3 +44,32 @@
   delegate_to: localhost
   become: false
   when: not ansible_check_mode
+
+- name: Create local Cockpit login account
+  # Cockpit on RHEL authenticates through PAM against local system users,
+  # not a built-in admin/admin database. Password comes from vault.
+  ansible.builtin.user:
+    name: "{{ cockpit_admin_user }}"
+    password: "{{ cockpit_admin_password | password_hash('sha512') }}"
+    shell: /bin/bash
+    create_home: true
+    groups: wheel
+    append: true
+    state: present
+
+- name: Grant wheel sudo rights for Cockpit privileged tasks
+  # The image ships an empty /etc/sudoers.d/wheel; fill it so the account
+  # selected in Cockpit's "Reuse my password for privileged tasks" can sudo.
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/wheel
+    owner: root
+    group: root
+    mode: '0440'
+    content: |
+      # Managed by Ansible (cockpit role) - wheel sudo for web console users
+      %wheel ALL=(ALL:ALL) ALL
+  register: cockpit_sudoers
+
+- name: Validate sudoers syntax
+  ansible.builtin.command: visudo -c
+  changed_when: false

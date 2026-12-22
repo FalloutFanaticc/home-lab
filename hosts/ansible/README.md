@@ -122,3 +122,10 @@ state byte-for-byte. A latent secret-loading bug (`rhel_vault.yml` never
 loaded by any group or `vars_files`) was found during documentation work and
 fixed the same way; verify any future change to the baseline plays with
 `--check` **and** a fresh-registration dry run.
+
+Cockpit login: the role creates a local account (`cockpit_admin_user`, default
+`cockpit`) with membership in `wheel`, and fills `/etc/sudoers.d/wheel` so the
+"Reuse my password for privileged tasks" option works. The account password is
+vaulted in `group_vars/rhel_vault.yml` (`cockpit_admin_password`); it is never
+stored in Git in plaintext. Log in at `https://<node>:9090` with the vaulted
+credentials (Cockpit uses system/PAM users, not a built-in admin/admin).
