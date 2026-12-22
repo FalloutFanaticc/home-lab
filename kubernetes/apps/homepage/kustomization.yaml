@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - config.yaml
+  - homepage-secret.yaml   # SOPS-encrypted; Flux decrypts with sops-age
   - rbac.yaml
   - deployment.yaml
   - service.yaml

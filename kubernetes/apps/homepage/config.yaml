@@ -17,7 +17,7 @@ data:
     layout:
       Infrastructure:
         style: row
-        columns: 2
+        columns: 3
       Media:
         style: row
         columns: 3
@@ -26,131 +26,150 @@ data:
         columns: 2
       Monitoring:
         style: row
-        columns: 4
-      Docker:
+        columns: 3
+      Network:
         style: row
         columns: 3
-      Networking:
-        style: row
-        columns: 3
-      Search:
+      Management:
         style: row
         columns: 3
       Dashboard:
         style: row
-        columns: 3
+        columns: 2
   services.yaml: |
+    # Current (RKE2) services only. Retired Docker/NPMplus/Portainer/CrowdSec
+    # widgets and the dead Readarr host were removed 2026-12-22.
     - Infrastructure:
-        - Proxmox:
+        - Proxmox VE:
             icon: proxmox.png
             href: https://192.168.0.35:8006
-            description: Proxmox VE
+            description: Hypervisor
             ping: https://192.168.0.35:8006
-            widget:
-              type: proxmox
-              url: https://192.168.0.35:8006
-              username: api@pam!homepage
-              password: "{{HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET}}"
         - Proxmox Backup Server:
             icon: proxmox.png
             href: https://192.168.0.25:8007
-            description: Proxmox Backup Server
+            description: Backups
             ping: https://192.168.0.25:8007
-            widget:
-              type: proxmoxbackupserver
-              url: https://192.168.0.25:8007
-              username: homepage@pam!homepage
-              password: "{{HOMEPAGE_VAR_PBS_TOKEN_SECRET}}"
 
-    - Docker:
-        - Monitoring:
-            icon: portainer.png
-            href: https://192.168.0.23:9443
-            description: Docker Endpoint 4
-            ping: https://192.168.0.23:9443
+    - Management:
+        - Rancher:
+            icon: rancher.png
+            href: https://rancher.home.lab
+            description: Kubernetes management
+            ping: https://rancher.home.lab
+        - Vaultwarden:
+            icon: vaultwarden.png
+            href: https://vault.home.lab
+            description: Password manager
+            ping: https://vault.home.lab
+        - Cockpit (control):
+            icon: fedora.png
+            href: https://192.168.0.80:9090
+            description: Node console - control
+            ping: https://192.168.0.80:9090
+        - Cockpit (worker):
+            icon: fedora.png
+            href: https://192.168.0.81:9090
+            description: Node console - worker
+            ping: https://192.168.0.81:9090
+        - Cockpit (server3):
+            icon: fedora.png
+            href: https://192.168.0.82:9090
+            description: Node console - server3
+            ping: https://192.168.0.82:9090
+
+    - Media:
+        - Jellyfin:
+            icon: jellyfin.png
+            href: https://jellyfin.home.lab
+            description: Media server
+            ping: https://jellyfin.home.lab/health
             widget:
-              type: portainer
-              url: https://192.168.0.23:9443
-              env: 4
-              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
-        - Npmplus Stack:
-            icon: portainer.png
-            href: https://192.168.0.23:9443
-            description: Docker Endpoint 5
-            ping: https://192.168.0.23:9443
+              type: jellyfin
+              url: http://jellyfin.media.svc.cluster.local:8096
+              key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+              enableBlocks: true
+        - Radarr:
+            icon: radarr.png
+            href: https://radarr.home.lab
+            description: Movies
+            ping: https://radarr.home.lab/ping
             widget:
-              type: portainer
-              url: https://192.168.0.23:9443
-              env: 5
-              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
-        - Downloaders:
-            icon: portainer.png
-            href: https://192.168.0.23:9443
-            description: Docker Endpoint 6
-            ping: https://192.168.0.23:9443
+              type: radarr
+              url: http://radarr.media.svc.cluster.local:7878
+              key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+        - Sonarr:
+            icon: sonarr.png
+            href: https://sonarr.home.lab
+            description: TV shows
+            ping: https://sonarr.home.lab/ping
             widget:
-              type: portainer
-              url: https://192.168.0.23:9443
-              env: 6
-              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
-        - Media:
-            icon: portainer.png
-            href: https://192.168.0.23:9443
-            description: Docker Endpoint 9
-            ping: https://192.168.0.23:9443
+              type: sonarr
+              url: http://sonarr.media.svc.cluster.local:8989
+              key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+        - Prowlarr:
+            icon: prowlarr.png
+            href: https://prowlarr.home.lab
+            description: Indexers
+            ping: https://prowlarr.home.lab/ping
             widget:
-              type: portainer
-              url: https://192.168.0.23:9443
-              env: 9
-              key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+              type: prowlarr
+              url: http://prowlarr.media.svc.cluster.local:9696
+              key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+        - Lidarr:
+            icon: lidarr.png
+            href: https://lidarr.home.lab
+            description: Music
+            ping: https://lidarr.home.lab/ping
+            widget:
+              type: lidarr
+              url: http://lidarr.media.svc.cluster.local:8686
+              key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
+        - Seerr:
+            icon: seerr.png
+            href: https://seerr.home.lab
+            description: Media requests
+            ping: https://seerr.home.lab/api/v1/status
+        - Tdarr:
+            icon: tdarr.png
+            href: https://tdarr.home.lab
+            description: Transcoding
+            ping: https://tdarr.home.lab
+
+    - Downloads:
+        - qBittorrent:
+            icon: qbittorrent.png
+            href: https://qbittorrent.home.lab
+            description: Torrents
+            ping: https://qbittorrent.home.lab
+        - slskd:
+            icon: slskd.png
+            href: https://slskd.home.lab
+            description: Soulseek
+            ping: https://slskd.home.lab
 
     - Monitoring:
         - Grafana:
             icon: grafana.png
-            href: http://grafana.homelab
-            description: Metrics and dashboards
-            ping: http://grafana.homelab
-            widget:
-              type: grafana
-              url: http://grafana.home.lab
-              username: admin
-              password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"
+            href: https://grafana.home.lab
+            description: Dashboards
+            ping: https://grafana.home.lab
         - Prometheus:
             icon: prometheus.png
-            href: http://192.168.0.20:9090
+            href: https://prometheus.home.lab
             description: Metrics
-            ping: http://192.168.0.20:9090
+            ping: https://prometheus.home.lab
             widget:
               type: prometheus
-              url: http://prometheus.home.lab
+              url: http://prometheus.monitoring.svc.cluster.local:9090
         - Loki:
             icon: loki.png
-            href: http://192.168.0.20:3100
+            href: https://loki.home.lab
             description: Logs
-            ping: http://192.168.0.20:3100
+            ping: https://loki.home.lab
 
-    - Networking:
-        - Nginx Proxy Manager:
-            icon: nginx-proxy-manager.png
-            href: https://192.168.0.27:81
-            description: Reverse proxy
-            ping: https://192.168.0.27:81
-            widget:
-              type: npm
-              url: https://192.168.0.27:81
-              username: "{{HOMEPAGE_VAR_NPM_USERNAME}}"
-              password: "{{HOMEPAGE_VAR_NPM_PASSWORD}}"
-        - CrowdSec:
-            icon: crowdsec.png
-            href: http://192.168.0.27:8080
-            description: Security
-            ping: http://192.168.0.27:8080
-            widget:
-              type: crowdsec
-              url: http://192.168.0.27:8080
-              username: homepage
-              password: "{{HOMEPAGE_VAR_CROWDSEC_PASSWORD}}"
-        - Pi Hole:
+    - Network:
+        - Pi-hole:
             icon: pi-hole.png
             href: http://192.168.0.42/admin
             description: DNS
@@ -159,114 +178,21 @@ data:
               type: pihole
               url: http://192.168.0.42
               version: 6
-
-    - Downloads:
-        - qBittorrent:
-            icon: qbittorrent.png
-            href: http://qbittorrent.home.lab
-            description: Download client (Kubernetes)
-            ping: http://qbittorrent.home.lab
-            widget:
-              type: qbittorrent
-              url: http://qbittorrent.home.lab
-              username: "{{HOMEPAGE_VAR_QBITTORRENT_USERNAME}}"
-              password: "{{HOMEPAGE_VAR_QBITTORRENT_PASSWORD}}"
-        - slskd:
-            icon: slskd.png
-            href: http://slskd.home.lab
-            description: Soulseek (Kubernetes)
-            ping: http://slskd.home.lab
-            widget:
-              type: slskd
-              url: http://slskd.home.lab
-              key: "{{HOMEPAGE_VAR_SLSKD_KEY}}"
-
-    - Media:
-        - Jellyfin:
-            icon: jellyfin.png
-            href: http://jellyfin.home.lab
-            description: Media server (Kubernetes)
-            ping: http://jellyfin.home.lab/health
-            widget:
-              type: jellyfin
-              url: http://jellyfin.home.lab
-              key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
-              enableBlocks: true
-        - Radarr:
-            icon: radarr.png
-            href: http://radarr.home.lab
-            description: Movies (Kubernetes)
-            ping: http://radarr.home.lab/ping
-            widget:
-              type: radarr
-              url: http://radarr.home.lab
-              key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
-        - Sonarr:
-            icon: sonarr.png
-            href: http://sonarr.home.lab
-            description: TV shows (Kubernetes)
-            ping: http://sonarr.home.lab/ping
-            widget:
-              type: sonarr
-              url: http://sonarr.home.lab
-              key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
-        - Prowlarr:
-            icon: prowlarr.png
-            href: http://prowlarr.home.lab
-            description: Indexer manager (Kubernetes)
-            ping: http://prowlarr.home.lab/ping
-            widget:
-              type: prowlarr
-              url: http://prowlarr.home.lab
-              key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
-        - Seerr:
-            icon: seerr.png
-            href: http://seerr.home.lab
-            description: Media requests (Kubernetes)
-            ping: http://seerr.home.lab/api/v1/status
-            widget:
-              type: seerr
-              url: http://seerr.home.lab
-              key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
-        - Tdarr:
-            icon: tdarr.png
-            href: http://tdarr.home.lab
-            description: Transcoding (Kubernetes)
-            ping: http://tdarr.home.lab
-            widget:
-              type: tdarr
-              url: http://tdarr.home.lab
-        - Readarr:
-            icon: readarr.png
-            href: http://192.168.0.34:8787
-            description: Books
-            ping: http://192.168.0.34:8787
-            widget:
-              type: readarr
-              url: http://192.168.0.34:8787
-              key: "{{HOMEPAGE_VAR_READARR_KEY}}"
-              version: 1
-        - Lidarr:
-            icon: lidarr.png
-            href: http://lidarr.home.lab
-            description: Music (Kubernetes)
-            ping: http://lidarr.home.lab/ping
-            widget:
-              type: lidarr
-              url: http://lidarr.home.lab
-              key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
-
-    - Search:
         - SearXNG:
             icon: searxng.png
-            href: http://searxng.homelab
-            description: Metasearch engine
-            ping: http://searxng.homelab
+            href: http://192.168.0.7:8888
+            description: Metasearch
+            ping: http://192.168.0.7:8888
+        - Stream proxy:
+            icon: traefik.png
+            href: https://stream.fanaticc.duckdns.org
+            description: Sports HLS proxy
+            ping: https://stream.fanaticc.duckdns.org
 
     - Dashboard:
         - Homepage:
             icon: homepage.png
-            href: http://homepage.home.lab
+            href: https://homepage.home.lab
             description: Homelab dashboard
             ping: http://127.0.0.1:3000
   widgets.yaml: |
