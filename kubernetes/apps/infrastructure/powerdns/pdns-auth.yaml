@@ -119,36 +119,40 @@ spec:
               mountPath: /schema
       containers:
         - name: pdns-auth
-          image: pschiffe/pdns-mysql:4.8
+          image: powerdns/pdns-auth-49:4.9.4
+          command: ["sh","-c"]
+          args:
+            - |
+              cat > /etc/powerdns/pdns.conf <<CONF
+              launch=gmysql
+              gmysql-host=powerdns-mariadb
+              gmysql-port=3306
+              gmysql-user=root
+              gmysql-password=${MYSQL_ROOT_PASSWORD}
+              gmysql-dbname=powerdns
+              gmysql-dnssec=yes
+              api=yes
+              api-key=${PDNS_AUTH_API_KEY}
+              webserver=yes
+              webserver-address=0.0.0.0
+              webserver-port=8081
+              webserver-allow-from=0.0.0.0/0
+              local-address=0.0.0.0
+              local-port=53
+              default-soa-content=ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600
+              CONF
+              exec pdns_server --config-dir=/etc/powerdns
           env:
-            - name: PDNS_gmysql_host
-              value: powerdns-mariadb
-            - name: PDNS_gmysql_port
-              value: "3306"
-            - name: PDNS_gmysql_user
-              value: root
-            - name: PDNS_gmysql_password
-              valueFrom:
-                secretKeyRef:
-                  name: powerdns-secrets
-                  key: MYSQL_ROOT_PASSWORD
-            - name: PDNS_gmysql_dbname
-              value: powerdns
-            - name: PDNS_api
-              value: "yes"
-            - name: PDNS_api_key
+            - name: PDNS_AUTH_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: powerdns-secrets
                   key: PDNS_API_KEY
-            - name: PDNS_webserver
-              value: "yes"
-            - name: PDNS_webserver_address
-              value: "0.0.0.0"
-            - name: PDNS_webserver_allow_from
-              value: "0.0.0.0/0"
-            - name: PDNS_default_soa_content
-              value: "ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600"
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: powerdns-secrets
+                  key: MYSQL_ROOT_PASSWORD
           ports:
             - containerPort: 53
               name: dns-udp
@@ -161,7 +165,7 @@ spec:
           readinessProbe:
             tcpSocket:
               port: 8081
-            initialDelaySeconds: 20
+            initialDelaySeconds: 15
             periodSeconds: 10
           resources:
             requests:
