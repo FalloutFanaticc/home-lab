@@ -121,6 +121,24 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: home-lab-selfsigned
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: powerdns
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -387,4 +405,24 @@ spec:
       match: Host(`nextcloud.home.lab`) || Host(`nextcloud.homelab`)
       services:
         - name: nextcloud
+          port: 80
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: pdns-lan-tls
+  namespace: powerdns
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`pdns.home.lab`) || Host(`pdns.homelab`)
+      services:
+        - name: pdns-admin
           port: 80

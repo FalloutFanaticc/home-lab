@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pdns-auth
+  namespace: powerdns
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pdns-auth
+  template:
+    metadata:
+      labels:
+        app: pdns-auth
+    spec:
+      containers:
+        - name: pdns-auth
+          image: pschiffe/pdns-mysql:4.9
+          env:
+            - name: PDNS_gmysql_host
+              value: powerdns-mariadb
+            - name: PDNS_gmysql_port
+              value: "3306"
+            - name: PDNS_gmysql_user
+              value: root
+            - name: PDNS_gmysql_password
+              valueFrom:
+                secretKeyRef:
+                  name: powerdns-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: PDNS_gmysql_dbname
+              value: powerdns
+            - name: PDNS_master
+              value: "yes"
+            - name: PDNS_api
+              value: "yes"
+            - name: PDNS_api_key
+              valueFrom:
+                secretKeyRef:
+                  name: powerdns-secrets
+                  key: PDNS_API_KEY
+            - name: PDNS_webserver
+              value: "yes"
+            - name: PDNS_webserver_address
+              value: "0.0.0.0"
+            - name: PDNS_webserver_allow_from
+              value: "0.0.0.0/0"
+            - name: PDNS_webserver_password
+              valueFrom:
+                secretKeyRef:
+                  name: powerdns-secrets
+                  key: PDNS_API_KEY
+            - name: PDNS_default_soa_content
+              value: "ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600"
+          ports:
+            - containerPort: 53
+              name: dns-udp
+              protocol: UDP
+            - containerPort: 53
+              name: dns-tcp
+              protocol: TCP
+            - containerPort: 8081
+              name: api
+          readinessProbe:
+            tcpSocket:
+              port: 53
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pdns-auth
+  namespace: powerdns
+spec:
+  selector:
+    app: pdns-auth
+  ports:
+    - name: dns-udp
+      port: 53
+      targetPort: 53
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      targetPort: 53
+      protocol: TCP
+    - name: api
+      port: 8081
+      targetPort: 8081

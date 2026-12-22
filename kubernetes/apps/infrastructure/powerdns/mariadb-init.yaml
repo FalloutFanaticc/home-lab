@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: powerdns-mariadb-init
+  namespace: powerdns
+data:
+  init.sql: |
+    CREATE DATABASE IF NOT EXISTS powerdns;
+    CREATE DATABASE IF NOT EXISTS powerdnsadmin;

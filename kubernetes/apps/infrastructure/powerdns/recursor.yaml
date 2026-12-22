@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pdns-recursor-config
+  namespace: powerdns
+data:
+  recursor.conf: |
+    local-address=0.0.0.0,::
+    local-port=53
+    allow-from=0.0.0.0/0,::/0
+    dnssec=process-no-validate
+    forward-zones=home.lab=pdns-auth.powerdns.svc.cluster.local:53,homelab=pdns-auth.powerdns.svc.cluster.local:53
+    forward-zones-recurse=.=1.1.1.1;1.0.0.1;9.9.9.9
+    webserver=yes
+    webserver-address=0.0.0.0
+    webserver-port=8082
+    webserver-allow-from=0.0.0.0/0
+    api-key-file=/etc/pdns/api-key
+    loglevel=4
+    quiet=no
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: pdns-recursor
+  namespace: powerdns
+  labels:
+    app: pdns-recursor
+spec:
+  selector:
+    matchLabels:
+      app: pdns-recursor
+  template:
+    metadata:
+      labels:
+        app: pdns-recursor
+    spec:
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - key: "node-role.kubernetes.io/control-plane"
+          operator: "Exists"
+          effect: "NoSchedule"
+        - key: "node-role.kubernetes.io/master"
+          operator: "Exists"
+          effect: "NoSchedule"
+      containers:
+        - name: recursor
+          image: powerdns/pdns-recursor-49:4.9.4
+          args:
+            - --config-dir=/etc/pdns
+          ports:
+            - name: dns-udp
+              containerPort: 53
+              hostPort: 53
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 53
+              hostPort: 53
+              protocol: TCP
+            - name: web
+              containerPort: 8082
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pdns/recursor.conf
+              subPath: recursor.conf
+            - name: apikey
+              mountPath: /etc/pdns/api-key
+              subPath: PDNS_API_KEY
+          readinessProbe:
+            tcpSocket:
+              port: 53
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 53
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: ["NET_BIND_SERVICE"]
+              drop: ["ALL"]
+      volumes:
+        - name: config
+          configMap:
+            name: pdns-recursor-config
+        - name: apikey
+          secret:
+            secretName: powerdns-secrets
