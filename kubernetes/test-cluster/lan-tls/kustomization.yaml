@@ -4,3 +4,4 @@ resources:
   - issuer.yaml
   - certificate.yaml
   - jellyfin.yaml
+  - apps.yaml
