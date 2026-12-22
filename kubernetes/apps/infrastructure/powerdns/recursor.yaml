@@ -9,7 +9,10 @@ data:
     local-port=53
     allow-from=0.0.0.0/0,::/0
     dnssec=process-no-validate
-    forward-zones=home.lab=10.43.53.53:53,homelab=10.43.53.53:53
+    # Serve home.lab from local hosts file until pdns-auth is wired.
+    etc-hosts-file=/etc/pdns/hosts.home.lab
+    export-etc-hosts=yes
+    serve-rfc1918=no
     forward-zones-recurse=.=1.1.1.1;1.0.0.1;9.9.9.9
     # Allow forwarding to internal cluster/service IPs (homelab).
     dont-query=127.0.0.0/8, ::1/128
@@ -19,6 +22,18 @@ data:
     webserver-allow-from=0.0.0.0/0
     loglevel=4
     quiet=no
+  hosts.home.lab: |
+    192.168.0.80 home.lab
+    192.168.0.80 cockpit.home.lab cockpit1.home.lab
+    192.168.0.81 cockpit2.home.lab
+    192.168.0.82 cockpit3.home.lab
+    192.168.0.80 grafana.home.lab prometheus.home.lab loki.home.lab
+    192.168.0.80 sonarr.home.lab radarr.home.lab lidarr.home.lab prowlarr.home.lab
+    192.168.0.80 jellyfin.home.lab seerr.home.lab tdarr.home.lab
+    192.168.0.80 vault.home.lab homepage.home.lab drawio.home.lab
+    192.168.0.80 qbittorrent.home.lab slskd.home.lab
+    192.168.0.80 rancher.home.lab nextcloud.home.lab pdns.home.lab
+    192.168.0.80 jellyfin.fanaticc.duckdns.org
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -64,6 +79,9 @@ spec:
             - name: config
               mountPath: /etc/pdns/recursor.conf
               subPath: recursor.conf
+            - name: config
+              mountPath: /etc/pdns/hosts.home.lab
+              subPath: hosts.home.lab
           readinessProbe:
             tcpSocket:
               port: 53
