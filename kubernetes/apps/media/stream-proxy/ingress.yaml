@@ -1,0 +1,18 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: stream-proxy
+  namespace: media
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  # default TLSStore supplies the Let's Encrypt wildcard cert
+  tls: {}
+  routes:
+    - kind: Rule
+      match: Host(`stream.fanaticc.duckdns.org`)
+      services:
+        - name: stream-proxy
+          port: 80
