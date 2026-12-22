@@ -17,9 +17,8 @@ data:
       catalog               VARCHAR(255) DEFAULT NULL,
       PRIMARY KEY (id)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-    CREATE UNIQUE INDEX name_index ON domains(name);
-    CREATE INDEX catalog_idx ON domains(catalog);
-
+    CREATE UNIQUE INDEX IF NOT EXISTS name_index ON domains(name);
+    CREATE INDEX IF NOT EXISTS catalog_idx ON domains(catalog);
     CREATE TABLE IF NOT EXISTS records (
       id                    BIGINT AUTO_INCREMENT,
       domain_id             INT DEFAULT NULL,
@@ -33,17 +32,15 @@ data:
       auth                  TINYINT(1) DEFAULT 1,
       PRIMARY KEY (id)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-    CREATE INDEX nametype_index ON records(name,type);
-    CREATE INDEX domain_id ON records(domain_id);
-    CREATE INDEX ordername ON records (ordername);
-
+    CREATE INDEX IF NOT EXISTS nametype_index ON records(name,type);
+    CREATE INDEX IF NOT EXISTS domain_id ON records(domain_id);
+    CREATE INDEX IF NOT EXISTS ordername ON records (ordername);
     CREATE TABLE IF NOT EXISTS supermasters (
       ip                    VARCHAR(64) NOT NULL,
       nameserver            VARCHAR(255) NOT NULL,
       account               VARCHAR(40) CHARACTER SET 'utf8' NOT NULL,
       PRIMARY KEY (ip, nameserver)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-
     CREATE TABLE IF NOT EXISTS comments (
       id                    INT AUTO_INCREMENT,
       domain_id             INT NOT NULL,
@@ -54,9 +51,8 @@ data:
       comment               TEXT CHARACTER SET 'utf8' NOT NULL,
       PRIMARY KEY (id)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-    CREATE INDEX comments_name_type_idx ON comments (name, type);
-    CREATE INDEX comments_order_idx ON comments (domain_id, modified_at);
-
+    CREATE INDEX IF NOT EXISTS comments_name_type_idx ON comments (name, type);
+    CREATE INDEX IF NOT EXISTS comments_order_idx ON comments (domain_id, modified_at);
     CREATE TABLE IF NOT EXISTS domainmetadata (
       id                    INT AUTO_INCREMENT,
       domain_id             INT NOT NULL,
@@ -64,8 +60,7 @@ data:
       content               TEXT,
       PRIMARY KEY (id)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-    CREATE INDEX domainmetadata_idx ON domainmetadata (domain_id, kind);
-
+    CREATE INDEX IF NOT EXISTS domainmetadata_idx ON domainmetadata (domain_id, kind);
     CREATE TABLE IF NOT EXISTS cryptokeys (
       id                    INT AUTO_INCREMENT,
       domain_id             INT NOT NULL,
@@ -75,8 +70,7 @@ data:
       content               TEXT,
       PRIMARY KEY(id)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-    CREATE INDEX domainidindex ON cryptokeys(domain_id);
-
+    CREATE INDEX IF NOT EXISTS domainidindex ON cryptokeys(domain_id);
     CREATE TABLE IF NOT EXISTS tsigkeys (
       id                    INT AUTO_INCREMENT,
       name                  VARCHAR(255),
@@ -84,7 +78,7 @@ data:
       secret                VARCHAR(255),
       PRIMARY KEY (id)
     ) Engine=InnoDB CHARACTER SET 'latin1';
-    CREATE UNIQUE INDEX namealgoindex ON tsigkeys(name, algorithm);
+    CREATE UNIQUE INDEX IF NOT EXISTS namealgoindex ON tsigkeys(name, algorithm);
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -125,34 +119,36 @@ spec:
               mountPath: /schema
       containers:
         - name: pdns-auth
-          image: powerdns/pdns-auth-49:4.9.4
+          image: pschiffe/pdns-mysql:4.8
           env:
-            - name: PDNS_AUTH_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: powerdns-secrets
-                  key: PDNS_API_KEY
-            - name: MYSQL_ROOT_PASSWORD
+            - name: PDNS_gmysql_host
+              value: powerdns-mariadb
+            - name: PDNS_gmysql_port
+              value: "3306"
+            - name: PDNS_gmysql_user
+              value: root
+            - name: PDNS_gmysql_password
               valueFrom:
                 secretKeyRef:
                   name: powerdns-secrets
                   key: MYSQL_ROOT_PASSWORD
-          args:
-            - --launch=gmysql
-            - --gmysql-host=powerdns-mariadb
-            - --gmysql-port=3306
-            - --gmysql-user=root
-            - --gmysql-password=$(MYSQL_ROOT_PASSWORD)
-            - --gmysql-dbname=powerdns
-            - --api=yes
-            - --api-key=$(PDNS_AUTH_API_KEY)
-            - --webserver=yes
-            - --webserver-address=0.0.0.0
-            - --webserver-port=8081
-            - --webserver-allow-from=0.0.0.0/0
-            - --local-address=0.0.0.0
-            - --local-port=53
-            - --default-soa-content=ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600
+            - name: PDNS_gmysql_dbname
+              value: powerdns
+            - name: PDNS_api
+              value: "yes"
+            - name: PDNS_api_key
+              valueFrom:
+                secretKeyRef:
+                  name: powerdns-secrets
+                  key: PDNS_API_KEY
+            - name: PDNS_webserver
+              value: "yes"
+            - name: PDNS_webserver_address
+              value: "0.0.0.0"
+            - name: PDNS_webserver_allow_from
+              value: "0.0.0.0/0"
+            - name: PDNS_default_soa_content
+              value: "ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600"
           ports:
             - containerPort: 53
               name: dns-udp
@@ -165,7 +161,7 @@ spec:
           readinessProbe:
             tcpSocket:
               port: 8081
-            initialDelaySeconds: 10
+            initialDelaySeconds: 20
             periodSeconds: 10
           resources:
             requests:
