@@ -9,8 +9,10 @@ data:
     local-port=53
     allow-from=0.0.0.0/0,::/0
     dnssec=process-no-validate
-    forward-zones=home.lab=pdns-auth.powerdns.svc.cluster.local:53,homelab=pdns-auth.powerdns.svc.cluster.local:53
+    forward-zones=home.lab=10.43.53.53:53,homelab=10.43.53.53:53
     forward-zones-recurse=.=1.1.1.1;1.0.0.1;9.9.9.9
+    # Allow forwarding to internal cluster/service IPs (homelab).
+    dont-query=127.0.0.0/8, ::1/128
     webserver=yes
     webserver-address=0.0.0.0
     webserver-port=8082
