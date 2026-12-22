@@ -66,7 +66,8 @@ jobs:
           for kind in SCENARIOS PARSERS; do
             nix run nixpkgs#yq-go -- eval ".spec.values.agent.env[] | select(.name == \"$kind\") | .value" \
               kubernetes/infrastructure/security/helmrelease.yaml \
-              | tr ',' '\n' \
+              | tr ', ' '\n' \
+              | sed '/^$/d' \
               | while read -r item; do
                   [ -z "$item" ] && continue
                   grep -q "\"$item\"" "$RUNNER_TEMP/hub-index.json" \
