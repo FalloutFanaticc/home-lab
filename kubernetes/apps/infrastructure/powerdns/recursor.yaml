@@ -15,7 +15,6 @@ data:
     webserver-address=0.0.0.0
     webserver-port=8082
     webserver-allow-from=0.0.0.0/0
-    api-key-file=/etc/pdns/api-key
     loglevel=4
     quiet=no
 ---
@@ -63,9 +62,6 @@ spec:
             - name: config
               mountPath: /etc/pdns/recursor.conf
               subPath: recursor.conf
-            - name: apikey
-              mountPath: /etc/pdns/api-key
-              subPath: PDNS_API_KEY
           readinessProbe:
             tcpSocket:
               port: 53
@@ -91,6 +87,3 @@ spec:
         - name: config
           configMap:
             name: pdns-recursor-config
-        - name: apikey
-          secret:
-            secretName: powerdns-secrets
