@@ -8,6 +8,9 @@ metadata:
   namespace: media
   labels:
     app.kubernetes.io/name: jellyfin
+  annotations:
+    # RKE2 Traefik's CRD provider filters on ingressClass=traefik.
+    kubernetes.io/ingress.class: traefik
 spec:
   entryPoints:
     - websecure
