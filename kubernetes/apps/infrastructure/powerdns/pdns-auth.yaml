@@ -124,7 +124,7 @@ spec:
           args:
             - |
               printf 'launch=gmysql\ngmysql-host=powerdns-mariadb\ngmysql-port=3306\ngmysql-user=root\ngmysql-password=%s\ngmysql-dbname=powerdns\ngmysql-dnssec=yes\napi=yes\napi-key=%s\nwebserver=yes\nwebserver-address=0.0.0.0\nwebserver-port=8081\nwebserver-allow-from=0.0.0.0/0\nlocal-address=0.0.0.0\nlocal-port=53\ndefault-soa-content=ns1.home.lab. admin.home.lab. 0 10800 3600 604800 3600\n' "$MYSQL_ROOT_PASSWORD" "$PDNS_AUTH_API_KEY" > /tmp/pdns.conf
-              exec pdns_server --config-dir=/tmp --config-name=pdns
+              exec pdns_server --config-dir=/tmp
           env:
             - name: PDNS_AUTH_API_KEY
               valueFrom:
