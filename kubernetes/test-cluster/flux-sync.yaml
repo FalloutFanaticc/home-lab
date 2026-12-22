@@ -170,24 +170,24 @@ spec:
           value: {}
         - op: replace
           path: /spec/routes/0/match
-          value: 'Host(`vault.home.lab`) && (PathPrefix(`/identity/`) || PathPrefix(`/api/accounts/`) || PathPrefix(`/admin`))'
+          value: '(Host(`vault.home.lab`) || Host(`vault.fanaticc.duckdns.org`)) && (PathPrefix(`/identity/`) || PathPrefix(`/api/accounts/`) || PathPrefix(`/admin`))'
         - op: replace
           path: /spec/routes/1/match
-          value: 'Host(`vault.home.lab`)'
+          value: 'Host(`vault.home.lab`) || Host(`vault.fanaticc.duckdns.org`)'
     - target:
         kind: IngressRoute
         name: vaultwarden-http-redirect
       patch: |-
         - op: replace
           path: /spec/routes/0/match
-          value: 'Host(`vault.home.lab`)'
+          value: 'Host(`vault.home.lab`) || Host(`vault.fanaticc.duckdns.org`)'
     - target:
         kind: Deployment
         name: vaultwarden
       patch: |-
         - op: replace
           path: /spec/template/spec/containers/0/env/0/value
-          value: https://vault.home.lab
+          value: https://vault.fanaticc.duckdns.org
     - target:
         kind: IngressRoute
       patch: |-
