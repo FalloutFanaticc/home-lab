@@ -1,11 +1,10 @@
-# INSTALLED 2026-12-13 on all three nodes at
-# /etc/pve/nodes/<nodename>/host.fw (node-local, NOT replicated — install
-# per node). Companion: cluster.fw in this directory (replicated master
-# switch + policies at /etc/pve/firewall/cluster.fw). PVE 9.3 notes:
-# host.fw [OPTIONS] accepts enable/log levels only (policy_in/out are
-# cluster-level options in cluster.fw); datacenter.cfg has no firewall key.
-# Cluster nodes: grayson 192.168.0.28, pve 192.168.0.35, steamdeck 192.168.0.74.
-# K8s nodes: control .66, worker .67, server3 .68 (VM 124, etcd member).
+# DRAFT — NOT APPLIED. Shared cluster host firewall for pve + grayson + steamdeck.
+# Target: /etc/pve/firewall/host.fw (pmxcfs-replicated, same on all nodes)
+# Enablement also requires `firewall: 1` in datacenter.cfg — see README.md
+# in this directory for the activation order and rollback procedure.
+# Cluster nodes (2026-12-13): grayson 192.168.0.28, pve 192.168.0.35,
+# steamdeck 192.168.0.74. K8s nodes: control .66, worker .67,
+# server3 .68 (VM 124 on steamdeck, third etcd member).
 [OPTIONS]
 enable: 1
 
@@ -99,3 +98,36 @@ IN ACCEPT -source 192.168.0.68 -p tcp -dport 32766:32767 -log nolog
 IN ACCEPT -source 192.168.0.66 -p udp -dport 32766:32767 -log nolog
 IN ACCEPT -source 192.168.0.67 -p udp -dport 32766:32767 -log nolog
 IN ACCEPT -source 192.168.0.68 -p udp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 8006 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 6443 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 10250 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 2379:2380 -log nolog
+IN ACCEPT -source 192.168.0.80 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.81 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.82 -p udp -dport 8472 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.80 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.81 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.82 -p udp -dport 111 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.80 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.81 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.82 -p udp -dport 2049 -log nolog
+IN ACCEPT -source 192.168.0.80 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.81 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.82 -p tcp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.80 -p udp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.81 -p udp -dport 32766:32767 -log nolog
+IN ACCEPT -source 192.168.0.82 -p udp -dport 32766:32767 -log nolog
