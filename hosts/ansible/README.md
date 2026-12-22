@@ -28,6 +28,10 @@ hosts/ansible/
 │   └── nmconnection.j2             # static NetworkManager keyfile (PVE-side disk surgery)
 └── roles/
     ├── cockpit/                    # RHEL web console; 9090/tcp restricted to the management LAN
+    #                               # LAN names (Pi-hole, out of band): cockpit1.home.lab → .80,
+    #                               # cockpit2.home.lab → .81, cockpit3.home.lab → .82;
+    #                               # cockpit.home.lab aliases .80. Open https://<name>:9090
+    #                               # and accept Cockpit's per-host self-signed certificate.
     ├── common/                     # baseline packages, timezone, journald limits, qemu-guest-agent, sudo group
     ├── drift-check/                # read-only PVE drift reports (never modifies a host)
     ├── firewalld/                  # RKE2 node ports, peer-only etcd, pod/service trusted sources
