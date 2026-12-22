@@ -21,6 +21,7 @@ data:
     webserver-allow-from=0.0.0.0/0
     loglevel=4
     quiet=no
+    lua-dns-script=/etc/pdns/adblock.lua
   hosts.home.lab: |
     192.168.0.80 home.lab
     192.168.0.80 cockpit.home.lab cockpit1.home.lab
@@ -33,6 +34,90 @@ data:
     192.168.0.80 qbittorrent.home.lab slskd.home.lab
     192.168.0.80 rancher.home.lab nextcloud.home.lab pdns.home.lab
     192.168.0.80 jellyfin.fanaticc.duckdns.org
+  adblock.lua: |
+    -- Simple adblocking for PowerDNS Recursor (gist: juhnny5/edeb7ce3c76201de4bb878aa0a7a6e3e)
+    adservers=newDS()
+
+    function preresolve(dq)
+      if(not adservers:check(dq.qname)) then
+        return false
+      end
+      if(dq.qtype == pdns.A) then
+        dq:addAnswer(dq.qtype, "0.0.0.0")
+      elseif(dq.qtype == pdns.AAAA) then
+        dq:addAnswer(dq.qtype, "::")
+      end
+      dq.rcode = pdns.NOERROR
+      return true
+    end
+
+    local ok, blocklist = pcall(dofile, "/block/blocklist.lua")
+    if ok and type(blocklist) == "table" then
+      adservers:add(blocklist)
+      pdnslog("adblock: loaded blocklist")
+    else
+      pdnslog("adblock: no blocklist loaded (starting without adblock)")
+    end
+  build-blocklist.py: |
+    import json, re, sys, urllib.request
+
+    # Source: Mozilla Focus disconnect-advertising list (from the gist recipe)
+    url = "https://raw.githubusercontent.com/mozilla-services/shavar-prod-lists/master/disconnect-blacklist.json"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent":"pdns-adblock/1.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    except Exception as e:
+        print("failed to download blocklist:", e)
+        # write empty list so recursor still starts
+        open("/block/blocklist.lua","w").write("return{}\n")
+        sys.exit(0)
+
+    domains = set()
+    # disconnect format: categories -> Advertising/Analytics/... -> list of {entity: {props..., <domain>: [subdomains]}} 
+    categories = data.get("categories", {})
+    for cat_name, entries in categories.items():
+        # block Advertising and optionally others; be conservative
+        if cat_name not in ("Advertising", "Analytics", "Social", "Content", "FingerprintingInvasive", "FingerprintingGeneral", "Cryptomining"):
+            continue
+        for entry in entries:
+            for entity, props in entry.items():
+                for k, v in props.items():
+                    if k in ("properties","resources"): continue
+                    # k is often a domain
+                    if "." in k:
+                        domains.add(k.lower().strip("."))
+                    if isinstance(v, list):
+                        for d in v:
+                            if isinstance(d, str) and "." in d:
+                                domains.add(d.lower().strip("."))
+
+    # Fallback: also try simple format from focus/Lists disconnect-advertising.json
+    if not domains:
+        try:
+            url2 = "https://raw.githubusercontent.com/mozilla/focus/master/Lists/disconnect-advertising.json"
+            req = urllib.request.Request(url2, headers={"User-Agent":"pdns-adblock/1.0"})
+            data2 = json.loads(urllib.request.urlopen(req, timeout=30).read())
+            for item in data2:
+                trig = item.get("trigger",{}).get("url-filter","")
+                if trig:
+                    # extract domain
+                    m = re.search(r'([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})', trig.replace('\\.','.'))
+                    if m:
+                        domains.add(m.group(1).lower().strip("."))
+        except Exception as e:
+            print("fallback failed:", e)
+
+    # sanitize
+    clean = []
+    for d in sorted(domains):
+        if re.fullmatch(r"[a-z0-9.-]+", d) and not d.startswith(".") and ".." not in d:
+            clean.append(d)
+
+    with open("/block/blocklist.lua","w") as f:
+        f.write("return{")
+        f.write(",".join('"%s"' % d for d in clean))
+        f.write("}\n")
+    print(f"wrote {len(clean)} domains")
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -58,6 +143,15 @@ spec:
         - key: "node-role.kubernetes.io/master"
           operator: "Exists"
           effect: "NoSchedule"
+      initContainers:
+        - name: build-adblock
+          image: python:3.12-alpine
+          command: ["python3","/config/build-blocklist.py"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: blocklist
+              mountPath: /block
       containers:
         - name: recursor
           image: powerdns/pdns-recursor-49:4.9.4
@@ -81,22 +175,27 @@ spec:
             - name: config
               mountPath: /etc/pdns/hosts.home.lab
               subPath: hosts.home.lab
+            - name: config
+              mountPath: /etc/pdns/adblock.lua
+              subPath: adblock.lua
+            - name: blocklist
+              mountPath: /block
           readinessProbe:
             tcpSocket:
               port: 53
-            initialDelaySeconds: 5
+            initialDelaySeconds: 10
             periodSeconds: 10
           livenessProbe:
             tcpSocket:
               port: 53
-            initialDelaySeconds: 10
+            initialDelaySeconds: 20
             periodSeconds: 15
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 128Mi
             limits:
-              memory: 256Mi
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -106,3 +205,5 @@ spec:
         - name: config
           configMap:
             name: pdns-recursor-config
+        - name: blocklist
+          emptyDir: {}
