@@ -65,8 +65,15 @@ data:
         "apple.com","icloud.com","microsoft.com","live.com","office.com",
         "amazon.com","amazonaws.com","cloudflare.com","github.com","githubusercontent.com",
         "facebook.com","fbcdn.net","twitter.com","x.com",
-        "tiktok.com","tiktokcdn.com","tiktokcdn-us.com","tiktokv.com","tiktokv.us","tiktokv.eu","ibytedtos.com","byteoversea.com",
         "localhost.localdomain",
+    }
+
+    # Keep the whole TikTok/Bytedance ecosystem unblocked (app + CDN);
+    # matched as exact labels anywhere in the name.
+    ALLOW_LABELS = {
+        "tiktok","tiktokv","tiktokcdn","tiktokcdn-us","tiktokw",
+        "ttwstatic","ttlivecdn","ttdns3","muscdn","snssdk","isnssdk",
+        "pstatp","ibytedtos","byteoversea","bytedance","bytelb","byteimg","bytedns",
     }
 
     HOST_IPS = {"0.0.0.0", "127.0.0.1", "::", "::1", "0:0:0:0:0:0:0:1"}
@@ -103,6 +110,8 @@ data:
     clean = []
     for d in sorted(domains):
         if d in DENY:
+            continue
+        if set(d.split(".")) & ALLOW_LABELS:
             continue
         if re.fullmatch(r"[0-9.]+", d) or ":" in d:  # bare IPs
             continue
