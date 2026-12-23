@@ -1,0 +1,180 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkrr-config
+  namespace: media
+  labels:
+    app.kubernetes.io/name: checkrr
+    app.kubernetes.io/part-of: media
+data:
+  checkrr.yaml: |
+    lang: "en-us"
+    checkrr:
+      checkpath:
+        - "/media/tv"
+        - "/media/movies"
+        - "/media/music"
+      database: "/config/checkrr.db"
+      debug: false
+      cron: "@weekly"
+      ignorehidden: true
+      ffprobe: true
+      ignoreexts:
+        - .txt
+        - .nfo
+        - .nzb
+        - .url
+    logs:
+      stdout:
+        out: stdout
+        formatter: default
+    webserver:
+      port: 8585
+      tls: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: checkrr-config
+  namespace: media
+  labels:
+    app.kubernetes.io/name: checkrr
+    app.kubernetes.io/part-of: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkrr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: checkrr
+    app.kubernetes.io/part-of: media
+    app.kubernetes.io/component: automation
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: checkrr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: checkrr
+        app.kubernetes.io/part-of: media
+        app.kubernetes.io/component: automation
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: worker
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: checkrr
+          # SQLite DB lives on the local-path config PVC; media is mounted
+          # read-only so checkrr can never modify the library.
+          image: docker.io/aetaric/checkrr@sha256:a2cbd2dfc908fb5620ef1f31e7a99cf9cc706efb1df5fb85e62a33c5d6efcbe3
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/checkrr.yaml
+          ports:
+            - name: http
+              containerPort: 8585
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: http
+            failureThreshold: 60
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 1
+              memory: 1Gi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: config-file
+              mountPath: /etc/checkrr.yaml
+              subPath: checkrr.yaml
+              readOnly: true
+            - name: media
+              mountPath: /media/tv
+              subPath: tv
+              readOnly: true
+            - name: media
+              mountPath: /media/movies
+              subPath: movies
+              readOnly: true
+            - name: media
+              mountPath: /media/music
+              subPath: music
+              readOnly: true
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: checkrr-config
+        - name: config-file
+          configMap:
+            name: checkrr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkrr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: checkrr
+    app.kubernetes.io/part-of: media
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: checkrr
+  ports:
+    - name: http
+      port: 8585
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: checkrr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: checkrr
+    app.kubernetes.io/part-of: media
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`checkrr.home.lab`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: authentik-forwardauth
+      services:
+        - name: checkrr
+          port: 8585
+          passHostHeader: true

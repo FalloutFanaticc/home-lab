@@ -257,6 +257,82 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
+  name: navidrome-lan-tls
+  namespace: media
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`navidrome.home.lab`) || Host(`navidrome.homelab`)
+      services:
+        - name: navidrome
+          port: 4533
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: cleanuparr-lan-tls
+  namespace: media
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`cleanuparr.home.lab`) || Host(`cleanuparr.homelab`)
+      services:
+        - name: cleanuparr
+          port: 11011
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: checkrr-lan-tls
+  namespace: media
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`checkrr.home.lab`) || Host(`checkrr.homelab`)
+      services:
+        - name: checkrr
+          port: 8585
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: muxarr-lan-tls
+  namespace: media
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`muxarr.home.lab`) || Host(`muxarr.homelab`)
+      services:
+        - name: muxarr
+          port: 8183
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
   name: homepage-lan-tls
   namespace: homepage
   annotations:

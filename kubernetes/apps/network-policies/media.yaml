@@ -57,6 +57,14 @@ spec:
           port: 8266
         - protocol: TCP
           port: 8191
+        - protocol: TCP
+          port: 4533
+        - protocol: TCP
+          port: 11011
+        - protocol: TCP
+          port: 8585
+        - protocol: TCP
+          port: 8183
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -146,6 +154,8 @@ spec:
           port: 8686
         - protocol: TCP
           port: 8265
+        - protocol: TCP
+          port: 4533
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

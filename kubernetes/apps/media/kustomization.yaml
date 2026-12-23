@@ -12,3 +12,7 @@ resources:
   - seerr
   - jellyfin
   - tdarr
+  - navidrome
+  - cleanuparr
+  - checkrr
+  - muxarr

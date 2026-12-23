@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: muxarr-config
+  namespace: media
+  labels:
+    app.kubernetes.io/name: muxarr
+    app.kubernetes.io/part-of: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: muxarr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: muxarr
+    app.kubernetes.io/part-of: media
+    app.kubernetes.io/component: automation
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: muxarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: muxarr
+        app.kubernetes.io/part-of: media
+        app.kubernetes.io/component: automation
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: worker
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: muxarr
+          # Remuxes audio/subtitle tracks (mkvmerge/ffmpeg stream copy);
+          # SQLite config on local-path, media library on NFS (rw — muxarr
+          # replaces files in place).
+          image: ghcr.io/kirovair/muxarr@sha256:1700ddd1a16f57b3d9129a2879f8620db14ada101d3f56fc53dc8633f8663326
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: America/Los_Angeles
+          ports:
+            - name: http
+              containerPort: 8183
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 60
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 2
+              memory: 2Gi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /media
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: muxarr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: muxarr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: muxarr
+    app.kubernetes.io/part-of: media
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: muxarr
+  ports:
+    - name: http
+      port: 8183
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: muxarr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: muxarr
+    app.kubernetes.io/part-of: media
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`muxarr.home.lab`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: authentik-forwardauth
+      services:
+        - name: muxarr
+          port: 8183
+          passHostHeader: true
