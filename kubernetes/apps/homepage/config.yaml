@@ -66,6 +66,11 @@ data:
             href: https://nextcloud.home.lab
             description: Files & sync
             siteMonitor: http://nextcloud.nextcloud.svc.cluster.local/status.php
+            widget:
+              type: nextcloud
+              url: http://nextcloud.nextcloud.svc.cluster.local
+              username: "{{HOMEPAGE_VAR_NEXTCLOUD_USER}}"
+              password: "{{HOMEPAGE_VAR_NEXTCLOUD_PASSWORD}}"
         - Cockpit (control):
             icon: si-redhat
             href: https://192.168.0.80:9090

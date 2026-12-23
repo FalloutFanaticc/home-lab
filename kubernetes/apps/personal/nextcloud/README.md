@@ -1,17 +1,51 @@
 # Nextcloud
 
-**Definition:** [Nextcloud](https://nextcloud.com) is a self-hosted file sync/collaboration server.
-**Use:** personal file sync and web UI, deployed on the RKE2 test cluster.
+**Purpose:** the homelab Nextcloud, migrated from the old `alpine-nextcloud`
+LXC (CT 105 on pve) into RKE2. The old container is kept stopped as rollback.
 
-## Status
+## Components
 
-- Fresh deployment on RKE2 (namespace `nextcloud`), separate from the existing Alpine LXC Nextcloud at `192.168.0.3` (CT 105 on pve). No data migration performed.
-- Image: `nextcloud:30-apache` (pinned to major). Storage: `local-path` PVC `nextcloud-data` (20Gi). Default SQLite DB (simple, single-node).
-- Traefik IngressRoute: `https://nextcloud.home.lab` and `https://nextcloud.fanaticc.duckdns.org` (TLS handled by cluster wildcard / default).
-- Admin credentials are SOPS-encrypted in `secret.yaml` (never in plaintext). To retrieve (with the age key): `sops --decrypt kubernetes/apps/personal/nextcloud/secret.yaml`.
+- `nextcloud` Deployment (`nextcloud:33.0.12-apache`), app code + `config/` on the
+  `nextcloud-data` local-path PVC (`/var/www/html`).
+- Data directory on the **3TB drive** (`/mnt/media/nextcloud` on pve,
+  `192.168.0.35`) via a static NFS PV/PVC (`data-nfs.yaml`, NFSv3), mounted at
+  `/data` with `NEXTCLOUD_DATA_DIR=/data`.
+- `nextcloud-mariadb` Deployment + Service (database imported from CT 105’s
+  MySQL).
+- Web UI: `https://nextcloud.home.lab`, `https://nextcloud.homelab`,
+  `https://nextcloud.fanaticc.duckdns.org`.
 
-## Notes / next steps
+## Migration notes (from CT 105)
 
-- Migrate data from CT 105 (`192.168.0.3`) if/when desired; keep CT 105 running until verified.
-- For production use, consider Postgres + Redis + cron sidecar and external storage mounts.
-- The `OVERWRITE*` settings assume `nextcloud.home.lab`; adjust if the canonical URL changes.
+- Old instance: Nextcloud 33.0.7.1, MySQL, data at `/mnt/media/nextcloud`.
+- DB dumped from CT 105 with `mysqldump --single-transaction --routines` and
+  imported into `nextcloud-mariadb` (128 tables, users preserved).
+- `config.php` was taken from CT 105 and adjusted: `datadirectory=/data`,
+  `dbhost=nextcloud-mariadb`, `trusted_domains`, `trusted_proxies`,
+  `apps_paths`, redis/memcache removed.
+- The data was **not moved**: it stays on the 3TB drive. Only ownership was
+  changed (`chown -R 33:33`) because the old container wrote as uid 103/gid 82
+  and the new image runs as www-data (33).
+- The app code directory was re-seeded from the 33 image (the old code was
+  v30) and `occ upgrade` completed.
+
+## NFS export (pve host)
+
+`/etc/exports` on `192.168.0.35`:
+
+```
+/mnt/media/nextcloud 192.168.0.80(rw,sync,no_subtree_check,all_squash,anonuid=33,anongid=33) 192.168.0.81(...) 192.168.0.82(...)
+```
+
+NFSv3 is required: the NFSv4 pseudo-root is the `/mnt/media/kubernetes`
+export (`fsid=0`), so `/mnt/media/nextcloud` is only reachable over v3.
+
+## Secrets
+
+SOPS-encrypted in `secret.yaml` (`NEXTCLOUD_DB_PASSWORD`,
+`MYSQL_ROOT_PASSWORD`, ...). Never commit plaintext.
+
+## Rollback
+
+Old CT 105 still holds its own Nextcloud + DB; start it on pve
+(`pct start 105`) if the cluster instance must be abandoned.
