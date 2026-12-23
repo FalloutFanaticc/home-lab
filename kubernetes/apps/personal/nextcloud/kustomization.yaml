@@ -3,6 +3,8 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - pvc.yaml
+  - data-nfs.yaml
+  - mariadb.yaml
   - secret.yaml
   - deployment.yaml
   - service.yaml

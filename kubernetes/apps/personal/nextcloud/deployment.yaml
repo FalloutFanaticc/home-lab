@@ -17,11 +17,13 @@ spec:
     spec:
       containers:
         - name: nextcloud
-          image: nextcloud:30-apache
+          image: nextcloud:33.0.12-apache
           ports:
             - containerPort: 80
               name: http
           env:
+            - name: NEXTCLOUD_DATA_DIR
+              value: /data
             - name: NEXTCLOUD_ADMIN_USER
               valueFrom:
                 secretKeyRef:
@@ -46,6 +48,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/www/html
+            - name: data-nfs
+              mountPath: /data
           readinessProbe:
             httpGet:
               path: /status.php
@@ -76,3 +80,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: nextcloud-data
+        - name: data-nfs
+          persistentVolumeClaim:
+            claimName: nextcloud-data-nfs
