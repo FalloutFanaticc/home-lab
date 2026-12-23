@@ -48,4 +48,6 @@ SOPS-encrypted in `secret.yaml` (`NEXTCLOUD_DB_PASSWORD`,
 ## Rollback
 
 Old CT 105 still holds its own Nextcloud + DB; start it on pve
-(`pct start 105`) if the cluster instance must be abandoned.
+(`pct start 105`) if the cluster instance must be abandoned. Note the data
+directory was `chown`ed to `33:33` for the new image; the old container runs
+as uid 103, so `chown -R 103:82 /mnt/media/nextcloud` is needed first.
