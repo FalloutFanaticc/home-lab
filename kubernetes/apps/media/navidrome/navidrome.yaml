@@ -51,8 +51,9 @@ spec:
             - name: ND_MUSICFOLDER
               value: /music
             # Only applied on first run (creates the admin user); rotate in
-            # the Navidrome UI afterwards if desired.
-            - name: ND_DEV_AUTOCREATEADMINPASSWORD
+            # the Navidrome UI afterwards if desired. Note the env name:
+            # viper maps the config key devautocreateadminpassword 1:1.
+            - name: ND_DEVAUTOCREATEADMINPASSWORD
               valueFrom:
                 secretKeyRef:
                   name: navidrome-secrets
