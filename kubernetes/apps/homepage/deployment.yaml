@@ -55,7 +55,11 @@ spec:
                 fieldRef:
                   fieldPath: status.podIP
             - name: HOMEPAGE_ALLOWED_HOSTS
-              value: "$(MY_POD_IP):3000,homepage.homelab,homepage.home.lab,192.168.0.66:30005,192.168.0.67:30005,192.168.0.68:30005"
+              value: "$(MY_POD_IP):3000,homepage.homelab,homepage.home.lab,192.168.0.80:30005,192.168.0.81:30005,192.168.0.82:30005"
+            # Several services only serve HTTPS with the self-signed LAN
+            # cert (Proxmox, Cockpit, Rancher); keep their status checks green.
+            - name: NODE_TLS_REJECT_UNAUTHORIZED
+              value: "0"
           envFrom:
             - secretRef:
                 name: homepage-secrets

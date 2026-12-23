@@ -61,7 +61,7 @@ data:
             icon: vaultwarden.png
             href: https://vault.home.lab
             description: Password manager
-            ping: https://vault.home.lab
+            ping: http://vaultwarden.vaultwarden.svc.cluster.local:80/alive
         - Cockpit (control):
             icon: fedora.png
             href: https://192.168.0.80:9090
@@ -83,7 +83,7 @@ data:
             icon: jellyfin.png
             href: https://jellyfin.home.lab
             description: Media server
-            ping: https://jellyfin.home.lab/health
+            ping: http://jellyfin.media.svc.cluster.local:8096/health
             widget:
               type: jellyfin
               url: http://jellyfin.media.svc.cluster.local:8096
@@ -93,7 +93,7 @@ data:
             icon: radarr.png
             href: https://radarr.home.lab
             description: Movies
-            ping: https://radarr.home.lab/ping
+            ping: http://radarr.media.svc.cluster.local:7878/ping
             widget:
               type: radarr
               url: http://radarr.media.svc.cluster.local:7878
@@ -102,7 +102,7 @@ data:
             icon: sonarr.png
             href: https://sonarr.home.lab
             description: TV shows
-            ping: https://sonarr.home.lab/ping
+            ping: http://sonarr.media.svc.cluster.local:8989/ping
             widget:
               type: sonarr
               url: http://sonarr.media.svc.cluster.local:8989
@@ -111,7 +111,7 @@ data:
             icon: prowlarr.png
             href: https://prowlarr.home.lab
             description: Indexers
-            ping: https://prowlarr.home.lab/ping
+            ping: http://prowlarr.media.svc.cluster.local:9696/ping
             widget:
               type: prowlarr
               url: http://prowlarr.media.svc.cluster.local:9696
@@ -120,7 +120,7 @@ data:
             icon: lidarr.png
             href: https://lidarr.home.lab
             description: Music
-            ping: https://lidarr.home.lab/ping
+            ping: http://lidarr.media.svc.cluster.local:8686/ping
             widget:
               type: lidarr
               url: http://lidarr.media.svc.cluster.local:8686
@@ -129,36 +129,36 @@ data:
             icon: seerr.png
             href: https://seerr.home.lab
             description: Media requests
-            ping: https://seerr.home.lab/api/v1/status
+            ping: http://seerr.media.svc.cluster.local:5055/api/v1/status
         - Tdarr:
             icon: tdarr.png
             href: https://tdarr.home.lab
             description: Transcoding
-            ping: https://tdarr.home.lab
+            ping: http://tdarr.media.svc.cluster.local:8265
 
     - Downloads:
         - qBittorrent:
             icon: qbittorrent.png
             href: https://qbittorrent.home.lab
             description: Torrents
-            ping: https://qbittorrent.home.lab
+            ping: http://qbittorrent.downloaders.svc.cluster.local:8080
         - slskd:
             icon: slskd.png
             href: https://slskd.home.lab
             description: Soulseek
-            ping: https://slskd.home.lab
+            ping: http://slskd.downloaders.svc.cluster.local:5030
 
     - Monitoring:
         - Grafana:
             icon: grafana.png
             href: https://grafana.home.lab
             description: Dashboards
-            ping: https://grafana.home.lab
+            ping: http://grafana.monitoring.svc.cluster.local:3000/api/health
         - Prometheus:
             icon: prometheus.png
             href: https://prometheus.home.lab
             description: Metrics
-            ping: https://prometheus.home.lab
+            ping: http://prometheus.monitoring.svc.cluster.local:9090/-/ready
             widget:
               type: prometheus
               url: http://prometheus.monitoring.svc.cluster.local:9090
@@ -166,18 +166,14 @@ data:
             icon: loki.png
             href: https://loki.home.lab
             description: Logs
-            ping: https://loki.home.lab
+            ping: http://loki.monitoring.svc.cluster.local:3100/ready
 
     - Network:
-        - Pi-hole:
-            icon: pi-hole.png
-            href: http://192.168.0.42/admin
-            description: DNS
-            ping: http://192.168.0.42
-            widget:
-              type: pihole
-              url: http://192.168.0.42
-              version: 6
+        - Technitium:
+            icon: technitium.png
+            href: https://technitium.home.lab
+            description: DNS + adblocking
+            ping: http://technitium.technitium.svc.cluster.local:5380/api/dnsClient/healthCheck
         - SearXNG:
             icon: searxng.png
             href: http://192.168.0.7:8888
