@@ -171,6 +171,11 @@ data:
             href: https://speedtest.home.lab
             description: Internet speed tests
             siteMonitor: http://speedtest-tracker.speedtest-tracker.svc.cluster.local/
+            widget:
+              type: speedtest
+              url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local
+              key: "{{HOMEPAGE_VAR_SPEEDTEST_KEY}}"
+              version: 2
 
     - Network:
         - Technitium:
