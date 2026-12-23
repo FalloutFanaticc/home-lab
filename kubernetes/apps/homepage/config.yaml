@@ -158,6 +158,10 @@ data:
             href: https://qbittorrent.home.lab
             description: Torrents
             siteMonitor: http://qbittorrent.downloaders.svc.cluster.local:8080
+            widget:
+              type: qbittorrent
+              url: http://qbittorrent.downloaders.svc.cluster.local:8080
+              key: "{{HOMEPAGE_VAR_QBITTORRENT_KEY}}"
         - slskd:
             icon: slskd.png
             href: https://slskd.home.lab
