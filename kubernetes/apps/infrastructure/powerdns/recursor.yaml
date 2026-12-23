@@ -30,6 +30,8 @@ data:
       if(not adservers:check(dq.qname)) then
         return false
       end
+      -- Marker line for Loki/Grafana stats: adblock-blocked <qname> qtype=<n>
+      pdnslog("adblock-blocked " .. dq.qname:toString() .. " qtype=" .. dq.qtype)
       if(dq.qtype == pdns.A) then
         dq:addAnswer(dq.qtype, "0.0.0.0")
       elseif(dq.qtype == pdns.AAAA) then
@@ -52,7 +54,7 @@ data:
     # Source: Mozilla Disconnect blocklist (used by Firefox Focus / tracking protection)
     # Format: categories -> list of {EntityName: {"https://domain/": ["domain", ...]}}
     URL = "https://raw.githubusercontent.com/mozilla-services/shavar-prod-lists/master/disconnect-blacklist.json"
-    BLOCK_CATEGORIES = {"Advertising", "Analytics", "Social", "FingerprintingInvasive", "FingerprintingGeneral", "Cryptomining"}
+    BLOCK_CATEGORIES = {"Advertising", "Analytics", "FingerprintingInvasive", "FingerprintingGeneral", "Cryptomining"}
 
     # Never block these (safety net against overblocking)
     DENY = {
@@ -60,6 +62,7 @@ data:
         "apple.com","icloud.com","microsoft.com","live.com","office.com",
         "amazon.com","amazonaws.com","cloudflare.com","github.com","githubusercontent.com",
         "facebook.com","fbcdn.net","twitter.com","x.com",
+        "tiktok.com","tiktokcdn.com","tiktokcdn-us.com","tiktokv.com","tiktokv.us","tiktokv.eu","ibytedtos.com","byteoversea.com",
     }
 
     domains = set()
