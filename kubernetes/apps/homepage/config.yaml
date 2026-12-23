@@ -61,18 +61,28 @@ data:
             href: https://vault.home.lab
             description: Password manager
             siteMonitor: http://vaultwarden.vaultwarden.svc.cluster.local:80/alive
+        - Nextcloud:
+            icon: nextcloud.png
+            href: https://nextcloud.home.lab
+            description: Files & sync
+            siteMonitor: http://nextcloud.nextcloud.svc.cluster.local/status.php
+            widget:
+              type: nextcloud
+              url: http://nextcloud.nextcloud.svc.cluster.local
+              username: "{{HOMEPAGE_VAR_NEXTCLOUD_USER}}"
+              password: "{{HOMEPAGE_VAR_NEXTCLOUD_PASSWORD}}"
         - Cockpit (control):
-            icon: fedora.png
+            icon: si-redhat
             href: https://192.168.0.80:9090
             description: Node console - control
             siteMonitor: https://192.168.0.80:9090
         - Cockpit (worker):
-            icon: fedora.png
+            icon: si-redhat
             href: https://192.168.0.81:9090
             description: Node console - worker
             siteMonitor: https://192.168.0.81:9090
         - Cockpit (server3):
-            icon: fedora.png
+            icon: si-redhat
             href: https://192.168.0.82:9090
             description: Node console - server3
             siteMonitor: https://192.168.0.82:9090
@@ -129,11 +139,18 @@ data:
             href: https://seerr.home.lab
             description: Media requests
             siteMonitor: http://seerr.media.svc.cluster.local:5055/api/v1/status
+            widget:
+              type: seerr
+              url: http://seerr.media.svc.cluster.local:5055
+              key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
         - Tdarr:
             icon: tdarr.png
             href: https://tdarr.home.lab
             description: Transcoding
             siteMonitor: http://tdarr.media.svc.cluster.local:8265
+            widget:
+              type: tdarr
+              url: http://tdarr.media.svc.cluster.local:8265
 
     - Downloads:
         - qBittorrent:
@@ -153,6 +170,12 @@ data:
             href: https://grafana.home.lab
             description: Dashboards
             siteMonitor: http://grafana.monitoring.svc.cluster.local:3000/api/health
+            widget:
+              type: grafana
+              version: 2
+              url: http://grafana.monitoring.svc.cluster.local:3000
+              username: "{{HOMEPAGE_VAR_GRAFANA_USER}}"
+              password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"
         - Prometheus:
             icon: prometheus.png
             href: https://prometheus.home.lab
@@ -183,6 +206,10 @@ data:
             href: https://technitium.home.lab
             description: DNS + adblocking
             siteMonitor: http://technitium.technitium.svc.cluster.local:5380/api/dnsClient/healthCheck
+            widget:
+              type: technitium
+              url: http://technitium.technitium.svc.cluster.local:5380
+              key: "{{HOMEPAGE_VAR_TECHNITIUM_KEY}}"
         - SearXNG:
             icon: searxng.png
             href: http://192.168.0.7:8888
