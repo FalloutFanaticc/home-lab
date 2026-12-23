@@ -12,7 +12,7 @@
 > returns the Jellyfin page. LAN names (`*.home.lab`) use a separate
 > self-signed wildcard cert (see `kubernetes/test-cluster/lan-tls/`).
 
-The intentionally public services are Jellyfin at `jellyfin.fanaticc.duckdns.org` and Authentik (SSO/admin UI) at `authentik.fanaticc.duckdns.org`. Everything else is LAN/cluster-internal.
+The intentionally public services are Jellyfin at `jellyfin.fanaticc.duckdns.org`, Navidrome at `navidrome.fanaticc.duckdns.org` (added 2026-12-23; wildcard DNS + TLSStore cert, no SOPS/SSO gate — see `apps/media/navidrome/README.md`), and Authentik (SSO/admin UI) at `authentik.fanaticc.duckdns.org`. Everything else is LAN/cluster-internal.
 
 ## Path (Internet client) — post-migration (2026-12-13)
 

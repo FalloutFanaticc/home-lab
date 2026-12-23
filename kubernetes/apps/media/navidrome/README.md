@@ -9,7 +9,11 @@ Added to the media stack 2026-12-23.
 
 | App | Image (pinned) | Service / DNS | Config PVC |
 |---|---|---|---|
-| Navidrome | `docker.io/navidrome/navidrome@sha256:3df0fca…` (0.66.0) | `navidrome:4533`, `navidrome.home.lab` | `navidrome-config` (5Gi) |
+| Navidrome | `docker.io/navidrome/navidrome@sha256:3df0fca…` (0.66.0) | `navidrome:4533`, `navidrome.home.lab`, public: `navidrome.fanaticc.duckdns.org` | `navidrome-config` (5Gi) |
+
+## Public access (DuckDNS)
+
+`navidrome.fanaticc.duckdns.org` is forwarded like Jellyfin: the router sends WAN 80/443 to the cluster, Traefik serves the host on `websecure` with the default TLSStore wildcard cert (`*.fanaticc.duckdns.org`, cert-manager/DuckDNS DNS-01), and `navidrome-http-redirect` 307s plain HTTP to HTTPS. The public route uses crowdsec-bouncer + security-headers + rate-limit-general but **not** authentik-forwardauth (external Subsonic clients can't do browser SSO; Navidrome's own auth applies). The LAN route `navidrome.home.lab` keeps the SSO gate. See `docs/runbooks/public-edge.md`.
 
 ## Storage
 

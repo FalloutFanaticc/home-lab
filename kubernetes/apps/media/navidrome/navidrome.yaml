@@ -141,3 +141,61 @@ spec:
         - name: navidrome
           port: 4533
           passHostHeader: true
+---
+# Public (DuckDNS) twin of the LAN route above. Same split as Jellyfin:
+# a `tls:` block with a certResolver makes the route TLS-only and a
+# combined cert can never validate for home.lab (not a DuckDNS zone),
+# so the public hostname gets its own websecure IngressRoute. tls: {}
+# picks up the default TLSStore cert — the cert-manager-issued
+# *.fanaticc.duckdns.org wildcard (see docs/runbooks/public-edge.md).
+# No authentik-forwardauth here: external Subsonic clients (phone apps)
+# cannot complete a browser SSO flow; Navidrome's own auth applies.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: navidrome-tls
+  namespace: media
+  labels:
+    app.kubernetes.io/name: navidrome
+    app.kubernetes.io/part-of: media
+spec:
+  entryPoints:
+    - websecure
+  tls: {}
+  routes:
+    - kind: Rule
+      match: Host(`navidrome.fanaticc.duckdns.org`)
+      middlewares:
+        - name: crowdsec-bouncer
+        - name: security-headers
+        - name: rate-limit-general
+      services:
+        - name: navidrome
+          port: 4533
+          passHostHeader: true
+---
+# HTTP -> HTTPS redirect for the public hostname on `web` (router
+# forwards WAN 80+443 to the cluster). Priority 1000 beats the plain
+# LAN web route for this Host only; navidrome.home.lab stays plain
+# HTTP via the `navidrome` IngressRoute above.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: navidrome-http-redirect
+  namespace: media
+  labels:
+    app.kubernetes.io/name: navidrome
+    app.kubernetes.io/part-of: media
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`navidrome.fanaticc.duckdns.org`)
+      priority: 1000
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: navidrome
+          port: 4533
+          passHostHeader: true
