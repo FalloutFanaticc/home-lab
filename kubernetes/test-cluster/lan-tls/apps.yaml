@@ -127,7 +127,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: home-lab-wildcard
-  namespace: powerdns
+  namespace: technitium
 spec:
   secretName: home-lab-tls
   duration: 8760h
@@ -411,8 +411,8 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: pdns-lan-tls
-  namespace: powerdns
+  name: technitium-lan-tls
+  namespace: technitium
   annotations:
     kubernetes.io/ingress.class: traefik
 spec:
@@ -422,7 +422,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`pdns.home.lab`) || Host(`pdns.homelab`)
+      match: Host(`technitium.home.lab`) || Host(`technitium.homelab`)
       services:
-        - name: pdns-admin
-          port: 80
+        - name: technitium
+          port: 5380
