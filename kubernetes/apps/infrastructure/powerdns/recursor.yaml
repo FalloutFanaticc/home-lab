@@ -51,12 +51,12 @@ data:
   build-blocklist.py: |
     import re, urllib.request
 
-    # Sources: the same blocklists the Pi-hole (192.168.0.42) used.
-    # (hosts-format and plain-domain lists are both parsed)
+    # Sources: ads-only lists (hosts-format and Adblock Plus format are
+    # both parsed). Non-ad categories (trackers/social/malware) are not
+    # blocked.
     LISTS = [
-        "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-        "https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt",
-        "https://gist.githubusercontent.com/sidward35/cea28bedd0ec0b1bceec8c2b22c163c4/raw/2df7f061c8a2202b4e970bb6097573df21eb1e1b/hosts",
+        "https://easylist.to/easylist/easylist.txt",
+        "https://adaway.org/hosts.txt",
     ]
 
     # Never block these (safety net against overblocking)
@@ -82,17 +82,24 @@ data:
     def parse(text):
         out = set()
         for raw in text.splitlines():
-            line = raw.split("#", 1)[0].strip()
+            line = raw.strip()
             if not line or line[0] in "!;[":
                 continue
+            # Skip cosmetic/ABP rule forms ("site##.banner", "#@#", "#?#")
+            if "##" in line or "#@#" in line or "#?#" in line:
+                continue
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
             if line.startswith("||"):  # Adblock-style ||domain^
-                d = line[2:].split("^", 1)[0]
+                cand = [line[2:].split("^", 1)[0]]
             else:
                 parts = line.split()
-                d = parts[1] if len(parts) >= 2 and parts[0] in HOST_IPS else parts[0]
-            d = d.lower().strip(".")
-            if d and "." in d:
-                out.add(d)
+                cand = parts[1:] if parts[0] in HOST_IPS else parts[:1]
+            for d in cand:
+                d = d.lower().strip(".")
+                if d and "." in d:
+                    out.add(d)
         return out
 
 
@@ -199,11 +206,9 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 256Mi
+              memory: 128Mi
             limits:
-              # ~1.1 GiB RSS with the full Pi-hole list set (1.45M domains
-              # in the Lua SuffixMatchNode); peak load measured ~1.2 GiB.
-              memory: 1536Mi
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
