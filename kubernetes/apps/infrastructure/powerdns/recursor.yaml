@@ -49,12 +49,15 @@ data:
       pdnslog("adblock: no blocklist loaded (starting without adblock)")
     end
   build-blocklist.py: |
-    import json, re, sys, urllib.request
+    import re, urllib.request
 
-    # Source: Mozilla Disconnect blocklist (used by Firefox Focus / tracking protection)
-    # Format: categories -> list of {EntityName: {"https://domain/": ["domain", ...]}}
-    URL = "https://raw.githubusercontent.com/mozilla-services/shavar-prod-lists/master/disconnect-blacklist.json"
-    BLOCK_CATEGORIES = {"Advertising", "Analytics", "FingerprintingInvasive", "FingerprintingGeneral", "Cryptomining"}
+    # Sources: the same blocklists the Pi-hole (192.168.0.42) used.
+    # (hosts-format and plain-domain lists are both parsed)
+    LISTS = [
+        "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+        "https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt",
+        "https://gist.githubusercontent.com/sidward35/cea28bedd0ec0b1bceec8c2b22c163c4/raw/2df7f061c8a2202b4e970bb6097573df21eb1e1b/hosts",
+    ]
 
     # Never block these (safety net against overblocking)
     DENY = {
@@ -63,36 +66,46 @@ data:
         "amazon.com","amazonaws.com","cloudflare.com","github.com","githubusercontent.com",
         "facebook.com","fbcdn.net","twitter.com","x.com",
         "tiktok.com","tiktokcdn.com","tiktokcdn-us.com","tiktokv.com","tiktokv.us","tiktokv.eu","ibytedtos.com","byteoversea.com",
+        "localhost.localdomain",
     }
 
-    domains = set()
-    try:
-        req = urllib.request.Request(URL, headers={"User-Agent": "pdns-adblock/1.0"})
-        data = json.loads(urllib.request.urlopen(req, timeout=30).read())
-        categories = data.get("categories", {})
-        for cat_name, entries in categories.items():
-            if cat_name not in BLOCK_CATEGORIES:
+    HOST_IPS = {"0.0.0.0", "127.0.0.1", "::", "::1", "0:0:0:0:0:0:0:1"}
+
+
+    def parse(text):
+        out = set()
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if not line or line[0] in "!;[":
                 continue
-            for entry in entries:
-                if not isinstance(entry, dict):
-                    continue
-                for _entity, props in entry.items():
-                    if not isinstance(props, dict):
-                        continue
-                    for _url_key, domain_list in props.items():
-                        if not isinstance(domain_list, list):
-                            continue
-                        for d in domain_list:
-                            if isinstance(d, str) and "." in d:
-                                domains.add(d.lower().strip("."))
-    except Exception as e:
-        print("failed to download/parse blocklist:", e)
+            if line.startswith("||"):  # Adblock-style ||domain^
+                d = line[2:].split("^", 1)[0]
+            else:
+                parts = line.split()
+                d = parts[1] if len(parts) >= 2 and parts[0] in HOST_IPS else parts[0]
+            d = d.lower().strip(".")
+            if d and "." in d:
+                out.add(d)
+        return out
+
+
+    domains = set()
+    for url in LISTS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "pdns-adblock/1.0"})
+            text = urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "replace")
+            got = parse(text)
+            domains |= got
+            print(f"fetched {len(got)} domains from {url}")
+        except Exception as e:
+            print(f"failed to fetch {url}: {e}")
 
     clean = []
     for d in sorted(domains):
         if d in DENY:
             continue
-        # must look like a real domain, at least 2 labels
+        if re.fullmatch(r"[0-9.]+", d) or ":" in d:  # bare IPs
+            continue
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", d):
             continue
         labels = d.split(".")
@@ -104,7 +117,7 @@ data:
         f.write("return{")
         f.write(",".join('"%s"' % d for d in clean))
         f.write("}\n")
-    print(f"wrote {len(clean)} domains from {URL}")
+    print(f"wrote {len(clean)} domains")
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -177,9 +190,11 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              memory: 256Mi
             limits:
-              memory: 512Mi
+              # ~1.1 GiB RSS with the full Pi-hole list set (1.45M domains
+              # in the Lua SuffixMatchNode); peak load measured ~1.2 GiB.
+              memory: 1536Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

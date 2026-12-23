@@ -24,10 +24,20 @@ pdns-auth API after changing records or rebuilding the database.
 ## Adblocking
 
 The recursor loads `adblock.lua` (Lua DNS script, `preresolve`) with a domain
-set built at pod start by the `build-adblock` init container from the Mozilla
-Disconnect blocklist (`shavar-prod-lists`). Blocked names answer `0.0.0.0`
-(A) / `::` (AAAA). It fails open: if the list cannot be fetched, DNS still
-works with an empty blocklist.
+set built at pod start by the `build-adblock` init container from the same
+blocklists the Pi-hole (`192.168.0.42`) used:
+
+- StevenBlack hosts
+- Pi-hole-Optimized-Blocklists `all_domains.txt`
+- sidward35 hosts gist
+
+Blocked names answer `0.0.0.0` (A) / `::` (AAAA) and are logged as
+`adblock-blocked <qname> qtype=<n>` (shipped by Alloy to Loki; Grafana
+dashboard `powerdns-adblock`). It fails open: if a list cannot be fetched,
+DNS still works with whatever was loaded.
+
+The full set is ~1.45M domains, which costs ~1.1 GiB RSS per recursor pod
+(`memory: 1536Mi` limit). Trim the list set if that is too heavy for the nodes.
 
 Do **not** merge adblock lists into an `etc-hosts-file` for the recursor; that
 broke resolution (hosts entries shadow upstream answers).
