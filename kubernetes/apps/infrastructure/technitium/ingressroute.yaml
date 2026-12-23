@@ -2,7 +2,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: redirect-https
-  namespace: powerdns
+  namespace: technitium
 spec:
   redirectScheme:
     scheme: https
@@ -11,8 +11,8 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: pdns-admin
-  namespace: powerdns
+  name: technitium
+  namespace: technitium
   annotations:
     kubernetes.io/ingress.class: traefik
 spec:
@@ -21,16 +21,16 @@ spec:
   tls: {}
   routes:
     - kind: Rule
-      match: Host(`pdns.home.lab`) || Host(`pdns.homelab`)
+      match: Host(`technitium.home.lab`) || Host(`technitium.homelab`)
       services:
-        - name: pdns-admin
-          port: 80
+        - name: technitium
+          port: 5380
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: pdns-admin-http-redirect
-  namespace: powerdns
+  name: technitium-http-redirect
+  namespace: technitium
   annotations:
     kubernetes.io/ingress.class: traefik
 spec:
@@ -38,9 +38,9 @@ spec:
     - web
   routes:
     - kind: Rule
-      match: Host(`pdns.home.lab`) || Host(`pdns.homelab`)
+      match: Host(`technitium.home.lab`) || Host(`technitium.homelab`)
       middlewares:
         - name: redirect-https
       services:
-        - name: pdns-admin
-          port: 80
+        - name: technitium
+          port: 5380

@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: technitium
+  namespace: technitium
+  labels:
+    app: technitium
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: technitium
+  template:
+    metadata:
+      labels:
+        app: technitium
+    spec:
+      # hostPort 53: LAN DNS endpoint is 192.168.0.80 (control).
+      nodeSelector:
+        kubernetes.io/hostname: control
+      containers:
+        - name: technitium
+          image: technitium/dns-server:15.6.2
+          env:
+            - name: DNS_SERVER_DOMAIN
+              value: technitium.home.lab
+            - name: DNS_SERVER_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: technitium-secrets
+                  key: DNS_SERVER_ADMIN_PASSWORD
+            - name: DNS_SERVER_WEB_SERVICE_HTTP_PORT
+              value: "5380"
+            - name: DNS_SERVER_RECURSION
+              value: AllowOnlyForPrivateNetworks
+            - name: DNS_SERVER_ENABLE_BLOCKING
+              value: "true"
+            - name: DNS_SERVER_BLOCK_LIST_URLS
+              value: https://adaway.org/hosts.txt,https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext
+          ports:
+            - name: dns-udp
+              containerPort: 53
+              hostPort: 53
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 53
+              hostPort: 53
+              protocol: TCP
+            - name: http
+              containerPort: 5380
+          volumeMounts:
+            - name: data
+              mountPath: /etc/dns
+            - name: logs
+              mountPath: /var/log/technitium/dns
+          readinessProbe:
+            httpGet:
+              path: /api/dnsClient/healthCheck
+              port: 5380
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 5380
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: technitium-data
+        - name: logs
+          emptyDir: {}

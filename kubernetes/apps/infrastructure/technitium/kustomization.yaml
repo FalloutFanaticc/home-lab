@@ -3,9 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - secret.yaml
-  - mariadb-init.yaml
-  - mariadb.yaml
-  - pdns-auth.yaml
-  - recursor.yaml
-  - pdns-admin.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
   - ingressroute.yaml
