@@ -10,7 +10,9 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   mountOptions:
-    - nfsvers=4.1
+    # v3: the NFSv4 pseudo-root on the server is the /mnt/media/kubernetes
+    # export (fsid=0), so /mnt/media/nextcloud is only reachable over v3.
+    - nfsvers=3
     - hard
   csi:
     driver: nfs.csi.k8s.io
