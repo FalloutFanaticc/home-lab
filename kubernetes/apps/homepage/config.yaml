@@ -56,7 +56,7 @@ data:
             icon: rancher.png
             href: https://rancher.home.lab
             description: Kubernetes management
-            ping: https://rancher.home.lab
+            ping: https://rancher.cattle-system.svc.cluster.local
         - Vaultwarden:
             icon: vaultwarden.png
             href: https://vault.home.lab
@@ -183,7 +183,6 @@ data:
             icon: traefik.png
             href: https://stream.fanaticc.duckdns.org
             description: Sports HLS proxy
-            ping: https://stream.fanaticc.duckdns.org
 
     - Dashboard:
         - Homepage:
