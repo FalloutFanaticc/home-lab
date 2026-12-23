@@ -44,46 +44,46 @@ data:
             icon: proxmox.png
             href: https://192.168.0.35:8006
             description: Hypervisor
-            ping: https://192.168.0.35:8006
+            siteMonitor: https://192.168.0.35:8006
         - Proxmox Backup Server:
             icon: proxmox.png
             href: https://192.168.0.25:8007
             description: Backups
-            ping: https://192.168.0.25:8007
+            siteMonitor: https://192.168.0.25:8007
 
     - Management:
         - Rancher:
             icon: rancher.png
             href: https://rancher.home.lab
             description: Kubernetes management
-            ping: https://rancher.cattle-system.svc.cluster.local
+            siteMonitor: https://rancher.cattle-system.svc.cluster.local
         - Vaultwarden:
             icon: vaultwarden.png
             href: https://vault.home.lab
             description: Password manager
-            ping: http://vaultwarden.vaultwarden.svc.cluster.local:80/alive
+            siteMonitor: http://vaultwarden.vaultwarden.svc.cluster.local:80/alive
         - Cockpit (control):
             icon: fedora.png
             href: https://192.168.0.80:9090
             description: Node console - control
-            ping: https://192.168.0.80:9090
+            siteMonitor: https://192.168.0.80:9090
         - Cockpit (worker):
             icon: fedora.png
             href: https://192.168.0.81:9090
             description: Node console - worker
-            ping: https://192.168.0.81:9090
+            siteMonitor: https://192.168.0.81:9090
         - Cockpit (server3):
             icon: fedora.png
             href: https://192.168.0.82:9090
             description: Node console - server3
-            ping: https://192.168.0.82:9090
+            siteMonitor: https://192.168.0.82:9090
 
     - Media:
         - Jellyfin:
             icon: jellyfin.png
             href: https://jellyfin.home.lab
             description: Media server
-            ping: http://jellyfin.media.svc.cluster.local:8096/health
+            siteMonitor: http://jellyfin.media.svc.cluster.local:8096/health
             widget:
               type: jellyfin
               url: http://jellyfin.media.svc.cluster.local:8096
@@ -93,7 +93,7 @@ data:
             icon: radarr.png
             href: https://radarr.home.lab
             description: Movies
-            ping: http://radarr.media.svc.cluster.local:7878/ping
+            siteMonitor: http://radarr.media.svc.cluster.local:7878/ping
             widget:
               type: radarr
               url: http://radarr.media.svc.cluster.local:7878
@@ -102,7 +102,7 @@ data:
             icon: sonarr.png
             href: https://sonarr.home.lab
             description: TV shows
-            ping: http://sonarr.media.svc.cluster.local:8989/ping
+            siteMonitor: http://sonarr.media.svc.cluster.local:8989/ping
             widget:
               type: sonarr
               url: http://sonarr.media.svc.cluster.local:8989
@@ -111,7 +111,7 @@ data:
             icon: prowlarr.png
             href: https://prowlarr.home.lab
             description: Indexers
-            ping: http://prowlarr.media.svc.cluster.local:9696/ping
+            siteMonitor: http://prowlarr.media.svc.cluster.local:9696/ping
             widget:
               type: prowlarr
               url: http://prowlarr.media.svc.cluster.local:9696
@@ -120,7 +120,7 @@ data:
             icon: lidarr.png
             href: https://lidarr.home.lab
             description: Music
-            ping: http://lidarr.media.svc.cluster.local:8686/ping
+            siteMonitor: http://lidarr.media.svc.cluster.local:8686/ping
             widget:
               type: lidarr
               url: http://lidarr.media.svc.cluster.local:8686
@@ -129,36 +129,36 @@ data:
             icon: seerr.png
             href: https://seerr.home.lab
             description: Media requests
-            ping: http://seerr.media.svc.cluster.local:5055/api/v1/status
+            siteMonitor: http://seerr.media.svc.cluster.local:5055/api/v1/status
         - Tdarr:
             icon: tdarr.png
             href: https://tdarr.home.lab
             description: Transcoding
-            ping: http://tdarr.media.svc.cluster.local:8265
+            siteMonitor: http://tdarr.media.svc.cluster.local:8265
 
     - Downloads:
         - qBittorrent:
             icon: qbittorrent.png
             href: https://qbittorrent.home.lab
             description: Torrents
-            ping: http://qbittorrent.downloaders.svc.cluster.local:8080
+            siteMonitor: http://qbittorrent.downloaders.svc.cluster.local:8080
         - slskd:
             icon: slskd.png
             href: https://slskd.home.lab
             description: Soulseek
-            ping: http://slskd.downloaders.svc.cluster.local:5030
+            siteMonitor: http://slskd.downloaders.svc.cluster.local:5030
 
     - Monitoring:
         - Grafana:
             icon: grafana.png
             href: https://grafana.home.lab
             description: Dashboards
-            ping: http://grafana.monitoring.svc.cluster.local:3000/api/health
+            siteMonitor: http://grafana.monitoring.svc.cluster.local:3000/api/health
         - Prometheus:
             icon: prometheus.png
             href: https://prometheus.home.lab
             description: Metrics
-            ping: http://prometheus.monitoring.svc.cluster.local:9090/-/ready
+            siteMonitor: http://prometheus.monitoring.svc.cluster.local:9090/-/ready
             widget:
               type: prometheus
               url: http://prometheus.monitoring.svc.cluster.local:9090
@@ -166,19 +166,19 @@ data:
             icon: loki.png
             href: https://loki.home.lab
             description: Logs
-            ping: http://loki.monitoring.svc.cluster.local:3100/ready
+            siteMonitor: http://loki.monitoring.svc.cluster.local:3100/ready
 
     - Network:
         - Technitium:
             icon: technitium.png
             href: https://technitium.home.lab
             description: DNS + adblocking
-            ping: http://technitium.technitium.svc.cluster.local:5380/api/dnsClient/healthCheck
+            siteMonitor: http://technitium.technitium.svc.cluster.local:5380/api/dnsClient/healthCheck
         - SearXNG:
             icon: searxng.png
             href: http://192.168.0.7:8888
             description: Metasearch
-            ping: http://192.168.0.7:8888
+            siteMonitor: http://192.168.0.7:8888
         - Stream proxy:
             icon: traefik.png
             href: https://stream.fanaticc.duckdns.org
@@ -189,7 +189,7 @@ data:
             icon: homepage.png
             href: https://homepage.home.lab
             description: Homelab dashboard
-            ping: http://127.0.0.1:3000
+            siteMonitor: http://127.0.0.1:3000
   widgets.yaml: |
     - kubernetes:
         cluster:
