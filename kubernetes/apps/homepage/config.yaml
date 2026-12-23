@@ -166,6 +166,11 @@ data:
             href: https://loki.home.lab
             description: Logs
             siteMonitor: http://loki.monitoring.svc.cluster.local:3100/ready
+        - Speedtest Tracker:
+            icon: speedtest-tracker.png
+            href: https://speedtest.home.lab
+            description: Internet speed tests
+            siteMonitor: http://speedtest-tracker.speedtest-tracker.svc.cluster.local/
 
     - Network:
         - Technitium:

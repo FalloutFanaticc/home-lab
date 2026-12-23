@@ -426,3 +426,41 @@ spec:
       services:
         - name: technitium
           port: 5380
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: speedtest-tracker
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: speedtest-tracker-lan-tls
+  namespace: speedtest-tracker
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`speedtest.home.lab`) || Host(`speedtest.homelab`)
+      services:
+        - name: speedtest-tracker
+          port: 80
