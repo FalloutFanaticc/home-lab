@@ -151,6 +151,31 @@ data:
             widget:
               type: tdarr
               url: http://tdarr.media.svc.cluster.local:8265
+        - Navidrome:
+            icon: navidrome.png
+            href: https://navidrome.home.lab
+            description: Music server
+            siteMonitor: http://navidrome.media.svc.cluster.local:4533
+            widget:
+              type: navidrome
+              url: http://navidrome.media.svc.cluster.local:4533
+              user: "{{HOMEPAGE_VAR_NAVIDROME_USER}}"
+              token: "{{HOMEPAGE_VAR_NAVIDROME_TOKEN}}"
+              salt: "{{HOMEPAGE_VAR_NAVIDROME_SALT}}"
+        - Cleanuparr:
+            icon: cleanuparr.png
+            href: https://cleanuparr.home.lab
+            description: Download cleanup
+            siteMonitor: http://cleanuparr.media.svc.cluster.local:11011/health
+        - Checkrr:
+            href: https://checkrr.home.lab
+            description: Media file checker
+            siteMonitor: http://checkrr.media.svc.cluster.local:8585
+        - Muxarr:
+            icon: muxarr.png
+            href: https://muxarr.home.lab
+            description: Track cleanup / remux
+            siteMonitor: http://muxarr.media.svc.cluster.local:8183/health
 
     - Downloads:
         - qBittorrent:

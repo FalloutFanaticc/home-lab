@@ -13,6 +13,10 @@
 | 4 | Jellyfin ([`jellyfin/`](jellyfin/)) | Deployed |
 | 5 | Tdarr ([`tdarr/`](tdarr/)) | Deployed |
 | 6 | Remaining CT101 media services: soularr, rsoul, recyclarr, threadfin, books stack ([`group6/`](group6/)) | Defined, not started |
+| 7 | Navidrome ([`navidrome/`](navidrome/)) | Deployed |
+| 8 | Cleanuparr ([`cleanuparr/`](cleanuparr/)) | Deployed |
+| 9 | Checkrr ([`checkrr/`](checkrr/)) | Deployed |
+| 10 | Muxarr ([`muxarr/`](muxarr/)) | Deployed |
 
 Admin UIs are behind Authentik forward auth **except** Jellyfin (TV clients) and Seerr (own accounts) - see [`docs/runbooks/authentik.md`](../../../docs/runbooks/authentik.md).
 
@@ -38,6 +42,10 @@ The backing directories are the existing media libraries (`downloads`, `movies`,
 | Radarr | `/movies` | `media/movies` |
 | Lidarr | `/music` | `media/music` |
 | Lidarr | `/downloads` | `media/downloads/slskd` |
+| Navidrome | `/music` (ro) | `media/music` |
+| Cleanuparr | `/downloads` | `media/downloads` |
+| Checkrr | `/media/tv`, `/media/movies`, `/media/music` (ro) | `media/tv`, `media/movies`, `media/music` |
+| Muxarr | `/media` (rw) | whole media share |
 
 Mounting the same filesystem at the old container paths keeps hardlink imports working and avoids rewriting application configs.
 
