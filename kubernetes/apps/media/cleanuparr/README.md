@@ -19,12 +19,28 @@ Add this PVC to the backup plan: it is not protected by NFS replication.
 
 ## Configuration
 
-Configured through the web UI (first run asks for setup); settings persist in the config PVC. Nothing is wired in Git yet: point it at qBittorrent (`http://qbittorrent.downloaders.svc.cluster.local:8080`) and the arr services (`sonarr.media…:8989`, `radarr.media…:7878`, `lidarr.media…:8686`) with their API keys after first login. An optional `CLEANUPARR_API_KEY` can be added as an env var if external callers are needed.
+Configured through the web UI / REST API (first run asks for setup); settings persist in the config PVC. Nothing is wired in Git yet.
+
+**Use in-cluster service DNS, not `*.home.lab`.** Cluster CoreDNS does not resolve the LAN `home.lab` zone, so LAN hostnames fail inside the pod with `Name or service not known` and break all queue/library reads:
+
+| Integration | URL used inside the cluster |
+|---|---|
+| qBittorrent | `http://qbittorrent.downloaders.svc:8080` |
+| Sonarr | `http://sonarr.media.svc.cluster.local:8989` |
+| Radarr | `http://radarr.media.svc.cluster.local:7878` |
+| Lidarr | `http://lidarr.media.svc.cluster.local:8686` |
+
+Download directory path mapping is required for filesystem features (orphaned files, hardlink checks): source `/downloads` (path reported by the qBittorrent container, which mounts PVC subPath `downloads/qbittorrent`) → target `/downloads/qbittorrent` (same files under Cleanuparr's PVC subPath `downloads` mount at `/downloads`).
+
+To avoid leaking secrets into Git, API keys are entered in the UI or via `X-Api-Key` against the REST API and stay in the config PVC. An optional `CLEANUPARR_API_KEY` env var can be added for external callers.
 
 ## Validation (2026-12-23)
 
 - Pod `1/1` on `worker`, 0 restarts; `/health` returns `200` in-cluster and via `cleanuparr.home.lab` over HTTPS.
+- Config was reset from scratch after `*.home.lab` URLs broke the DownloadCleaner job; previous config backed up outside the repo before wiping.
+- `/api/Status/arrs` reports `isConnected: true` for Sonarr, Radarr, and Lidarr; `/api/Status/download-client` reports `isConnected: true` for qBittorrent.
+- Optional cleaners (QueueCleaner, OrphanedFiles, Seeker per-instance) remain disabled at defaults; enable deliberately after verifying dry-run results.
 
 ## Secrets
 
-No secrets in Git yet; arr API keys entered in the UI live in the config PVC.
+No secrets in Git; the admin account, API key, and arr/download-client API keys live in SQLite databases on the `cleanuparr-config` PVC.
