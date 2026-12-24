@@ -46,7 +46,7 @@ spec:
             - name: PUSHGW_URL
               value: http://pushgateway.monitoring.svc.cluster.local:9091
             - name: K8S_API
-              value: https://192.168.0.66:6443
+              value: https://kubernetes.default.svc
           resources:
             requests:
               cpu: 25m

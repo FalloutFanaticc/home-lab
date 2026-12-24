@@ -20,14 +20,12 @@ import time
 import urllib.request
 import urllib.error
 
-# Endpoint candidates in order. The svc IP (10.43.0.1:443) intermittently
-# refuses connections from new pods in this K3s setup (verified
-# repeatedly), while the direct node-IP endpoint works from worker pods.
-# Try each with retries before giving up.
+# Endpoint candidates in order. Prefer the in-cluster API; K8S_API can
+# override it for hosts where the svc IP is unreachable. Try each with
+# retries before giving up.
 API_CANDIDATES = []
 for _u in (
     os.environ.get("K8S_API", ""),
-    "https://192.168.0.66:6443",
     "https://kubernetes.default.svc",
 ):
     if _u and _u not in API_CANDIDATES:
@@ -47,11 +45,14 @@ PUSHGW = os.environ.get(
 # (namespace, pod-name-prefix) allowed to run privileged. cadvisor needs
 # host cgroup/container access; jellyfin needs VAAPI /dev/dri access;
 # the NFS CSI driver needs privileged mount operations (upstream chart
-# default). Anything else privileged is a FAIL.
+# default); RKE2's kube-proxy and rke2-canal (Calico/Flannel CNI) are
+# privileged by upstream design. Anything else privileged is a FAIL.
 PRIVILEGED_OK_PREFIXES = (
     ("monitoring", "cadvisor"),
     ("media", "jellyfin"),
     ("kube-system", "csi-nfs-"),
+    ("kube-system", "kube-proxy-"),
+    ("kube-system", "rke2-canal"),
 )
 # Workloads whose image entrypoint legitimately starts as root and drops
 # privileges itself (LSIO s6 / su-exec pattern — verified by canary:
@@ -60,6 +61,8 @@ PRIVILEGED_OK_PREFIXES = (
 ROOT_OK_NAMES = (
     "sonarr", "radarr", "lidarr", "prowlarr", "qbittorrent", "slskd",
     "seerr", "flaresolverr", "jellyfin", "gluetun",
+    # RKE2 rke2-canal CNI init/sidecar containers
+    "calico-node", "ebpf-bootstrap", "flexvol-driver", "install-cni",
 )
 # hostPath "/" read-only: cadvisor and node-exporter (rootfs metrics).
 HOSTROOT_OK_PREFIXES = (
@@ -67,8 +70,20 @@ HOSTROOT_OK_PREFIXES = (
     ("monitoring", "node-exporter"),
 )
 # Built-in ClusterRoles that legitimately grant wildcard rules
-# (Kubernetes builtin + Flux CRD controller).
-RBAC_WILDCARD_OK = {"cluster-admin", "crd-controller-flux-system"}
+# (Kubernetes builtin, Flux CRD controller, and Rancher/CAPI/Fleet/Turtles
+# system roles installed on the RKE2 test cluster).
+RBAC_WILDCARD_OK = {
+    "cluster-admin", "crd-controller-flux-system",
+    "capi-aggregated-manager-role",
+    "cattle-fleet-local-system-fleet-agent-role",
+    "cattle-globalrole-admin",
+    "cluster-owner",
+    "fleet-controller",
+    "provisioning-rke-cattle-io",
+    "provisioning-rke-machine-cattle-io",
+    "rancher-turtles-aggregated-manager-role",
+    "rancher-turtles-operator-admin",
+}
 # NET_ADMIN is legitimate for the VPN sidecar only.
 NET_ADMIN_OK = {("downloaders", "downloader-stack")}
 DANGEROUS_CAPS = {"SYS_ADMIN", "ALL", "DAC_OVERRIDE", "DAC_READ_SEARCH"}

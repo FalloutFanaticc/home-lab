@@ -1,15 +1,16 @@
 #!/bin/bash
 # backup-watchdog.sh — pushes backup-age metrics to the in-cluster Pushgateway.
 # Runs on the Proxmox host (pve, 192.168.0.35) via backup-watchdog.timer.
-# Metrics: backup_age_seconds{source="pbs",vmid="121|123|124"}, {source="restic"}
+# Metrics: backup_age_seconds{source="pbs",vmid="121|123|124|126|127|128"}, {source="restic"}
 set -u
-PUSHGW="${PUSHGW_URL:-http://192.168.0.67:80}"
+# Traefik on the RKE2 control node (.80). The old K3s worker (.67) is retired.
+PUSHGW="${PUSHGW_URL:-http://192.168.0.80:80}"
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 now=$(date +%s)
 
 # PBS: age of latest backup per VM from datastore volume timestamps
-for vmid in 121 123 124; do
+for vmid in 121 123 124 126 127 128; do
   latest=$(pvesm list pbss 2>/dev/null | awk -v v="vm/${vmid}/" '$1 ~ v {print $1}' | sort | tail -1)
   ts=$(printf '%s' "$latest" | sed -E 's|.*/([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z).*|\1|')
   if [ -n "$ts" ] && [ "$ts" != "$latest" ]; then
