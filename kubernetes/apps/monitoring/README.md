@@ -23,7 +23,7 @@ Persistent data remains on the existing NFS-backed PVCs: Prometheus 10Gi, Grafan
 Prometheus scrapes:
 - Itself, Alertmanager, Loki, and Alloy.
 - Proxmox hosts `192.168.0.35`, `192.168.0.28`, and `192.168.0.74` (steamdeck, since 2026-12-13) through pve-exporter.
-- RKE2 test cluster nodes `192.168.0.80`, `192.168.0.81`, and `192.168.0.82` through the node-exporter (`:9100`) and cAdvisor (`:8080`) DaemonSets. Prometheus is pinned to `control` (monitoring ingress NetPolicies only allow traefik/intra-namespace sources; NodePort access needs same-node delivery) — firewalld on each node allows :9100/:8080 scrapes from peer RKE2 node IPs only (codified in `hosts/ansible/roles/firewalld`).
+- RKE2 test cluster nodes `192.168.0.80`, `192.168.0.81`, and `192.168.0.82` through the node-exporter (`:9100`) and cAdvisor (`:8080`) DaemonSets. Prometheus is pinned to `control` (monitoring ingress NetPolicies only allow traefik/intra-namespace sources; NodePort access needs same-node delivery) — firewalld on each node allows :9100/:8080 scrapes from the pod network (`10.42.0.0/16`) and peer RKE2 node IPs only (codified in `hosts/ansible/roles/firewalld`).
 - Proxmox hosts through `pve-exporter` (`192.168.0.35`, `192.168.0.28`, `192.168.0.74`).
 - `pushgateway:9091` (backup watchdog metrics) and `blackbox-exporter` HTTPS cert expiry probe.
 

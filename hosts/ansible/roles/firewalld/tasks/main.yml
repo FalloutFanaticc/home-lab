@@ -45,14 +45,14 @@
     state: enabled
   loop: "{{ rke2_peers | reject('equalto', ansible_host) | list }}"
 
-- name: Allow node-exporter and cAdvisor scrapes from peer nodes only
+- name: Allow node-exporter and cAdvisor scrapes from pods and peer nodes
   ansible.posix.firewalld:
-    rich_rule: 'rule family="ipv4" source address="{{ item.0 }}/32" port port="{{ item.1 }}" protocol="tcp" accept'
+    rich_rule: 'rule family="ipv4" source address="{{ item.0 }}" port port="{{ item.1 }}" protocol="tcp" accept'
     zone: "{{ firewalld_zone }}"
     permanent: true
     immediate: true
     state: enabled
-  loop: "{{ (rke2_peers | reject('equalto', ansible_host) | list) | product(firewalld_peer_scrape_ports) | list }}"
+  loop: "{{ ((rke2_peers | reject('equalto', ansible_host) | list | map('regex_replace', '$', '/32')) + firewalld_monitoring_sources) | product(firewalld_peer_scrape_ports) | list }}"
 
 - name: Trust the pod and service networks for forwarded traffic
   # The CNI interfaces (cali*, flannel.1, veth) are in no firewalld zone, so
