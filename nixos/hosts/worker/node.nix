@@ -7,7 +7,7 @@
 
   networking.hostName = "worker";
 
-  # Intel iGPU (VAAPI for Jellyfin/Tdarr) firmware must be present in the
+  # Intel iGPU (VAAPI for Jellyfin) firmware must be present in the
   # guest or i915 wedges with GuC/HuC ENOENT (see docs/audits/storage-remediation.md).
   hardware.enableRedistributableFirmware = true;
 

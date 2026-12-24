@@ -26,11 +26,11 @@ Homepage is deployed independently from the monitoring stack in the `homepage` n
 
 `homepage-secret.example.yaml` lists the same key names with placeholders.
 
-Widgets that need missing credentials (Seerr, Tdarr, qBittorrent, slskd, Grafana, etc.) degrade gracefully: the service card remains, the widget is simply absent.
+Widgets that need missing credentials (Seerr, qBittorrent, slskd, Grafana, etc.) degrade gracefully: the service card remains, the widget is simply absent.
 
 ## Service links
 
-Services without a widget credential are listed as links only (Jellyfin, Radarr, Sonarr, Prowlarr, Lidarr have API-key widgets; Seerr, Tdarr, qBittorrent, slskd, Grafana, Prometheus, Loki, Pi-hole, SearXNG, Cockpit, Rancher, Vaultwarden, Proxmox VE, Proxmox Backup Server, Stream proxy, Homepage are link cards).
+Services without a widget credential are listed as links only (Jellyfin, Radarr, Sonarr, Prowlarr, Lidarr have API-key widgets; Seerr, qBittorrent, slskd, Grafana, Prometheus, Loki, Pi-hole, SearXNG, Cockpit, Rancher, Vaultwarden, Proxmox VE, Proxmox Backup Server, Stream proxy, Homepage are link cards).
 
 ## Access and migration
 

@@ -58,7 +58,7 @@ spec:
     - web
   routes:
     - kind: Rule
-      match: HostRegexp(`^(sonarr|radarr|lidarr|prowlarr|tdarr)\.home\.lab$`) && PathPrefix(`/outpost.goauthentik.io`)
+      match: HostRegexp(`^(sonarr|radarr|lidarr|prowlarr)\.home\.lab$`) && PathPrefix(`/outpost.goauthentik.io`)
       priority: 100
       services:
         - name: authentik-outpost

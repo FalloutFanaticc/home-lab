@@ -1,7 +1,7 @@
 # Media workloads
 
 **Definition:** the media stack - servers, library managers, downloaders, and automation.
-**Use:** acquire, organize, transcode, serve, and request movies, TV, music, and books.
+**Use:** acquire, organize, serve, and request movies, TV, music, and books.
 
 ## Migration status
 
@@ -11,7 +11,6 @@
 | 2 | Prowlarr, Sonarr, Radarr, Lidarr, FlareSolverr ([`arr/`](arr/)) | Deployed |
 | 3 | Seerr ([`seerr/`](seerr/)) | Deployed |
 | 4 | Jellyfin ([`jellyfin/`](jellyfin/)) | Deployed |
-| 5 | Tdarr ([`tdarr/`](tdarr/)) | Deployed |
 | 6 | Remaining CT101 media services: soularr, rsoul, recyclarr, threadfin, books stack ([`group6/`](group6/)) | Defined, not started |
 | 7 | Navidrome ([`navidrome/`](navidrome/)) | Deployed |
 | 8 | Cleanuparr ([`cleanuparr/`](cleanuparr/)) | Deployed |
@@ -33,7 +32,7 @@ The `media-data` PVC is a single ReadWriteMany NFS volume shared by downloaders,
 - Proxmox backing path: `/mnt/media/kubernetes/media`
 - PVC root inside the export: `/media`
 
-The backing directories are the existing media libraries (`downloads`, `movies`, `tv`, `music`, `books`, `tdarr-temp`); nothing is copied or moved into the PVC. Workloads mount the subdirectories they need as `subPath` mounts, for example:
+The backing directories are the existing media libraries (`downloads`, `movies`, `tv`, `music`, `books`, `tdarr-temp`); nothing is copied or moved into the PVC. `tdarr-temp` is left in place as legacy data once Tdarr is retired. Workloads mount the subdirectories they need as `subPath` mounts, for example:
 
 | Workload | Mount | NFS path |
 |---|---|---|
@@ -56,7 +55,7 @@ The `media-data` PVC uses `Retain`; deleting the claim must not delete the media
 Application config/database volumes are separate from media:
 
 - Downloader configs (`qbittorrent-config`, `slskd-config`) use `nfs-kubernetes`.
-- `arr`, Seerr, Jellyfin, and Tdarr configs use the node-local `local-path` StorageClass. SQLite/WAL on NFS caused `database is locked` errors. Those pods are pinned to the `worker` node so local-path volumes and pods schedule together. (The worker also needed Intel i915 firmware copied into `/lib/firmware/i915/` for VAAPI — see `jellyfin/README.md`.)
+- `arr`, Seerr, and Jellyfin configs use the node-local `local-path` StorageClass. SQLite/WAL on NFS caused `database is locked` errors. Those pods are pinned to the `worker` node so local-path volumes and pods schedule together. (The worker also needed Intel i915 firmware copied into `/lib/firmware/i915/` for VAAPI — see `jellyfin/README.md`.)
 
 Add the local-path config PVCs to the backup plan. They are not protected by NFS replication.
 

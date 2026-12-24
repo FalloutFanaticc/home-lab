@@ -5,7 +5,7 @@
 
 Files:
 
-- [`media.yaml`](media.yaml) - `media` namespace (Jellyfin/Tdarr/arr/Seerr).
+- [`media.yaml`](media.yaml) - `media` namespace (Jellyfin/arr/Seerr/Navidrome/Cleanuparr/Checkrr/Muxarr).
 - [`downloaders.yaml`](downloaders.yaml) - `downloaders` namespace (qBittorrent/slskd/Gluetun).
 - [`monitoring.yaml`](monitoring.yaml) - `monitoring` namespace.
 - [`homepage.yaml`](homepage.yaml) - `homepage` namespace.

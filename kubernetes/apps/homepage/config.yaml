@@ -143,14 +143,6 @@ data:
               type: seerr
               url: http://seerr.media.svc.cluster.local:5055
               key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
-        - Tdarr:
-            icon: tdarr.png
-            href: https://tdarr.home.lab
-            description: Transcoding
-            siteMonitor: http://tdarr.media.svc.cluster.local:8265
-            widget:
-              type: tdarr
-              url: http://tdarr.media.svc.cluster.local:8265
         - Navidrome:
             icon: navidrome.png
             href: https://navidrome.home.lab

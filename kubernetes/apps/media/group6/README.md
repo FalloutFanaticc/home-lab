@@ -1,6 +1,6 @@
 # Group 6 — remaining CT101 media services (defined, not started)
 
-Everything still running on CT101 that belongs to the media stack but was not in groups 1–5. This group exists so nothing is forgotten when CT101 is eventually retired. No manifests or workloads have been created for this group yet; groups 4 (Jellyfin) and 5 (Tdarr) are next in the current plan.
+Everything still running on CT101 that belongs to the media stack but was not in groups 1–5. This group exists so nothing is forgotten when CT101 is eventually retired. No manifests or workloads have been created for this group yet; group 4 (Jellyfin) was migrated.
 
 Audit date: 2026-12-11, via `docker ps -a` on CT101 (project `mediaa`, compose in `/data/compose/7/`).
 
@@ -28,7 +28,6 @@ Audit date: 2026-12-11, via `docker ps -a` on CT101 (project `mediaa`, compose i
 | Item | Disposition |
 |---|---|
 | `jellyfin` | Group 4 |
-| `tdarr` | Group 5 |
 | `seerr`, `prowlarr`, `sonarr`, `radarr`, `lidarr`, `flaresolverr` | Groups 2–3; old containers stopped on CT101 as rollback copies |
 | `tabitha-cleaning` (`nginx:alpine`, separate project in `/opt/tabitha-cleaning`) | Not media. Out of scope for this migration. |
 | `cadvisor` | Host-metrics infrastructure for monitoring the Docker host itself, not a media workload. |

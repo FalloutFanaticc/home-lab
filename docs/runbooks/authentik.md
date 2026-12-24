@@ -25,7 +25,7 @@ Forward auth is applied per IngressRoute via the per-namespace
 
 - `homepage.home.lab`
 - `grafana.home.lab`, `prometheus.home.lab`
-- `sonarr/radarr/lidarr/prowlarr/tdarr.home.lab`
+- `sonarr/radarr/lidarr/prowlarr.home.lab`
 - `qbittorrent/slskd/soularr.home.lab`
 
 Deliberately **not** protected:

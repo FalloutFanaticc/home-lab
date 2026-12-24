@@ -45,13 +45,12 @@ PUSHGW = os.environ.get(
 )
 
 # (namespace, pod-name-prefix) allowed to run privileged. cadvisor needs
-# host cgroup/container access; jellyfin/tdarr need VAAPI /dev/dri access;
+# host cgroup/container access; jellyfin needs VAAPI /dev/dri access;
 # the NFS CSI driver needs privileged mount operations (upstream chart
 # default). Anything else privileged is a FAIL.
 PRIVILEGED_OK_PREFIXES = (
     ("monitoring", "cadvisor"),
     ("media", "jellyfin"),
-    ("media", "tdarr"),
     ("kube-system", "csi-nfs-"),
 )
 # Workloads whose image entrypoint legitimately starts as root and drops
@@ -60,7 +59,7 @@ PRIVILEGED_OK_PREFIXES = (
 # against pod name OR container name. Root here is WARN, not FAIL.
 ROOT_OK_NAMES = (
     "sonarr", "radarr", "lidarr", "prowlarr", "qbittorrent", "slskd",
-    "seerr", "flaresolverr", "tdarr", "jellyfin", "gluetun",
+    "seerr", "flaresolverr", "jellyfin", "gluetun",
 )
 # hostPath "/" read-only: cadvisor and node-exporter (rootfs metrics).
 HOSTROOT_OK_PREFIXES = (

@@ -18,7 +18,7 @@ data:
             192.168.0.82 cockpit3.home.lab
             192.168.0.80 grafana.home.lab prometheus.home.lab loki.home.lab
             192.168.0.80 sonarr.home.lab radarr.home.lab lidarr.home.lab prowlarr.home.lab
-            192.168.0.80 jellyfin.home.lab seerr.home.lab tdarr.home.lab
+            192.168.0.80 jellyfin.home.lab seerr.home.lab
             192.168.0.80 vault.home.lab homepage.home.lab drawio.home.lab
             192.168.0.80 qbittorrent.home.lab slskd.home.lab
             192.168.0.80 rancher.home.lab
