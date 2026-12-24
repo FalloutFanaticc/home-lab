@@ -23,11 +23,11 @@ Persistent data remains on the existing NFS-backed PVCs: Prometheus 10Gi, Grafan
 Prometheus scrapes:
 - Itself, Alertmanager, Loki, and Alloy.
 - Proxmox hosts `192.168.0.35`, `192.168.0.28`, and `192.168.0.74` (steamdeck, since 2026-12-13) through pve-exporter.
-- K3s nodes `192.168.0.66:8080`, `192.168.0.67:8080`, and `192.168.0.68:8080` through the cAdvisor DaemonSet. Prometheus is pinned to `control` (monitoring ingress NetPolicies only allow traefik/intra-namespace sources; NodePort access needs same-node delivery) — guest firewalls allow :9100/:8080 scrapes peer-to-peer regardless of placement.
-- Legacy Docker-host cAdvisor endpoints `192.168.0.20:8080` and `192.168.0.34:8080`.
-- CrowdSec LAPI at `192.168.0.27:6060`.
+- RKE2 test cluster nodes `192.168.0.80`, `192.168.0.81`, and `192.168.0.82` through the node-exporter (`:9100`) and cAdvisor (`:8080`) DaemonSets. Prometheus is pinned to `control` (monitoring ingress NetPolicies only allow traefik/intra-namespace sources; NodePort access needs same-node delivery) — firewalld on each node allows :9100/:8080 scrapes from peer RKE2 node IPs only (codified in `hosts/ansible/roles/firewalld`).
+- Proxmox hosts through `pve-exporter` (`192.168.0.35`, `192.168.0.28`, `192.168.0.74`).
+- `pushgateway:9091` (backup watchdog metrics) and `blackbox-exporter` HTTPS cert expiry probe.
 
-The legacy cAdvisor endpoints remain intentionally configured until the Docker hosts are retired or their monitoring responsibility is explicitly moved. Do not remove them just because the K3s DaemonSet is running.
+CrowdSec LAPI is not deployed in the RKE2 test cluster; its scrape job is commented out in `prometheus-config.yaml` until migration.
 
 ## CrowdSec Geo Blocks (blocked-IP geomap)
 

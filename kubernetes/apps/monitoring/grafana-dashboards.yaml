@@ -166,7 +166,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "A",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} cpu",
@@ -174,7 +174,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} cpu",
@@ -182,7 +182,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} cpu",
@@ -190,7 +190,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} mem",
@@ -198,7 +198,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} mem",
@@ -206,7 +206,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "F",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} mem",
@@ -237,7 +237,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "A",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} root",
@@ -245,7 +245,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} root",
@@ -253,7 +253,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} root",
@@ -578,7 +578,7 @@ data:
                   "range": false
                 },
                 {
-                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} cpu %",
@@ -586,7 +586,7 @@ data:
                   "range": false
                 },
                 {
-                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} cpu %",
@@ -594,7 +594,7 @@ data:
                   "range": false
                 },
                 {
-                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace((100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} cpu %",
@@ -602,7 +602,7 @@ data:
                   "range": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} mem %",
@@ -610,7 +610,7 @@ data:
                   "range": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "F",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} mem %",
@@ -618,7 +618,7 @@ data:
                   "range": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "G",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} mem %",
@@ -1220,7 +1220,7 @@ data:
               "datasource": "Prometheus",
               "targets": [
                 {
-                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"})) * 100), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"})) * 100), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "A",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} {{mountpoint}}",
@@ -1228,7 +1228,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"})) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"})) * 100), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "B",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} {{mountpoint}}",
@@ -1236,7 +1236,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"})) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace(((1 - (node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nfs|nfs4\"})) * 100), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "C",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} {{mountpoint}}",
@@ -1244,7 +1244,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace((sum by (instance) (rate(node_nfs_rpcs_total[5m]))), \"node\", \"control\", \"instance\", \"192.168.0.66:9100\")",
+                  "expr": "label_replace((sum by (instance) (rate(node_nfs_rpcs_total[5m]))), \"node\", \"control\", \"instance\", \"192.168.0.80:9100\")",
                   "refId": "D",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} nfs rpc/s",
@@ -1252,7 +1252,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace((sum by (instance) (rate(node_nfs_rpcs_total[5m]))), \"node\", \"worker\", \"instance\", \"192.168.0.67:9100\")",
+                  "expr": "label_replace((sum by (instance) (rate(node_nfs_rpcs_total[5m]))), \"node\", \"worker\", \"instance\", \"192.168.0.81:9100\")",
                   "refId": "E",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} nfs rpc/s",
@@ -1260,7 +1260,7 @@ data:
                   "instant": false
                 },
                 {
-                  "expr": "label_replace((sum by (instance) (rate(node_nfs_rpcs_total[5m]))), \"node\", \"server3\", \"instance\", \"192.168.0.68:9100\")",
+                  "expr": "label_replace((sum by (instance) (rate(node_nfs_rpcs_total[5m]))), \"node\", \"server3\", \"instance\", \"192.168.0.82:9100\")",
                   "refId": "F",
                   "datasource": "Prometheus",
                   "legendFormat": "{{node}} nfs rpc/s",

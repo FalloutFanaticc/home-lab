@@ -15,6 +15,11 @@ firewalld_ports:
   - '53/udp'
 # Peer-only TCP port range (etcd client+peer). Never LAN-wide.
 firewalld_peer_only_ports: '2379-2380'
+# Prometheus scrapes node-exporter (:9100) and hostNetwork cAdvisor (:8080)
+# from peer RKE2 nodes. Peer-only, not LAN-wide.
+firewalld_peer_scrape_ports:
+  - '8080'
+  - '9100'
 
 # Pod and service networks. Forwarded CNI traffic has no zone interface, so
 # firewalld's forward chain would otherwise reject it (symptom: pods cannot
