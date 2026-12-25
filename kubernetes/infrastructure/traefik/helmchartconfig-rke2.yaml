@@ -27,6 +27,11 @@ spec:
       additionalVolumeMounts:
         - name: plugins-storage
           mountPath: /plugins-storage
+    # Traefik's CRD provider rejects ExternalName Services by default;
+    # the per-namespace Authentik outpost wiring uses them.
+    providers:
+      kubernetesCRD:
+        allowExternalNameServices: true
     additionalArguments:
       - --accesslog=true
       - --accesslog.format=json
@@ -39,11 +44,6 @@ spec:
     # --wildcard *.fanaticc.duckdns.org ACME via DuckDNS DNS-01 --
     nodeSelector:
       kubernetes.io/hostname: control
-    service:
-      spec:
-        # MetalLB replaces klipper ServiceLB: Local policy needs a local
-        # endpoint on control (router forwards to control's address).
-        externalTrafficPolicy: Local
     env:
       - name: DUCKDNS_TOKEN
         valueFrom:
@@ -51,15 +51,3 @@ spec:
             name: duckdns-token
             key: token
             optional: true
-    persistence:
-      enabled: true
-      existingClaim: traefik-acme
-      path: /data
-    certificatesResolvers:
-      le:
-        acme:
-          email: falloutfanaticc@tutamail.com
-          storage: /data/acme.json
-          caServer: https://acme-v02.api.letsencrypt.org/directory
-          dnsChallenge:
-            provider: duckdns

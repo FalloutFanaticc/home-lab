@@ -145,6 +145,13 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 # Media apps. CrowdSec is stubbed as allow-all on this cluster, but
 # Authentik forward auth is active for the admin pages. When this
@@ -280,6 +287,13 @@ spec:
           path: /spec/routes/0/middlewares
           value:
             - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 # Vaultwarden. SOPS secret decrypted by Flux with the out-of-band sops-age
 # key. LAN hostname and default TLS replace the public DuckDNS route.
@@ -355,6 +369,13 @@ spec:
           path: /spec/routes/0/middlewares
           value:
             - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -505,6 +526,13 @@ spec:
           path: /spec/routes/0/middlewares
           value:
             - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -800,6 +828,13 @@ spec:
           path: /spec/routes/0/middlewares
           value:
             - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 # Speedtest Tracker. SOPS secret decrypted by Flux.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -828,6 +863,13 @@ spec:
           path: /spec/routes/0/middlewares
           value:
             - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
 ---
 # Forward-auth wiring for RKE2-only/unguarded admin namespaces.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
