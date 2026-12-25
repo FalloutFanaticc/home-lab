@@ -106,17 +106,6 @@ spec:
         - op: remove
           path: /spec/values/postgresql/primary/nodeSelector
     - target:
-        kind: Middleware
-        name: crowdsec-bouncer
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
         kind: IngressRoute
         name: authentik
       patch: |-
@@ -179,6 +168,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: downloaders
       patch: |-
         - op: replace
           path: /spec
@@ -190,6 +180,31 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: media
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+        namespace: downloaders
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+        namespace: media
       patch: |-
         - op: replace
           path: /spec
@@ -327,6 +342,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: vaultwarden
       patch: |-
         - op: replace
           path: /spec
@@ -338,6 +354,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: vaultwarden
       patch: |-
         - op: replace
           path: /spec
@@ -417,6 +434,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: homepage
       patch: |-
         - op: replace
           path: /spec
@@ -458,6 +476,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: drawio
       patch: |-
         - op: replace
           path: /spec
@@ -503,6 +522,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: monitoring
       patch: |-
         - op: replace
           path: /spec
@@ -776,6 +796,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: nextcloud
       patch: |-
         - op: replace
           path: /spec
