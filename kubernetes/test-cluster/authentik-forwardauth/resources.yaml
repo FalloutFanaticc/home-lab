@@ -1,0 +1,330 @@
+# Forward-auth wiring for RKE2-only admin namespaces (technitium,
+# speedtest-tracker) and namespaces whose shared manifests do not yet
+# carry an outpost route (nextcloud, monitoring/pushgateway,
+# vaultwarden, cattle-system/Rancher).
+#
+# The domain-level proxy provider in authentik/blueprint-configmap.yaml
+# covers all *.home.lab hosts; each protected namespace needs:
+# - an ExternalName Service pointing at the embedded outpost (Traefik
+#   resolves IngressRoute service references within their own namespace),
+# - a forwardAuth Middleware,
+# - an IngressRoute for /outpost.goauthentik.io/* on both `web` and
+#   `websecure` so the login/callback flow works over either LAN protocol.
+#
+# Jellyfin, Seerr, and public media client routes (stream-proxy,
+# navidrome.fanaticc.duckdns.org) are intentionally excluded so TV/native
+# clients and user-facing portals keep working. See docs/runbooks/authentik.md.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: technitium
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: technitium
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: technitium
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - web
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^(technitium)\.(home\.lab|homelab)$`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 200
+      services:
+        - name: authentik-outpost
+          port: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: speedtest-tracker
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: speedtest-tracker
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: speedtest-tracker
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - web
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^speedtest\.(home\.lab|homelab)$`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 200
+      services:
+        - name: authentik-outpost
+          port: 80
+---
+# Nextcloud: web + websecure callback, both LAN and public hostnames.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: nextcloud
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: nextcloud
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: nextcloud
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - web
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^nextcloud\.(home\.lab|homelab)$`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 200
+      services:
+        - name: authentik-outpost
+          port: 80
+---
+# Monitoring: add pushgateway to the domain-level outpost callback route.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost-pushgateway
+  namespace: monitoring
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - web
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^(grafana|prometheus|pushgateway)\.(home\.lab|homelab)$`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 200
+      services:
+        - name: authentik-outpost
+          port: 80
+---
+# Vaultwarden: only the /admin UI is forward-auth gated; vault login and
+# Bitwarden clients stay on Vaultwarden's own auth.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: vaultwarden
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: vaultwarden
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: vaultwarden
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - web
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`vault.home.lab`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 200
+      services:
+        - name: authentik-outpost
+          port: 80
+---
+# Rancher admin UI.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost
+  namespace: cattle-system
+spec:
+  type: ExternalName
+  externalName: authentik-server.authentik.svc.cluster.local
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authentik-forwardauth
+  namespace: cattle-system
+spec:
+  forwardAuth:
+    address: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/traefik
+    trustForwardHeader: true
+    maxResponseBodySize: 4194304
+    authResponseHeaders:
+      - X-authentik-username
+      - X-authentik-groups
+      - X-authentik-entitlements
+      - X-authentik-email
+      - X-authentik-name
+      - X-authentik-uid
+      - X-authentik-jwt
+      - X-authentik-meta-jwks
+      - X-authentik-meta-outpost
+      - X-authentik-meta-provider
+      - X-authentik-meta-app
+      - X-authentik-meta-version
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: authentik-outpost
+  namespace: cattle-system
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: home-lab-tls
+  routes:
+    - kind: Rule
+      match: Host(`rancher.homelab`) && PathPrefix(`/outpost.goauthentik.io`)
+      priority: 200
+      services:
+        - name: authentik-outpost
+          port: 80

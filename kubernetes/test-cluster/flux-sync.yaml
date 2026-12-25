@@ -74,10 +74,84 @@ spec:
     kind: GitRepository
     name: flux-system
 ---
-# Media apps. CrowdSec and authentik are not migrated to the test cluster
-# yet, so their middlewares are replaced with no-ops (routes stay usable,
-# admin pages are unprotected on the LAN). The public ACME route becomes
-# default-TLS (resolver "le" needs the DuckDNS token).
+# Authentik identity provider for the RKE2 test cluster. Deploys the
+# shared manifests with RKE2-specific storage/TLS/CrowdSec patches.
+# Declared before the app Kustomizations so the outpost is available
+# when forward auth becomes active.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-infrastructure-authentik
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/infrastructure/authentik
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  patches:
+    - target:
+        kind: HelmRelease
+        name: authentik
+      patch: |-
+        - op: replace
+          path: /spec/values/postgresql/primary/persistence/storageClass
+          value: local-path
+        - op: remove
+          path: /spec/values/postgresql/primary/nodeSelector
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: IngressRoute
+        name: authentik
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
+        - op: replace
+          path: /spec/tls
+          value: {}
+        - op: replace
+          path: /spec/routes/0/middlewares
+          value:
+            - name: security-headers
+            - name: rate-limit-auth
+        - op: replace
+          path: /spec/routes/1/middlewares
+          value:
+            - name: security-headers
+            - name: rate-limit-general
+    - target:
+        kind: IngressRoute
+        name: authentik-http-redirect
+      patch: |-
+        - op: add
+          path: /metadata/annotations
+          value:
+            kubernetes.io/ingress.class: traefik
+---
+# Media apps. CrowdSec is stubbed as allow-all on this cluster, but
+# Authentik forward auth is active for the admin pages. When this
+# overlay is removed, the cluster will fall back to the upstream
+# authentik-forwardauth middleware (same outpost address).
+# The public ACME route becomes default-TLS (resolver "le" needs the
+# DuckDNS token in Traefik).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -107,17 +181,6 @@ spec:
                 - 0.0.0.0/0
                 - ::/0
     - target:
-        kind: Middleware
-        name: authentik-forwardauth
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
         kind: IngressRoute
         name: jellyfin-tls
       patch: |-
@@ -134,6 +197,88 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+# Authentik forward auth on the LAN admin UIs (excluding Jellyfin/Seerr,
+# navidrome public routes, and stream-proxy).
+    - target:
+        kind: IngressRoute
+        name: sonarr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: radarr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: lidarr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: prowlarr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: cleanuparr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: checkrr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: muxarr
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: navidrome
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: qbittorrent
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: slskd
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 # Vaultwarden. SOPS secret decrypted by Flux with the out-of-band sops-age
 # key. LAN hostname and default TLS replace the public DuckDNS route.
@@ -199,6 +344,15 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+# Authentik forward auth on the /admin route only; user vault stays open.
+    - target:
+        kind: IngressRoute
+        name: vaultwarden
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -229,23 +383,21 @@ spec:
                 - 0.0.0.0/0
                 - ::/0
     - target:
-        kind: Middleware
-        name: authentik-forwardauth
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
         kind: IngressRoute
       patch: |-
         - op: add
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+# Authentik forward auth on Homepage.
+    - target:
+        kind: IngressRoute
+        name: homepage
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -272,23 +424,21 @@ spec:
                 - 0.0.0.0/0
                 - ::/0
     - target:
-        kind: Middleware
-        name: authentik-forwardauth
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
         kind: IngressRoute
       patch: |-
         - op: add
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+# Authentik forward auth on Draw.io.
+    - target:
+        kind: IngressRoute
+        name: drawio
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -319,23 +469,37 @@ spec:
                 - 0.0.0.0/0
                 - ::/0
     - target:
-        kind: Middleware
-        name: authentik-forwardauth
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
         kind: IngressRoute
       patch: |-
         - op: add
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
+# Authentik forward auth on Grafana kiosk, Prometheus and Pushgateway.
+    - target:
+        kind: IngressRoute
+        name: grafana-kiosk
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: prometheus
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: pushgateway
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -371,6 +535,159 @@ spec:
     name: flux-system
   dependsOn:
     - name: test-apps-media
+# Authentik forward auth on the LAN HTTPS twins.
+    - target:
+        kind: IngressRoute
+        name: sonarr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: radarr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: lidarr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: prowlarr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: cleanuparr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: checkrr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: muxarr-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: navidrome-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: homepage-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: drawio-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: grafana-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: prometheus-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: qbittorrent-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: slskd-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: nextcloud-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: technitium-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: speedtest-tracker-lan-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: vault-homelab-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+    - target:
+        kind: IngressRoute
+        name: rancher-homelab-tls
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 # Wildcard TLS: cert-manager + DuckDNS DNS-01 webhook, Traefik default TLS.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -425,6 +742,15 @@ spec:
           value:
             kubernetes.io/ingress.class: traefik
 
+# Authentik forward auth on the Nextcloud HTTPS route.
+    - target:
+        kind: IngressRoute
+        name: nextcloud
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 # CoreDNS LAN resolver (parallel to Pi-hole). No SOPS secrets.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -457,6 +783,15 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+# Authentik forward auth on the Technitium HTTPS UI.
+    - target:
+        kind: IngressRoute
+        name: technitium
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
 ---
 # Speedtest Tracker. SOPS secret decrypted by Flux.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -475,6 +810,31 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+# Authentik forward auth on the Speedtest Tracker HTTPS UI.
+    - target:
+        kind: IngressRoute
+        name: speedtest-tracker
+      patch: |-
+        - op: add
+          path: /spec/routes/0/middlewares
+          value:
+            - name: authentik-forwardauth
+---
+# Forward-auth wiring for RKE2-only/unguarded admin namespaces.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-authentik-forwardauth
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/test-cluster/authentik-forwardauth
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: test-infrastructure-authentik
 ---
 # Default-deny NetworkPolicies for the RKE2 test cluster, with the
 # RKE2-specific overlay (node IPs, add-on namespaces).
