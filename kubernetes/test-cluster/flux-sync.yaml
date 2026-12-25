@@ -179,6 +179,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: downloaders
       patch: |-
         - op: replace
           path: /spec
@@ -189,6 +190,8 @@ spec:
                 - ::/0
     - target:
         kind: Middleware
+        name: crowdsec-bouncer
+        namespace: media
       patch: |-
         - op: replace
           path: /spec
@@ -326,6 +329,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
+        namespace: vaultwarden
       patch: |-
         - op: replace
           path: /spec
