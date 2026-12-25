@@ -197,7 +197,8 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-# Authentik forward auth on the LAN admin UIs (excluding Jellyfin/Seerr,
+  patches:
+    # Authentik forward auth on the LAN admin UIs (excluding Jellyfin/Seerr,
 # navidrome public routes, and stream-proxy).
     - target:
         kind: IngressRoute
@@ -344,7 +345,8 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-# Authentik forward auth on the /admin route only; user vault stays open.
+  patches:
+    # Authentik forward auth on the /admin route only; user vault stays open.
     - target:
         kind: IngressRoute
         name: vaultwarden
@@ -389,7 +391,8 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-# Authentik forward auth on Homepage.
+  patches:
+    # Authentik forward auth on Homepage.
     - target:
         kind: IngressRoute
         name: homepage
@@ -430,7 +433,8 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-# Authentik forward auth on Draw.io.
+  patches:
+    # Authentik forward auth on Draw.io.
     - target:
         kind: IngressRoute
         name: drawio
@@ -475,7 +479,8 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-# Authentik forward auth on Grafana kiosk, Prometheus and Pushgateway.
+  patches:
+    # Authentik forward auth on Grafana kiosk, Prometheus and Pushgateway.
     - target:
         kind: IngressRoute
         name: grafana-kiosk
@@ -535,7 +540,8 @@ spec:
     name: flux-system
   dependsOn:
     - name: test-apps-media
-# Authentik forward auth on the LAN HTTPS twins.
+  patches:
+    # Authentik forward auth on the LAN HTTPS twins.
     - target:
         kind: IngressRoute
         name: sonarr-lan-tls
@@ -742,7 +748,8 @@ spec:
           value:
             kubernetes.io/ingress.class: traefik
 
-# Authentik forward auth on the Nextcloud HTTPS route.
+  patches:
+    # Authentik forward auth on the Nextcloud HTTPS route.
     - target:
         kind: IngressRoute
         name: nextcloud
@@ -783,7 +790,8 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-# Authentik forward auth on the Technitium HTTPS UI.
+  patches:
+    # Authentik forward auth on the Technitium HTTPS UI.
     - target:
         kind: IngressRoute
         name: technitium
@@ -810,7 +818,8 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-# Authentik forward auth on the Speedtest Tracker HTTPS UI.
+  patches:
+    # Authentik forward auth on the Speedtest Tracker HTTPS UI.
     - target:
         kind: IngressRoute
         name: speedtest-tracker
