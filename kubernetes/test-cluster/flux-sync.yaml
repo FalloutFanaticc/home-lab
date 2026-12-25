@@ -168,43 +168,10 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespace: downloaders
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
-        kind: Middleware
-        name: crowdsec-bouncer
-        namespace: media
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
-        kind: Middleware
-        name: crowdsec-bouncer
-        namespace: downloaders
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
-        kind: Middleware
-        name: crowdsec-bouncer
-        namespace: media
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: Exists
       patch: |-
         - op: replace
           path: /spec
@@ -342,19 +309,10 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespace: vaultwarden
-      patch: |-
-        - op: replace
-          path: /spec
-          value:
-            ipAllowList:
-              sourceRange:
-                - 0.0.0.0/0
-                - ::/0
-    - target:
-        kind: Middleware
-        name: crowdsec-bouncer
-        namespace: vaultwarden
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: Exists
       patch: |-
         - op: replace
           path: /spec
@@ -434,7 +392,10 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespace: homepage
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: Exists
       patch: |-
         - op: replace
           path: /spec
@@ -476,7 +437,10 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespace: drawio
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: Exists
       patch: |-
         - op: replace
           path: /spec
@@ -522,7 +486,10 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespace: monitoring
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: Exists
       patch: |-
         - op: replace
           path: /spec
@@ -796,7 +763,10 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespace: nextcloud
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: Exists
       patch: |-
         - op: replace
           path: /spec
