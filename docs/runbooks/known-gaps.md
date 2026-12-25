@@ -4,14 +4,13 @@ Known, accepted limitations of the current RKE2 test cluster. These are not
 fixed automatically; they are documented so they are not mistaken for
 verified functionality.
 
-## Authentik / CrowdSec middlewares
+## CrowdSec middleware
 
-The CrowdSec and Authentik middlewares are installed as allow-all stubs
-(CrowdSec: 401 on login; Authentik: no forward auth). The Authentik and
-CrowdSec applications are not deployed, so admin pages behind
-`/authentik` and CrowdSec-protected routes have no real protection.
-Jellyfin is explicitly excluded from Authentik forward auth (see
-[Authentik SSO runbook](authentik.md)).
+Authentik is deployed on the RKE2 test cluster and enforces forward auth on
+the browser admin UIs (see [Authentik SSO runbook](authentik.md)). CrowdSec
+is still not deployed here, so its `crowdsec-bouncer` Middleware remains an
+allow-all stub on the RKE2 test cluster. Jellyfin and Seerr are explicitly
+excluded from Authentik forward auth.
 
 ## llmcord
 
@@ -20,11 +19,13 @@ the cluster. The IngressRoute for it remains in Git but has no live app.
 
 ## NetworkPolicy Kustomization
 
-The standalone network-policy Kustomization is not applied. It assumes
-CrowdSec/authentik namespaces, which are not deployed. Namespace-scoped
+The standalone network-policy Kustomization is not applied. It assumes a
+CrowdSec namespace, which is not deployed. Namespace-scoped
 NetworkPolicies for the deployed apps are applied directly; see the
 [NetworkPolicy map](networkpolicy.md) and audit report for the known
-kube-router quirks.
+kube-router quirks. Authentik now has its own NetworkPolicy set in
+`kubernetes/apps/network-policies/authentik.yaml`, applied via the RKE2
+network-policy overlay.
 
 ## Jellyfin Live TV
 

@@ -2,7 +2,10 @@
 
 Authentik is the identity provider that guards the homelab admin pages. It
 runs in the `authentik` namespace and is managed by Flux from
-`kubernetes/infrastructure/authentik/`.
+`kubernetes/infrastructure/authentik/`. It is deployed on both the K3s
+cluster and the RKE2 test cluster; the RKE2-specific Flux wiring lives in
+`kubernetes/test-cluster/flux-sync.yaml` and
+`kubernetes/test-cluster/authentik-forwardauth/`.
 
 ## Endpoints
 
@@ -16,7 +19,12 @@ The forward-auth URL must live under the cookie domain (`home.lab`), because
 the outpost callback session cookie is scoped to `home.lab`; a callback on the
 DuckDNS host silently loses the cookie and returns 400. Protected admin pages
 stay LAN-only on `*.home.lab`; only the Authentik admin UI itself is public,
-over HTTPS.
+over HTTPS. On the RKE2 test cluster the Authentik admin UI also resolves to
+the test ingress (`192.168.0.80`) and uses cert-manager's DuckDNS wildcard
+TLS via the default TLSStore instead of Traefik's ACME `le` resolver, and
+PostgreSQL uses `local-path` storage. Rancher is served as
+`rancher.home.lab` (rather than `rancher.homelab`) so the domain-level
+provider matches it.
 
 ## What is protected
 
@@ -24,9 +32,16 @@ Forward auth is applied per IngressRoute via the per-namespace
 `authentik-forwardauth` Middleware:
 
 - `homepage.home.lab`
-- `grafana.home.lab`, `prometheus.home.lab`
-- `sonarr/radarr/lidarr/prowlarr.home.lab`
+- `grafana.home.lab`, `prometheus.home.lab`, `pushgateway.home.lab`
+- `sonarr/radarr/lidarr/prowlarr/cleanuparr/checkrr/muxarr.home.lab`,
+  `navidrome.home.lab` (LAN host only)
 - `qbittorrent/slskd/soularr.home.lab`
+- `drawio.home.lab`
+- `nextcloud.home.lab`
+- `technitium.home.lab`, `speedtest.home.lab` (RKE2 test cluster)
+- `rancher.home.lab` (RKE2 test cluster)
+- `vault.home.lab/admin` only (RKE2 test cluster); normal vault user login
+  remains on Vaultwarden's own auth
 
 Deliberately **not** protected:
 
@@ -105,3 +120,10 @@ other pages logged in.
 - The embedded outpost must have its `authentik_host` set to the public URL
   (Applications → Outposts → `authentik Embedded Outpost`). A fresh install
   sets it automatically from the URL used to open the admin UI.
+- On RKE2, Traefik's CRD provider requires
+  `providers.kubernetesCRD.allowExternalNameServices: true` (set in
+  `kubernetes/infrastructure/traefik/helmchartconfig-rke2.yaml`) and the
+  `kubernetes.io/ingress.class: traefik` annotation on every IngressRoute,
+  because RKE2 injects `--providers.kubernetescrd.ingressClass=traefik`.
+  `/outpost.goauthentik.io` must be routed on both `web` and `websecure`
+  for hosts whose LAN pages use HTTPS.
