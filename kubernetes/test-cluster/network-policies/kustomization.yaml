@@ -7,7 +7,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../apps/network-policies/authentik.yaml
   - ../../apps/network-policies
   - extra-apps.yaml
 patches:
