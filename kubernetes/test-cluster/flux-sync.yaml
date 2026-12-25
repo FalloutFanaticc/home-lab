@@ -124,9 +124,8 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-        - op: replace
+        - op: remove
           path: /spec/tls
-          value: {}
         - op: replace
           path: /spec/routes/0/middlewares
           value:
@@ -204,9 +203,8 @@ spec:
         kind: IngressRoute
         name: jellyfin-tls
       patch: |-
-        - op: replace
+        - op: remove
           path: /spec/tls
-          value: {}
     - target:
         kind: IngressRoute
       # RKE2's Traefik CRD provider runs with --providers.kubernetescrd
@@ -342,9 +340,8 @@ spec:
         kind: IngressRoute
         name: vaultwarden
       patch: |-
-        - op: replace
+        - op: remove
           path: /spec/tls
-          value: {}
         - op: replace
           path: /spec/routes/0/match
           value: '(Host(`vault.home.lab`) || Host(`vault.fanaticc.duckdns.org`)) && (PathPrefix(`/identity/`) || PathPrefix(`/api/accounts/`) || PathPrefix(`/admin`))'
