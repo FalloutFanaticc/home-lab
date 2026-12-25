@@ -188,6 +188,17 @@ spec:
                 - 0.0.0.0/0
                 - ::/0
     - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
         kind: IngressRoute
         name: jellyfin-tls
       patch: |-
@@ -313,6 +324,17 @@ spec:
     secretRef:
       name: sops-age
   patches:
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
     - target:
         kind: Middleware
         name: crowdsec-bouncer
