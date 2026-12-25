@@ -1,0 +1,45 @@
+# GitHub OAuth source for Authentik, applied automatically by the blueprint
+# engine at startup (mounted via blueprints.configMaps in the HelmRelease).
+#
+# Adds "Sign in with GitHub" to the default authentication flow so GitHub
+# accounts can log in to every forward-auth protected admin page. Client
+# credentials come from the SOPS-encrypted `authentik-config` Secret via
+# !Env (never committed in plaintext); see docs/runbooks/authentik.md.
+#
+# Restricting access to specific GitHub users: by default any GitHub account
+# can authenticate and enroll. Add an expression policy to the source's
+# enrollment flow or authentication flow to allow only specific users/orgs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-github-oauth
+  namespace: authentik
+  labels:
+    app.kubernetes.io/name: authentik
+    app.kubernetes.io/component: blueprint
+    blueprints.goauthentik.io/instantiate: "true"
+data:
+  github-oauth.yaml: |
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: github-oauth-source
+      labels:
+        blueprints.goauthentik.io/instantiate: "true"
+    entries:
+      - model: authentik_sources_oauth.oauthsource
+        state: present
+        identifiers:
+          slug: github
+        attrs:
+          name: GitHub
+          slug: github
+          enabled: true
+          provider_type: github
+          consumer_key: !Env GITHUB_OAUTH_CLIENT_ID
+          consumer_secret: !Env GITHUB_OAUTH_CLIENT_SECRET
+          authorization_url: https://github.com/login/oauth/authorize
+          access_token_url: https://github.com/login/oauth/access_token
+          profile_url: https://api.github.com/user
+          authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
+          enrollment_flow: !Find [authentik_flows.flow, [slug, default-source-enrollment]]

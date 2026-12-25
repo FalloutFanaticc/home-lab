@@ -5,6 +5,7 @@ resources:
   - helmrepository.yaml
   - secrets.yaml
   - blueprint-configmap.yaml
+  - github-oauth-blueprint.yaml
   - helmrelease.yaml
   - middlewares.yaml
   - ingressroute.yaml

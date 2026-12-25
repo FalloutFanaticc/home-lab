@@ -32,6 +32,7 @@ spec:
     blueprints:
       configMaps:
         - authentik-forward-auth
+        - authentik-github-oauth
     server:
       replicas: 1
       resources:
