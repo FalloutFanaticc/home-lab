@@ -323,7 +323,7 @@ spec:
     secretName: home-lab-tls
   routes:
     - kind: Rule
-      match: Host(`rancher.homelab`) && PathPrefix(`/outpost.goauthentik.io`)
+      match: (Host(`rancher.home.lab`) || Host(`rancher.homelab`)) && PathPrefix(`/outpost.goauthentik.io`)
       priority: 200
       services:
         - name: authentik-outpost

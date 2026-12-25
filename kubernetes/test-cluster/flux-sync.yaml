@@ -724,6 +724,13 @@ spec:
         kind: IngressRoute
         name: rancher-homelab-tls
       patch: |-
+        - op: replace
+          path: /spec/routes/0/match
+          value: Host(`rancher.home.lab`) || Host(`rancher.homelab`)
+        - op: replace
+          path: /spec/tls
+          value:
+            secretName: home-lab-tls
         - op: add
           path: /spec/routes/0/middlewares
           value:
