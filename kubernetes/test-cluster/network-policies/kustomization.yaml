@@ -1,0 +1,172 @@
+# RKE2 test-cluster overlay of the shared NetworkPolicies.
+# - Skips authentik.yaml and crowdsec.yaml (those namespaces are not
+#   deployed in this cluster yet) via delete patches.
+# - Patches K3s node IPs (.66/.67/.68) to the RKE2 test nodes
+#   (.80/.81/.82) in the three egress policies that reference them.
+# - Adds baseline coverage for the test-cluster-only add-on namespaces.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../apps/network-policies
+  - extra-apps.yaml
+patches:
+  # RKE2's bundled Traefik DaemonSet pods carry app.kubernetes.io/name=rke2-traefik.
+  - target:
+      kind: NetworkPolicy
+      name: allow-ingress-traefik
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/podSelector/matchLabels/app.kubernetes.io~1name
+        value: rke2-traefik
+  - target:
+      kind: NetworkPolicy
+      name: default-deny
+      namespace: authentik
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny
+        namespace: authentik
+  - target:
+      kind: NetworkPolicy
+      name: allow-intra-namespace
+      namespace: authentik
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-intra-namespace
+        namespace: authentik
+  - target:
+      kind: NetworkPolicy
+      name: allow-dns-egress
+      namespace: authentik
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-dns-egress
+        namespace: authentik
+  - target:
+      kind: NetworkPolicy
+      name: allow-ingress-traefik
+      namespace: authentik
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-ingress-traefik
+        namespace: authentik
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress-internet
+      namespace: authentik
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-egress-internet
+        namespace: authentik
+  - target:
+      kind: NetworkPolicy
+      name: default-deny
+      namespace: crowdsec
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny
+        namespace: crowdsec
+  - target:
+      kind: NetworkPolicy
+      name: allow-intra-namespace
+      namespace: crowdsec
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-intra-namespace
+        namespace: crowdsec
+  - target:
+      kind: NetworkPolicy
+      name: allow-ingress-traefik
+      namespace: crowdsec
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-ingress-traefik
+        namespace: crowdsec
+  - target:
+      kind: NetworkPolicy
+      name: allow-ingress-monitoring
+      namespace: crowdsec
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-ingress-monitoring
+        namespace: crowdsec
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress-dns-internet
+      namespace: crowdsec
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-egress-dns-internet
+        namespace: crowdsec
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress
+      namespace: homepage
+    patch: |-
+      - op: replace
+        path: /spec/egress/8/to
+        value:
+          - ipBlock:
+              cidr: 192.168.0.80/32
+          - ipBlock:
+              cidr: 192.168.0.81/32
+          - ipBlock:
+              cidr: 192.168.0.82/32
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress
+      namespace: llmcord
+    patch: |-
+      - op: replace
+        path: /spec/egress/2/to
+        value:
+          - ipBlock:
+              cidr: 192.168.0.80/32
+          - ipBlock:
+              cidr: 192.168.0.81/32
+          - ipBlock:
+              cidr: 192.168.0.82/32
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress-scrapes-and-apis
+      namespace: monitoring
+    patch: |-
+      - op: replace
+        path: /spec/egress/1/to
+        value:
+          - ipBlock:
+              cidr: 192.168.0.80/32
+          - ipBlock:
+              cidr: 192.168.0.81/32
+          - ipBlock:
+              cidr: 192.168.0.82/32

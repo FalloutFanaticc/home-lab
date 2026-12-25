@@ -475,3 +475,18 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+---
+# Default-deny NetworkPolicies for the RKE2 test cluster, with the
+# RKE2-specific overlay (node IPs, add-on namespaces).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-network-policies
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/test-cluster/network-policies
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

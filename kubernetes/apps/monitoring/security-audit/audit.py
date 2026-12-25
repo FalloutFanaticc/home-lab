@@ -88,8 +88,19 @@ RBAC_WILDCARD_OK = {
 NET_ADMIN_OK = {("downloaders", "downloader-stack")}
 DANGEROUS_CAPS = {"SYS_ADMIN", "ALL", "DAC_OVERRIDE", "DAC_READ_SEARCH"}
 SENSITIVE_HOSTPATHS = {"/etc", "/var", "/proc", "/sys", "/dev", "/run"}
-# Namespaces allowed to have partial NetworkPolicy coverage (system).
-PARTIAL_COVERAGE_NS = {"kube-system", "flux-system", "default"}
+# Namespaces allowed to have partial NetworkPolicy coverage (cluster/system
+# infrastructure namespaces, including RKE2's cert-manager and Rancher's
+# cattle-*/fleet-* namespaces — app namespaces remain strict).
+PARTIAL_COVERAGE_NS = {
+    "kube-system", "flux-system", "default",
+    "cert-manager", "local-path-storage", "coredns-lan",
+    "cattle-capi-system", "cattle-fleet-clusters-system",
+    "cattle-fleet-local-system", "cattle-fleet-system",
+    "cattle-global-data", "cattle-impersonation-system",
+    "cattle-local-user-passwords", "cattle-system",
+    "cattle-turtles-system", "cattle-ui-plugin-system",
+    "fleet-default", "fleet-local",
+}
 
 findings = []
 
