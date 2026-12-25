@@ -33,3 +33,13 @@
   ansible.builtin.group:
     name: wheel
     state: present
+
+# Default 128 is exhausted on RKE2 nodes with many pods, causing the
+# hostNetwork cAdvisor DaemonSet to crash with "inotify_init: too many
+# open files" (PrometheusTargetDown).
+- name: Raise inotify instance limit
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-homelab-inotify.conf
+    content: "fs.inotify.max_user_instances = 1024\n"
+    mode: "0644"
+  notify: reload sysctl
