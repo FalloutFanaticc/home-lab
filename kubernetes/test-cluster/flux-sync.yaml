@@ -97,6 +97,18 @@ spec:
       name: sops-age
   patches:
     - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+        namespace: authentik
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
         kind: HelmRelease
         name: authentik
       patch: |-
@@ -168,10 +180,19 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespaceSelector:
-          matchExpressions:
-            - key: kubernetes.io/metadata.name
-              operator: Exists
+        namespace: downloaders
+      patch: |-
+        - op: replace
+          path: /spec
+          value:
+            ipAllowList:
+              sourceRange:
+                - 0.0.0.0/0
+                - ::/0
+    - target:
+        kind: Middleware
+        name: crowdsec-bouncer
+        namespace: media
       patch: |-
         - op: replace
           path: /spec
@@ -309,10 +330,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespaceSelector:
-          matchExpressions:
-            - key: kubernetes.io/metadata.name
-              operator: Exists
+        namespace: vaultwarden
       patch: |-
         - op: replace
           path: /spec
@@ -392,10 +410,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespaceSelector:
-          matchExpressions:
-            - key: kubernetes.io/metadata.name
-              operator: Exists
+        namespace: homepage
       patch: |-
         - op: replace
           path: /spec
@@ -437,10 +452,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespaceSelector:
-          matchExpressions:
-            - key: kubernetes.io/metadata.name
-              operator: Exists
+        namespace: drawio
       patch: |-
         - op: replace
           path: /spec
@@ -486,10 +498,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespaceSelector:
-          matchExpressions:
-            - key: kubernetes.io/metadata.name
-              operator: Exists
+        namespace: monitoring
       patch: |-
         - op: replace
           path: /spec
@@ -763,10 +772,7 @@ spec:
     - target:
         kind: Middleware
         name: crowdsec-bouncer
-        namespaceSelector:
-          matchExpressions:
-            - key: kubernetes.io/metadata.name
-              operator: Exists
+        namespace: nextcloud
       patch: |-
         - op: replace
           path: /spec
