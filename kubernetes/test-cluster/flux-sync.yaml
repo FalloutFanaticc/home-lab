@@ -204,7 +204,6 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-  patches:
     # Authentik forward auth on the LAN admin UIs (excluding Jellyfin/Seerr,
 # navidrome public routes, and stream-proxy).
     - target:
@@ -359,7 +358,6 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-  patches:
     # Authentik forward auth on the /admin route only; user vault stays open.
     - target:
         kind: IngressRoute
@@ -412,7 +410,6 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-  patches:
     # Authentik forward auth on Homepage.
     - target:
         kind: IngressRoute
@@ -454,7 +451,6 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-  patches:
     # Authentik forward auth on Draw.io.
     - target:
         kind: IngressRoute
@@ -500,7 +496,6 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-  patches:
     # Authentik forward auth on Grafana kiosk, Prometheus and Pushgateway.
     - target:
         kind: IngressRoute
@@ -736,7 +731,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-
 ---
 # Nextcloud (fresh deploy on RKE2; existing CT 105 alpine-nextcloud left intact).
 # SOPS secret decrypted by Flux with the out-of-band sops-age key.
@@ -776,7 +770,6 @@ spec:
           value:
             kubernetes.io/ingress.class: traefik
 
-  patches:
     # Authentik forward auth on the Nextcloud HTTPS route.
     - target:
         kind: IngressRoute
