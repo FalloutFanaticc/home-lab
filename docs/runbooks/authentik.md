@@ -53,6 +53,32 @@ Deliberately **not** protected:
   using normal Jellyfin accounts.
 - **Seerr** - user-facing request portal with its own accounts.
 
+## GitHub SSO
+
+GitHub OAuth is configured as an Authentik **OAuth Source** (`github`), so
+"Continue with GitHub" appears on the login page for every Authentik flow
+(including forward-auth redirects). The source is declared in
+`kubernetes/infrastructure/authentik/github-oauth-blueprint.yaml` and reads
+its credentials from `!Env GITHUB_OAUTH_CLIENT_ID` /
+`GITHUB_OAUTH_CLIENT_SECRET` in the SOPS-encrypted `authentik-config` Secret.
+
+The matching GitHub OAuth App (personal account `FalloutFanaticc`) is
+registered with:
+
+- **Homepage URL:** `https://authentik.fanaticc.duckdns.org`
+- **Authorization callback URL:**
+  `https://authentik.fanaticc.duckdns.org/source/oauth/callback/github/`
+
+Rotating the client secret: update `authentik-config` with SOPS, commit, and
+restart `deploy/authentik-server` and `deploy/authentik-worker` so the new
+env values are picked up (blueprint hashing re-applies the source with the
+new credentials).
+
+By default **any GitHub account** can sign in and enroll. To restrict access
+to specific accounts, add an expression policy to the source's authentication
+or enrollment flow, e.g. checking `request.context["source"].slug == "github"`
+and `user.username == "FalloutFanaticc"`, or restrict by org membership.
+
 ## First login
 
 The bootstrap admin (`akadmin`) is created on first start from the
@@ -75,6 +101,8 @@ first start and are not re-applied afterwards.
   credentials, bootstrap) and `authentik-postgresql` (DB passwords).
 - `blueprint-configmap.yaml` - declares the domain-level forward-auth proxy
   provider, its Application, and attaches it to the embedded outpost.
+- `github-oauth-blueprint.yaml` - declares the GitHub OAuth source and binds
+  it to the default identification/login stage.
 - `ingressroute.yaml`, `middlewares.yaml` - public HTTPS entrypoint with
   security headers, rate limits, and the CrowdSec bouncer.
 - `kubernetes/apps/network-policies/authentik.yaml` - default-deny
