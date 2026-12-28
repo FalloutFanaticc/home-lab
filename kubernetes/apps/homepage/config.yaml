@@ -55,7 +55,6 @@ data:
             icon: rancher.png
             href: https://rancher.home.lab
             description: Kubernetes management
-            siteMonitor: https://rancher.cattle-system.svc.cluster.local
         - Vaultwarden:
             icon: vaultwarden.png
             href: https://vault.home.lab
@@ -65,7 +64,6 @@ data:
             icon: nextcloud.png
             href: https://nextcloud.home.lab
             description: Files & sync
-            siteMonitor: http://nextcloud.nextcloud.svc.cluster.local/status.php
             widget:
               type: nextcloud
               url: http://nextcloud.nextcloud.svc.cluster.local
@@ -75,17 +73,14 @@ data:
             icon: si-redhat
             href: https://192.168.0.80:9090
             description: Node console - control
-            siteMonitor: https://192.168.0.80:9090
         - Cockpit (worker):
             icon: si-redhat
             href: https://192.168.0.81:9090
             description: Node console - worker
-            siteMonitor: https://192.168.0.81:9090
         - Cockpit (server3):
             icon: si-redhat
             href: https://192.168.0.82:9090
             description: Node console - server3
-            siteMonitor: https://192.168.0.82:9090
 
     - Media:
         - Jellyfin:
@@ -158,16 +153,13 @@ data:
             icon: cleanuparr.png
             href: https://cleanuparr.home.lab
             description: Download cleanup
-            siteMonitor: http://cleanuparr.media.svc.cluster.local:11011/health
         - Checkrr:
             href: https://checkrr.home.lab
             description: Media file checker
-            siteMonitor: http://checkrr.media.svc.cluster.local:8585
         - Muxarr:
             icon: muxarr.png
             href: https://muxarr.home.lab
             description: Track cleanup / remux
-            siteMonitor: http://muxarr.media.svc.cluster.local:8183/health
 
     - Downloads:
         - qBittorrent:
@@ -209,12 +201,10 @@ data:
             icon: loki.png
             href: https://loki.home.lab
             description: Logs
-            siteMonitor: http://loki.monitoring.svc.cluster.local:3100/ready
         - Speedtest Tracker:
             icon: speedtest-tracker.png
             href: https://speedtest.home.lab
             description: Internet speed tests
-            siteMonitor: http://speedtest-tracker.speedtest-tracker.svc.cluster.local/
             widget:
               type: speedtest
               url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local
@@ -235,7 +225,6 @@ data:
             icon: searxng.png
             href: http://192.168.0.7:8888
             description: Metasearch
-            siteMonitor: http://192.168.0.7:8888
         - Stream proxy:
             icon: traefik.png
             href: https://stream.fanaticc.duckdns.org
