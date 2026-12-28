@@ -369,15 +369,11 @@ spec:
           path: /metadata/annotations
           value:
             kubernetes.io/ingress.class: traefik
-    # Authentik forward auth on the /admin route only; user vault stays open.
-    - target:
-        kind: IngressRoute
-        name: vaultwarden
-      patch: |-
-        - op: add
-          path: /spec/routes/0/middlewares
-          value:
-            - name: authentik-forwardauth
+    # No Authentik forward auth on Vaultwarden: Bitwarden clients call
+    # /identity/connect/token and /api/accounts/ directly and cannot follow
+    # an SSO browser redirect. Route 0 has crowdsec-bouncer, security-headers
+    # and rate-limit-auth from the base manifest; Vaultwarden's own auth and
+    # ADMIN_TOKEN protect the vault and /admin.
     - target:
         kind: IngressRoute
       patch: |-
