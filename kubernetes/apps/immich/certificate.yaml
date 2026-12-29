@@ -1,0 +1,31 @@
+# LAN wildcard cert for *.home.lab (self-signed CA, same as other apps).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: immich
+spec:
+  secretName: home-lab-tls
+  duration: 8760h
+  renewBefore: 720h
+  commonName: "*.home.lab"
+  dnsNames:
+    - "home.lab"
+    - "*.home.lab"
+  issuerRef:
+    kind: ClusterIssuer
+    name: home-lab-selfsigned
+---
+# Public wildcard cert for the DuckDNS hostname.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: immich-public-tls
+  namespace: immich
+spec:
+  secretName: immich-public-tls
+  dnsNames:
+    - immich.fanaticc.duckdns.org
+  issuerRef:
+    kind: ClusterIssuer
+    name: duckdns-letsencrypt-prod
