@@ -23,13 +23,24 @@ spec:
       initContainers:
         - name: clone
           image: alpine/git:latest
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: xerai-github-token
+                  key: token
+                  optional: true
           command:
             - /bin/sh
             - -c
             - |
               set -e
-              rm -rf /www/*
-              git clone --depth 1 https://github.com/XeroChunks/XerAI.git /tmp/xerai
+              rm -rf /www/* /tmp/xerai
+              if [ -n "$GITHUB_TOKEN" ]; then
+                git clone --depth 1 "https://${GITHUB_TOKEN}@github.com/XeroChunks/XerAI.git" /tmp/xerai
+              else
+                git clone --depth 1 https://github.com/XeroChunks/XerAI.git /tmp/xerai
+              fi
               cp /tmp/xerai/XerAI.html /www/index.html
               cp -r /tmp/xerai/src /www/src
               cp -r /tmp/xerai/assets /www/assets
