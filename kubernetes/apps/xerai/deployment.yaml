@@ -20,15 +20,34 @@ spec:
         app.kubernetes.io/part-of: personal
     spec:
       terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: clone
+          image: alpine/git:latest
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              rm -rf /www/*
+              git clone --depth 1 https://github.com/XeroChunks/XerAI.git /tmp/xerai
+              cp /tmp/xerai/XerAI.html /www/index.html
+              cp -r /tmp/xerai/src /www/src
+              cp -r /tmp/xerai/assets /www/assets
+              cp /tmp/xerai/weblearn-worker.js /www/weblearn-worker.js
+          volumeMounts:
+            - name: www
+              mountPath: /www
       containers:
         - name: xerai
-          # Built from github.com/XeroChunks/XerAI (static HTML/JS app).
-          image: ghcr.io/xerochunks/xerai:latest
-          imagePullPolicy: IfNotPresent
+          image: nginx:alpine
           ports:
             - name: http
               containerPort: 80
               protocol: TCP
+          volumeMounts:
+            - name: www
+              mountPath: /usr/share/nginx/html
+              readOnly: true
           startupProbe:
             httpGet:
               path: /
@@ -53,3 +72,6 @@ spec:
             limits:
               cpu: 200m
               memory: 128Mi
+      volumes:
+        - name: www
+          emptyDir: {}
