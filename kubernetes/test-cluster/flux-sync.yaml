@@ -908,6 +908,21 @@ spec:
     kind: GitRepository
     name: flux-system
 ---
+# Xerai (client-side AI assistant) on RKE2. Static app served via nginx;
+# exposed on LAN (xerai.home.lab) and public (xerai.fanaticc.duckdns.org).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-apps-xerai
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/apps/xerai
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
 # Forward-auth wiring for RKE2-only/unguarded admin namespaces.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
