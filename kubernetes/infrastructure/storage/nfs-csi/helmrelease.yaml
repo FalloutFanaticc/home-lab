@@ -39,7 +39,8 @@ spec:
       - name: nfs-immich
         parameters:
           server: "192.168.0.35"
-          share: "/mnt/immich/kubernetes"
+          share: "/"
+          subDir: "media/immich/kubernetes"
           mountPermissions: "0775"
           onDelete: retain
         reclaimPolicy: Retain
