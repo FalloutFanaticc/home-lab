@@ -22,7 +22,6 @@ spec:
     - kind: Rule
       match: Host(`immich.fanaticc.duckdns.org`)
       middlewares:
-        - name: crowdsec-bouncer
         - name: security-headers
         - name: rate-limit-general
       services:
