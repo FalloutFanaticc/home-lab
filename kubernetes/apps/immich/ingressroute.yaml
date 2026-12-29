@@ -1,7 +1,9 @@
 # Public + LAN exposure via Traefik. No Authentik forward auth: Immich has
 # its own user login and mobile clients speak the API directly.
-# TLS via Let's Encrypt (DuckDNS DNS-01) for the public hostname only;
-# immich.home.lab is HTTP-only on LAN (home.lab is not a DuckDNS zone).
+# web entrypoint: both hostnames on HTTP (LAN access to immich.home.lab).
+# websecure entrypoint: only immich.fanaticc.duckdns.org on HTTPS via
+# Let's Encrypt (DuckDNS DNS-01). home.lab is not a DuckDNS zone so it
+# cannot get a public cert and stays HTTP-only on LAN.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -32,7 +34,7 @@ kind: IngressRoute
 metadata:
   annotations:
     kubernetes.io/ingress.class: traefik
-  name: immich-http-redirect
+  name: immich-web
   namespace: immich
 spec:
   entryPoints:
@@ -41,7 +43,8 @@ spec:
     - kind: Rule
       match: Host(`immich.home.lab`) || Host(`immich.fanaticc.duckdns.org`)
       middlewares:
-        - name: redirect-https
+        - name: security-headers
+        - name: rate-limit-general
       services:
         - name: immich-server
           port: 2283
