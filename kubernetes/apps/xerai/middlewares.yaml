@@ -1,0 +1,38 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+  namespace: xerai
+spec:
+  headers:
+    customResponseHeaders:
+      X-Content-Type-Options: "nosniff"
+      X-Frame-Options: "SAMEORIGIN"
+      Referrer-Policy: "strict-origin-when-cross-origin"
+      Permissions-Policy: "camera=(), microphone=(), geolocation=()"
+      Strict-Transport-Security: "max-age=63072000; includeSubDomains"
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rate-limit-general
+  namespace: xerai
+spec:
+  rateLimit:
+    average: 300
+    burst: 600
+    period: 1m
+    sourceCriterion:
+      ipStrategy:
+        depth: 1
+---
+# HTTP -> HTTPS redirect for the public hostname only. Temporary (302).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: xerai
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: false

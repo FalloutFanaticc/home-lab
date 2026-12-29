@@ -1,0 +1,66 @@
+# Xerai — public + LAN exposure via Traefik.
+# web entrypoint: xerai.home.lab on plain HTTP (LAN access).
+# websecure entrypoint: xerai.fanaticc.duckdns.org on HTTPS via the
+# default TLSStore wildcard cert (*.fanaticc.duckdns.org, cert-manager
+# / DuckDNS DNS-01). tls: {} picks up that cert.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: xerai
+  namespace: xerai
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`xerai.home.lab`)
+      middlewares:
+        - name: security-headers
+        - name: rate-limit-general
+      services:
+        - name: xerai
+          port: 80
+---
+# Public (DuckDNS) twin. Same host on `websecure` with the default
+# TLSStore wildcard cert. No authentik-forwardauth: Xerai has its own
+# auth model; crowdsec-bouncer is intentionally omitted because the
+# CROWDSEC_BOUNCER_KEY fails Traefik's regex validation (see immich).
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: xerai-tls
+  namespace: xerai
+spec:
+  entryPoints:
+    - websecure
+  tls: {}
+  routes:
+    - kind: Rule
+      match: Host(`xerai.fanaticc.duckdns.org`)
+      middlewares:
+        - name: security-headers
+        - name: rate-limit-general
+      services:
+        - name: xerai
+          port: 80
+---
+# HTTP -> HTTPS redirect for xerai.fanaticc.duckdns.org on `web`.
+# Priority 1000 beats the plain LAN web route for this Host only;
+# xerai.home.lab stays plain HTTP.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: xerai-http-redirect
+  namespace: xerai
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`xerai.fanaticc.duckdns.org`)
+      priority: 1000
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: xerai
+          port: 80

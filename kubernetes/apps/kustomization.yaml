@@ -4,6 +4,7 @@ resources:
   - ./monitoring
   - ./homepage
   - ./immich
+  - ./xerai
   - ./media
   - ./llmcord
   - ./network-policies

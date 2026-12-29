@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xerai
+  namespace: xerai
+  labels:
+    app.kubernetes.io/name: xerai
+    app.kubernetes.io/part-of: personal
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: xerai
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: xerai
+        app.kubernetes.io/part-of: personal
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: xerai
+          # Built from github.com/XeroChunks/XerAI (static HTML/JS app).
+          image: ghcr.io/xerochunks/xerai:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            failureThreshold: 30
+            periodSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
