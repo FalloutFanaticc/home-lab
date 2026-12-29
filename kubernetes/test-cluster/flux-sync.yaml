@@ -843,7 +843,22 @@ spec:
           value:
             kubernetes.io/ingress.class: traefik
 ---
-# Speedtest Tracker. SOPS secret decrypted by Flux.
+# DDNS updater (DuckDNS). Updates fanaticc.duckdns.org A record to the
+# home WAN IP every 5 minutes. Subdomains (*.fanaticc.duckdns.org) resolve
+# to the same IP via DuckDNS wildcard. Requires the duckdns-token Secret
+# in kube-system (created out-of-band).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: test-infrastructure-ddns-updater
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./kubernetes/infrastructure/ddns-updater
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
