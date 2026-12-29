@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ./monitoring
   - ./homepage
+  - ./immich
   - ./media
   - ./llmcord
   - ./network-policies

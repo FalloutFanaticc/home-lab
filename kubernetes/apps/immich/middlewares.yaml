@@ -1,4 +1,27 @@
 # Middleware references in IngressRoutes resolve within the same namespace.
+# NOTE: no forward-auth here on purpose - Immich mobile clients and the web
+# UI speak the API directly; Immich's own authentication protects the app.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: crowdsec-bouncer
+  namespace: immich
+spec:
+  plugin:
+    crowdsecBouncer:
+      enabled: true
+      crowdsecMode: live
+      crowdsecLapiScheme: http
+      crowdsecLapiHost: crowdsec-service.crowdsec.svc.cluster.local:8080
+      crowdsecLapiKey: ${CROWDSEC_BOUNCER_KEY}
+      updateIntervalSeconds: 60
+      forwardedHeadersCustomName: X-Forwarded-For
+      crowdsecAppsecEnabled: true
+      crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc.cluster.local:7422
+      crowdsecAppsecScheme: http
+      crowdsecAppsecFailureBlock: false
+      crowdsecAppsecUnreachableBlock: false
+---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

@@ -1,5 +1,7 @@
 # Public + LAN exposure via Traefik. No Authentik forward auth: Immich has
 # its own user login and mobile clients speak the API directly.
+# TLS via Let's Encrypt (DuckDNS DNS-01) for the public hostname only;
+# immich.home.lab is HTTP-only on LAN (home.lab is not a DuckDNS zone).
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -10,11 +12,15 @@ metadata:
 spec:
   entryPoints:
     - websecure
-  tls: {}
+  tls:
+    certResolver: le
+    domains:
+      - main: "immich.fanaticc.duckdns.org"
   routes:
     - kind: Rule
-      match: Host(`immich.home.lab`) || Host(`immich.fanaticc.duckdns.org`)
+      match: Host(`immich.fanaticc.duckdns.org`)
       middlewares:
+        - name: crowdsec-bouncer
         - name: security-headers
         - name: rate-limit-general
       services:
