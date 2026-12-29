@@ -8,10 +8,10 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: nfs-immich
   resources:
     requests:
-      storage: 100Gi
+      storage: 900Gi
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
