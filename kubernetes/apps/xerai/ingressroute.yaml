@@ -33,7 +33,10 @@ metadata:
 spec:
   entryPoints:
     - websecure
-  tls: {}
+  tls:
+    certResolver: le
+    domains:
+      - main: "xerai.fanaticc.duckdns.org"
   routes:
     - kind: Rule
       match: Host(`xerai.fanaticc.duckdns.org`)
