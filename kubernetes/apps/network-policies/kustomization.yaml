@@ -10,3 +10,4 @@ resources:
   - authentik.yaml
   - vaultwarden.yaml
   - drawio.yaml
+  - xerai.yaml

@@ -12,6 +12,6 @@ spec:
     app.kubernetes.io/name: xerai
   ports:
     - name: http
-      port: 80
+      port: 8080
       targetPort: http
       protocol: TCP
